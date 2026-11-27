@@ -17,6 +17,9 @@ class helper
 	/** @var array thankers */
 	protected $thankers = [];
 
+	/** @var array thankers grouped by post id */
+	protected $thankers_by_post = [];
+
 	/** @var array forum_thanks */
 	protected $forum_thanks = [];
 
@@ -242,6 +245,18 @@ class helper
 	}
 
 	/**
+	 * Invalidate the cached "max thanks" aggregate values.
+	 *
+	 * @return void
+	 */
+	protected function invalidate_thanks_cache()
+	{
+		$this->cache->destroy('_thanks_max_post_thanks');
+		$this->cache->destroy('_thanks_max_topic_thanks');
+		$this->cache->destroy('_thanks_max_forum_thanks');
+	}
+
+	/**
 	 * Return a portable SQL expression for incrementing/decrementing a counter.
 	 *
 	 * @param string $column
@@ -391,6 +406,7 @@ class helper
 		}
 
 		$this->cache->destroy('sql', $this->thanks_stats_table);
+		$this->invalidate_thanks_cache();
 	}
 
 	// Output thanks list
@@ -400,14 +416,14 @@ class helper
 		$user_list = [];
 		$maxcount = (int) $this->config['thanks_number_post'];
 
-		$posts_thanks = array_keys(array_column($this->thankers, 'post_id', 'index'), $post_id);
+		$posts_thanks = $this->thankers_by_post[$post_id] ?? [];
 		if (!$posts_thanks)
 		{
 			return false;
 		}
 		$further_thanks = max(0, (count($posts_thanks) - $maxcount));
 
-		foreach ($posts_thanks as $key => $id)
+		foreach ($posts_thanks as $key => $thanker)
 		{
 			if ($key == $maxcount)
 			{
@@ -415,7 +431,6 @@ class helper
 			}
 			else
 			{
-				$thanker = $this->thankers[$id];
 				$user_list[$key]['THANKS_TIME_INFO'] = (($this->config['thanks_time_view'] && $thanker['thanks_time']) ? $this->user->format_date($thanker['thanks_time'], false, ($view == 'print') ? true : false) : '');
 				$user_list[$key]['USERNAME_STRING'] = get_username_string('full', $thanker['user_id'], $thanker['username'], $thanker['user_colour']);
 			}
@@ -429,8 +444,7 @@ class helper
 
 	public function get_thanks_number($post_id)
 	{
-		$posts_thanks_number = count(array_keys(array_column($this->thankers, 'post_id', 'index'), $post_id));
-		return $posts_thanks_number;
+		return isset($this->thankers_by_post[$post_id]) ? count($this->thankers_by_post[$post_id]) : 0;
 	}
 
 	public function insert_thanks($post_id, $user_id, $forum_id, $post_list)
@@ -462,6 +476,7 @@ class helper
 
 				$this->cache->destroy('sql', $this->thanks_table);
 				$this->cache->destroy('sql', $this->thanks_stats_table);
+				$this->invalidate_thanks_cache();
 				$lang_act = 'GIVE';
 				$thanks_data = array_merge($thanks_data, [
 					'username'		=> $this->user->data['username'],
@@ -533,6 +548,7 @@ class helper
 			$this->delete_thanks_with_stats($field_act . ' = ' . (int) $object_id);
 			$this->cache->destroy('sql', $this->thanks_table);
 			$this->cache->destroy('sql', $this->thanks_stats_table);
+			$this->invalidate_thanks_cache();
 
 			if ($this->config['thanks_info_page'])
 			{
@@ -601,6 +617,7 @@ class helper
 			{
 				$this->cache->destroy('sql', $this->thanks_table);
 				$this->cache->destroy('sql', $this->thanks_stats_table);
+				$this->invalidate_thanks_cache();
 				$thanks_data = [
 					'user_id'	=> (int) $thanks_row['user_id'],
 					'post_id'	=> $post_id,
@@ -653,17 +670,18 @@ class helper
 	// Check if the user has already thanked that post
 	public function already_thanked($post_id, $user_id)
 	{
-		$already_thanked = false;
-		foreach ($this->thankers as $thanker)
+		if (isset($this->thankers_by_post[$post_id]))
 		{
-			if ($thanker['post_id'] == $post_id && $thanker['user_id'] == $user_id)
+			foreach ($this->thankers_by_post[$post_id] as $thanker)
 			{
-				$already_thanked = true;
-				break;
+				if ($thanker['user_id'] == $user_id)
+				{
+					return true;
+				}
 			}
 		}
 
-		return $already_thanked;
+		return false;
 	}
 
 	public function output_thanks_memberlist($user_id, $ex_fid_ary)
@@ -859,12 +877,13 @@ class helper
 		$this->delete_thanks_with_stats($this->db->sql_in_set('post_id', $post_ids));
 		$this->cache->destroy('sql', $this->thanks_table);
 		$this->cache->destroy('sql', $this->thanks_stats_table);
+		$this->invalidate_thanks_cache();
 	}
 
 	// Create an array of all thanks info
 	public function array_all_thanks($post_list, $forum_id)
 	{
-		$poster_list = $this->thankers = [];
+		$poster_list = $this->thankers = $this->thankers_by_post = [];
 
 		$this->get_max_post_thanks();
 
@@ -894,6 +913,11 @@ class helper
 				];
 			}
 			$this->db->sql_freeresult($result);
+
+			foreach ($this->thankers as $thanker)
+			{
+				$this->thankers_by_post[$thanker['post_id']][] = $thanker;
+			}
 		}
 
 		// Array thanks_count for all poster on viewtopic page
@@ -971,16 +995,13 @@ class helper
 	{
 		if ($this->config['thanks_topic_reput_view'])
 		{
-			$sql_ary = [
-				'SELECT'	=> 'COUNT(t.topic_id) AS max_topic_thanks',
-				'FROM'		=> [$this->thanks_table => 't'],
-				'GROUP_BY'	=> 't.topic_id',
-				'ORDER_BY'	=> 'max_topic_thanks DESC',
-			];
-
-			$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
-			$this->max_topic_thanks = (int) $this->db->sql_fetchfield('max_topic_thanks');
-			$this->db->sql_freeresult($result);
+			$max_topic_thanks = $this->cache->get('_thanks_max_topic_thanks');
+			if ($max_topic_thanks === false)
+			{
+				$max_topic_thanks = $this->query_max_topic_thanks();
+				$this->cache->put('_thanks_max_topic_thanks', $max_topic_thanks, 300);
+			}
+			$this->max_topic_thanks = (int) $max_topic_thanks;
 		}
 		return $this->max_topic_thanks;
 	}
@@ -990,34 +1011,72 @@ class helper
 	{
 		if ($this->config['thanks_post_reput_view'])
 		{
-			$sql_ary = [
-				'SELECT'	=> 'COUNT(t.post_id) AS max_post_thanks',
-				'FROM'		=> [$this->thanks_table => 't'],
-				'GROUP_BY'	=> 't.post_id',
-				'ORDER_BY'	=> 'max_post_thanks DESC',
-			];
-
-			$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
-			$this->max_post_thanks = (int) $this->db->sql_fetchfield('max_post_thanks');
-			$this->db->sql_freeresult($result);
+			$max_post_thanks = $this->cache->get('_thanks_max_post_thanks');
+			if ($max_post_thanks === false)
+			{
+				$max_post_thanks = $this->query_max_post_thanks();
+				$this->cache->put('_thanks_max_post_thanks', $max_post_thanks, 300);
+			}
+			$this->max_post_thanks = (int) $max_post_thanks;
 		}
 
 		return $this->max_post_thanks ?: 1;
 	}
 
+	/**
+	 * Query the highest number of thanks on a single topic.
+	 *
+	 * @return int
+	 */
+	protected function query_max_topic_thanks()
+	{
+		$sql_ary = [
+			'SELECT'	=> 'COUNT(t.topic_id) AS max_topic_thanks',
+			'FROM'		=> [$this->thanks_table => 't'],
+			'GROUP_BY'	=> 't.topic_id',
+			'ORDER_BY'	=> 'max_topic_thanks DESC',
+		];
+
+		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$max_topic_thanks = (int) $this->db->sql_fetchfield('max_topic_thanks');
+		$this->db->sql_freeresult($result);
+
+		return $max_topic_thanks;
+	}
+
+	/**
+	 * Query the highest number of thanks on a single post.
+	 *
+	 * @return int
+	 */
+	protected function query_max_post_thanks()
+	{
+		$sql_ary = [
+			'SELECT'	=> 'COUNT(t.post_id) AS max_post_thanks',
+			'FROM'		=> [$this->thanks_table => 't'],
+			'GROUP_BY'	=> 't.post_id',
+			'ORDER_BY'	=> 'max_post_thanks DESC',
+		];
+
+		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$max_post_thanks = (int) $this->db->sql_fetchfield('max_post_thanks');
+		$this->db->sql_freeresult($result);
+
+		return $max_post_thanks;
+	}
+
 	// Generate thankslist if required
 	public function get_toplist_index($ex_fid_ary)
 	{
-		$sql_ary = [
-			'SELECT'	=> 't.poster_id, COUNT(t.user_id) AS tally',
-			'FROM'		=> [$this->thanks_table => 't'],
-			'WHERE'		=> $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0',
-			'GROUP_BY'	=> 't.poster_id',
-			'ORDER_BY'	=> 'tally DESC',
-		];
+		$sql = 'SELECT user_id AS poster_id, SUM(received_count) AS tally
+			FROM ' . $this->thanks_stats_table . '
+			WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0
+			GROUP BY user_id
+			HAVING SUM(received_count) > 0
+			ORDER BY tally DESC';
 
 		$cache_ttl = 86400; // Cache thanks toplist on index for 24 hours
-		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), (int) $this->config['thanks_top_number'], 0, $cache_ttl);
+		$result = $this->db->sql_query_limit($sql, (int) $this->config['thanks_top_number'], 0, $cache_ttl);
 
 		$user_list = $thanks_list = [];
 		while ($row = $this->db->sql_fetchrow($result))
@@ -1079,19 +1138,37 @@ class helper
 	{
 		if ($this->config['thanks_forum_reput_view'])
 		{
-			$sql_ary = [
-				'SELECT'	=> 'COUNT(t.forum_id) AS max_forum_thanks',
-				'FROM'		=> [$this->thanks_table => 't'],
-				'WHERE'		=> 't.forum_id <> 0',
-				'GROUP_BY'	=> 't.forum_id',
-				'ORDER_BY'	=> 'max_forum_thanks DESC',
-			];
-
-			$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
-			$this->max_forum_thanks = (int) $this->db->sql_fetchfield('max_forum_thanks');
-			$this->db->sql_freeresult($result);
+			$max_forum_thanks = $this->cache->get('_thanks_max_forum_thanks');
+			if ($max_forum_thanks === false)
+			{
+				$max_forum_thanks = $this->query_max_forum_thanks();
+				$this->cache->put('_thanks_max_forum_thanks', $max_forum_thanks, 300);
+			}
+			$this->max_forum_thanks = (int) $max_forum_thanks;
 		}
 		return $this->max_forum_thanks;
+	}
+
+	/**
+	 * Query the highest number of thanks in a single forum.
+	 *
+	 * @return int
+	 */
+	protected function query_max_forum_thanks()
+	{
+		$sql_ary = [
+			'SELECT'	=> 'COUNT(t.forum_id) AS max_forum_thanks',
+			'FROM'		=> [$this->thanks_table => 't'],
+			'WHERE'		=> 't.forum_id <> 0',
+			'GROUP_BY'	=> 't.forum_id',
+			'ORDER_BY'	=> 'max_forum_thanks DESC',
+		];
+
+		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$max_forum_thanks = (int) $this->db->sql_fetchfield('max_forum_thanks');
+		$this->db->sql_freeresult($result);
+
+		return $max_forum_thanks;
 	}
 
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')

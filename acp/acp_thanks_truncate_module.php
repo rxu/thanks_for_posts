@@ -76,6 +76,11 @@ class acp_thanks_truncate_module
 				$db->sql_query($sql);
 				$db->sql_transaction('commit');
 
+				$cache = $phpbb_container->get('cache.driver');
+				$cache->destroy('_thanks_max_post_thanks');
+				$cache->destroy('_thanks_max_topic_thanks');
+				$cache->destroy('_thanks_max_forum_thanks');
+
 				$sql = 'SELECT COUNT(post_id) as total_match_count
 					FROM ' . $thanks_table;
 				$result = $db->sql_query($sql);

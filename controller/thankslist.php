@@ -59,6 +59,9 @@ class thankslist
 	/** @var string THANKS_TABLE */
 	protected $thanks_table;
 
+	/** @var string THANKS_STATS_TABLE */
+	protected $thanks_stats_table;
+
 	/** @var string USERS_TABLE */
 	protected $users_table;
 
@@ -86,6 +89,7 @@ class thankslist
 	 * @param string								$posts_table			POSTS_TABLE
 	 * @param string								$sessions_table			SESSIONS_TABLE
 	 * @param string								$thanks_table			THANKS_TABLE
+	 * @param string								$thanks_stats_table		THANKS_STATS_TABLE
 	 * @param string								$users_table			USERS_TABLE
 	 * @param string								$phpbb_root_path		phpbb_root_path
 	 * @param string								$php_ext				phpEx
@@ -104,7 +108,7 @@ class thankslist
 		\phpbb\request\request_interface $request,
 		\phpbb\controller\helper $controller_helper,
 		\phpbb\user_loader $user_loader,
-		$posts_table, $thanks_table, $sessions_table, $users_table, $phpbb_root_path, $php_ext
+		$posts_table, $thanks_table, $thanks_stats_table, $sessions_table, $users_table, $phpbb_root_path, $php_ext
 	)
 	{
 		$this->config = $config;
@@ -121,6 +125,7 @@ class thankslist
 		$this->user_loader = $user_loader;
 		$this->sessions_table = $sessions_table;
 		$this->thanks_table = $thanks_table;
+		$this->thanks_stats_table = $thanks_stats_table;
 		$this->users_table = $users_table;
 		$this->posts_table = $posts_table;
 		$this->phpbb_root_path = $phpbb_root_path;
@@ -311,13 +316,11 @@ class thankslist
 				$page_title = $this->language->lang('THANKS_USER');
 				$template_html = 'thankslist_body.html';
 
-				$sql_forum_id_in = $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0';
-				$sql = 'SELECT (
-					(SELECT COUNT(DISTINCT user_id) FROM ' . $this->thanks_table . " WHERE ($sql_forum_id_in)) +
-					(SELECT COUNT(DISTINCT poster_id) FROM " . $this->thanks_table . '
-						WHERE poster_id NOT IN (SELECT DISTINCT user_id FROM ' . $this->thanks_table . " WHERE ($sql_forum_id_in))
-							AND ($sql_forum_id_in))) as total_users
-						FROM " . $this->thanks_table;
+				$sql_forum_id_in = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+				$sql = 'SELECT COUNT(DISTINCT user_id) AS total_users
+					FROM ' . $this->thanks_stats_table . '
+					WHERE ' . $sql_forum_id_in . '
+						AND (received_count > 0 OR given_count > 0)';
 				$this->db->sql_query($sql, 86400);
 				$total_users = (int) $this->db->sql_fetchfield('total_users') ?: 0;
 
@@ -361,12 +364,19 @@ class thankslist
 
 				if ($sortparam)
 				{
-					// Grab relevant data thanks
-					$sql = 'SELECT ' . $sortparam . ', COUNT(*) AS tally
-						FROM ' . $this->thanks_table . '
-						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)
-						GROUP BY ' . $sortparam . '
-						ORDER BY tally' . (($sort_dir == 'a') ? ' ASC' : ' DESC') . ', ' . $sortparam;
+					$sort_dir_sql = ($sort_dir == 'a') ? ' ASC' : ' DESC';
+					$primary_received = ($sortparam == 'poster_id');
+					$stats_field = $primary_received ? 'received_count' : 'given_count';
+					$stats_field_negated = $primary_received ? 'given_count' : 'received_count';
+					$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+
+					// Grab relevant data thanks from the materialized counters
+					$sql = 'SELECT user_id AS ' . $sortparam . ', SUM(' . $stats_field . ') AS tally
+						FROM ' . $this->thanks_stats_table . '
+						WHERE ' . $forum_where . '
+						GROUP BY user_id
+						HAVING SUM(' . $stats_field . ') > 0
+						ORDER BY tally' . $sort_dir_sql . ', user_id';
 					$result = $this->db->sql_query_limit($sql, $limit, $start);
 
 					while ($row = $this->db->sql_fetchrow($result))
@@ -376,12 +386,19 @@ class thankslist
 					}
 					$this->db->sql_freeresult($result);
 
-					$sql = 'SELECT ' . $sortparam_negated . ', COUNT(*) AS tally
-						FROM ' . $this->thanks_table . '
-						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)
-							AND ' . $this->db->sql_in_set($sortparam_negated, array_keys($rows)) . ((count($rows) < $limit) ? ' OR ' . $this->db->sql_in_set($sortparam_negated, array_keys($rows), true) : '') . '
-						GROUP BY ' . $sortparam_negated . '
-						ORDER BY tally' . (($sort_dir == 'a') ? ' ASC' : ' DESC');
+					$neg_in = $this->db->sql_in_set('user_id', array_keys($rows));
+					if (count($rows) < $limit)
+					{
+						$neg_in .= ' OR ' . $this->db->sql_in_set('user_id', array_keys($rows), true);
+					}
+
+					$sql = 'SELECT user_id AS ' . $sortparam_negated . ', SUM(' . $stats_field_negated . ') AS tally
+						FROM ' . $this->thanks_stats_table . '
+						WHERE ' . $forum_where . '
+							AND (' . $neg_in . ')
+						GROUP BY user_id
+						HAVING SUM(' . $stats_field_negated . ') > 0
+						ORDER BY tally' . $sort_dir_sql;
 					$result = $this->db->sql_query($sql);
 
 					while ($row = $this->db->sql_fetchrow($result))
