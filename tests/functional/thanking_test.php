@@ -96,7 +96,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 		$this->assertGreaterThan(0, $user1_id);
 
-		$post = $this->find_unthanked_post($user1_id);
+		$post = $this->ensure_unthanked_post($user1_id);
 		$this->assertNotEmpty($post, 'No unthanked post found for stats test.');
 
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
@@ -140,7 +140,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 		$this->assertGreaterThan(0, $user1_id);
 
-		$post = $this->find_unthanked_post($user1_id);
+		$post = $this->ensure_unthanked_post($user1_id);
 		$this->assertNotEmpty($post, 'No unthanked post found for AJAX stats test.');
 
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
@@ -231,8 +231,9 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame($expected, $actual);
 	}
 
-	private function find_unthanked_post($user_id)
+	private function ensure_unthanked_post($user_id)
 	{
+		// Look for an existing post in forum 2 by another user that user1 has not thanked yet.
 		$sql = 'SELECT p.post_id, p.topic_id, p.poster_id, p.forum_id
 			FROM ' . POSTS_TABLE . ' p
 			WHERE p.forum_id = 2
@@ -244,6 +245,25 @@ class thanking_test extends \phpbb_functional_test_case
 						AND t.user_id = ' . (int) $user_id . '
 				)';
 		$result = $this->db->sql_query_limit($sql, 1);
+		$post = $this->db->sql_fetchrow($result);
+		$this->db->sql_freeresult($result);
+
+		if ($post)
+		{
+			return $post;
+		}
+
+		// No existing post left to thank: create one as admin, then thank it as user1.
+		$this->logout();
+		$this->login();
+		$topic = $this->create_topic(2, 'Thanks stats test ' . uniqid('', true), 'Thanks stats test body');
+		$this->logout();
+		$this->login('user1');
+
+		$sql = 'SELECT p.post_id, p.topic_id, p.poster_id, p.forum_id
+			FROM ' . POSTS_TABLE . ' p
+			WHERE p.post_id = ' . (int) $topic['post_id'];
+		$result = $this->db->sql_query($sql);
 		$post = $this->db->sql_fetchrow($result);
 		$this->db->sql_freeresult($result);
 
