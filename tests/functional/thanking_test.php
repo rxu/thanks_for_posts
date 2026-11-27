@@ -243,8 +243,8 @@ class thanking_test extends \phpbb_functional_test_case
 	public function test_remove_thanks_disabled()
 	{
 		$this->get_db();
-		$old = $this->get_config_value('thanks_remove_thanks');
-		$this->set_config_value('thanks_remove_thanks', 0);
+		$old = $this->get_config_value('remove_thanks');
+		$this->set_config_value('remove_thanks', 0);
 
 		try
 		{
@@ -261,7 +261,7 @@ class thanking_test extends \phpbb_functional_test_case
 		}
 		finally
 		{
-			$this->set_config_value('thanks_remove_thanks', $old);
+			$this->set_config_value('remove_thanks', $old);
 		}
 	}
 
@@ -328,6 +328,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
 			VALUES (' . $user1_id . ', 2, ' . $option_id . ', 0)';
 		$this->db->sql_query($sql);
+		$this->clear_user_permissions($user1_id);
 
 		try
 		{
@@ -348,6 +349,7 @@ class thanking_test extends \phpbb_functional_test_case
 			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
 				WHERE user_id = ' . $user1_id . ' AND forum_id = 2 AND auth_option_id = ' . $option_id;
 			$this->db->sql_query($sql);
+			$this->clear_user_permissions($user1_id);
 		}
 	}
 
@@ -569,6 +571,17 @@ class thanking_test extends \phpbb_functional_test_case
 		return $option_id;
 	}
 
+	private function clear_user_permissions($user_id)
+	{
+		// phpBB caches a user's resolved permissions in the user_permissions
+		// column of the users table. Clear it so the next request recomputes
+		// them from the (possibly changed) ACL tables.
+		$sql = 'UPDATE ' . USERS_TABLE . "
+			SET user_permissions = '', user_perm_from = 0
+			WHERE user_id = " . (int) $user_id;
+		$this->db->sql_query($sql);
+	}
+
 	private function get_config_value($name)
 	{
 		$sql = 'SELECT config_value
@@ -587,6 +600,11 @@ class thanking_test extends \phpbb_functional_test_case
 			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
 			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
 		$this->db->sql_query($sql);
+
+		// phpBB caches non-dynamic config values in the file cache, so a direct
+		// DB update is not picked up by subsequent HTTP requests unless the cache
+		// is purged.
+		$this->purge_cache();
 	}
 
 	private function get_thanks_count($field, $user_id, $forum_id)
