@@ -58,6 +58,7 @@ services:
             - '@user_loader'
             - '%tables.posts%'
             - '%tables.thanks%'
+            - '%tables.thanks_stats%'
             - '%tables.sessions%'
             - '%tables.users%'
             - '%core.root_path%'
