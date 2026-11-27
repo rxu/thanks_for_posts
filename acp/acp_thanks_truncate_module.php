@@ -38,6 +38,9 @@ class acp_thanks_truncate_module
 		/** @var string $thanks_table _thanks database table */
 		$thanks_table = $phpbb_container->getParameter('tables.thanks');
 
+		/** @var string $thanks_stats_table _thanks statistics database table */
+		$thanks_stats_table = $phpbb_container->getParameter('tables.thanks_stats');
+
 		$this->tpl_name = 'acp_thanks_truncate';
 		$this->page_title = 'ACP_THANKS_TRUNCATE';
 
@@ -65,8 +68,13 @@ class acp_thanks_truncate_module
 		{
 			if (confirm_box(true))
 			{
+				$db->sql_transaction('begin');
 				$sql = 'DELETE FROM ' . $thanks_table;
 				$db->sql_query($sql);
+
+				$sql = 'DELETE FROM ' . $thanks_stats_table;
+				$db->sql_query($sql);
+				$db->sql_transaction('commit');
 
 				$sql = 'SELECT COUNT(post_id) as total_match_count
 					FROM ' . $thanks_table;
