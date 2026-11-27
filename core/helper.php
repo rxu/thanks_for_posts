@@ -455,7 +455,9 @@ class helper
 
 		if ($this->user->data['user_type'] != USER_IGNORE && !empty($to_id))
 		{
-			if ($row['poster_id'] != $user_id && $row['poster_id'] == $to_id && !$this->already_thanked($post_id, $user_id) && ($this->auth->acl_get('f_thanks', $row['forum_id']) || (!$row['forum_id'] && $this->config['thanks_global_post'])) && $from_id == $user_id)
+			$is_global = !empty($row['topic_type']) && $row['topic_type'] == POST_GLOBAL;
+
+			if ($row['poster_id'] != $user_id && $row['poster_id'] == $to_id && !$this->already_thanked($post_id, $user_id) && $this->auth->acl_get('f_thanks', $row['forum_id']) && (!$is_global || $this->config['thanks_global_post']) && $from_id == $user_id)
 			{
 				$thanks_data = [
 					'user_id'		=> (int) $this->user->data['user_id'],
@@ -498,7 +500,7 @@ class helper
 					redirect(append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $post_id . '#p' . $post_id));
 				}
 			}
-			else if (!$row['forum_id'] && !$this->config['thanks_global_post'])
+			else if ($is_global && !$this->config['thanks_global_post'])
 			{
 				trigger_error($this->language->lang('GLOBAL_INCORRECT_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $post_id . '#p' . $post_id) . '">', '</a>'));
 			}
@@ -1213,12 +1215,16 @@ class helper
 		}
 
 		$sql_array = [
-			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_subject, u.username, u.user_colour',
+			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_subject, u.username, u.user_colour, t.topic_type',
 			'FROM'		=> [$this->posts_table => 'p'],
 			'LEFT_JOIN' => [
 				[
 					'FROM' => [$this->users_table => 'u'],
 					'ON' => 'u.user_id = p.poster_id',
+				],
+				[
+					'FROM' => [TOPICS_TABLE => 't'],
+					'ON' => 't.topic_id = p.topic_id',
 				],
 			],
 			'WHERE'		=> 'p.post_id =' . (int) $post_id,

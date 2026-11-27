@@ -181,6 +181,281 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame($given_before, (int) $giver_stats_removed['given_count']);
 	}
 
+	public function test_delete_post_removes_thanks_and_stats()
+	{
+		$this->get_db();
+
+		$admin_id = $this->get_user_id('admin');
+
+		$this->login();
+		$topic = $this->create_topic(2, 'Delete stats test ' . uniqid('', true), 'Delete stats test body');
+		$reply = $this->create_post(2, $topic['topic_id'], 'Re: Delete stats test', 'Delete stats reply body');
+
+		$this->logout();
+		$this->login('user1');
+		$user1_id = $this->get_user_id('user1');
+
+		$received_before = $this->get_thanks_count('poster_id', $admin_id, 2);
+		$given_before = $this->get_thanks_count('user_id', $user1_id, 2);
+
+		$thanks_url = "viewtopic.php?f=2&t={$topic['topic_id']}&p={$reply['post_id']}&thanks={$reply['post_id']}&to_id={$admin_id}&from_id={$user1_id}&sid={$this->sid}";
+		self::request('GET', $thanks_url);
+
+		$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $admin_id, 2));
+		$this->assertSame($given_before + 1, $this->get_thanks_count('user_id', $user1_id, 2));
+		$this->assertSame($received_before + 1, (int) $this->get_stats_row($admin_id, 2)['received_count']);
+
+		$this->logout();
+		$this->login();
+		$this->delete_post(2, $reply['post_id']);
+
+		$this->assertSame($received_before, $this->get_thanks_count('poster_id', $admin_id, 2));
+		$this->assertSame($given_before, $this->get_thanks_count('user_id', $user1_id, 2));
+		$this->assertSame($received_before, (int) $this->get_stats_row($admin_id, 2)['received_count']);
+	}
+
+	public function test_acp_refresh_rebuilds_stats_after_drift()
+	{
+		$this->get_db();
+
+		$user1_id = $this->get_user_id('user1');
+		$stats_before = $this->get_stats_row($user1_id, 2);
+
+		$sql = 'UPDATE phpbb_thanks_stats
+			SET received_count = received_count + 100
+			WHERE user_id = ' . $user1_id . ' AND forum_id = 2';
+		$this->db->sql_query($sql);
+
+		$this->login();
+		$this->admin_login();
+		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
+
+		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
+		$form = $crawler->selectButton('Refresh')->form();
+		$crawler = self::submit($form);
+		$form = $crawler->selectButton('Yes')->form();
+		$crawler = self::submit($form);
+		$this->assertStringContainsString($this->lang('THANKS_REFRESHED_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
+
+		$this->assertSame((int) $stats_before['received_count'], (int) $this->get_stats_row($user1_id, 2)['received_count']);
+	}
+
+	public function test_remove_thanks_disabled()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_remove_thanks');
+		$this->set_config_value('thanks_remove_thanks', 0);
+
+		try
+		{
+			$this->login('user1');
+			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+
+			$sql = 'SELECT post_id, topic_id FROM ' . POSTS_TABLE . ' WHERE forum_id = 2';
+			$result = $this->db->sql_query_limit($sql, 1);
+			$post = $this->db->sql_fetchrow($result);
+			$this->db->sql_freeresult($result);
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id=1&from_id=1&sid={$this->sid}");
+			$this->assertStringContainsString($this->lang('DISABLE_REMOVE_THANKS'), $crawler->filter('html')->text());
+		}
+		finally
+		{
+			$this->set_config_value('thanks_remove_thanks', $old);
+		}
+	}
+
+	public function test_only_first_post()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_only_first_post');
+		$this->set_config_value('thanks_only_first_post', 1);
+
+		try
+		{
+			$this->login();
+			$topic = $this->create_topic(2, 'First post only ' . uniqid('', true), 'First post only body');
+			$this->create_post(2, $topic['topic_id'], 'Re: First post only', 'Reply body');
+
+			$this->logout();
+			$this->login('user1');
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
+			$buttons = $crawler->filter('a[id^="lnk_thanks_post"]');
+			$this->assertCount(1, $buttons);
+			$this->assertSame('lnk_thanks_post' . $topic['post_id'], $buttons->attr('id'));
+		}
+		finally
+		{
+			$this->set_config_value('thanks_only_first_post', $old);
+		}
+	}
+
+	public function test_counters_view_disabled()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_counters_view');
+		$this->set_config_value('thanks_counters_view', 0);
+
+		try
+		{
+			$this->login('user1');
+			$crawler = self::request('GET', 'viewtopic.php?f=2&t=1&sid=' . $this->sid);
+			$this->assertCount(0, $crawler->filter('dd[data-user-give-id]'));
+		}
+		finally
+		{
+			$this->set_config_value('thanks_counters_view', $old);
+		}
+	}
+
+	public function test_guest_access_thankslist_toplist()
+	{
+		$crawler = self::request('GET', 'app.php/thankslist');
+		$this->assertGreaterThan(0, $crawler->filter('input[name="username"]')->count(), 'Expected a login form for guest access to thankslist');
+
+		$crawler = self::request('GET', 'app.php/toplist');
+		$this->assertGreaterThan(0, $crawler->filter('input[name="username"]')->count(), 'Expected a login form for guest access to toplist');
+	}
+
+	public function test_f_thanks_controls_button()
+	{
+		$this->get_db();
+
+		$user1_id = $this->get_user_id('user1');
+		$option_id = $this->get_acl_option_id('f_thanks');
+
+		$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+			VALUES (' . $user1_id . ', 2, ' . $option_id . ', 0)';
+		$this->db->sql_query($sql);
+
+		try
+		{
+			$this->login('user1');
+
+			$sql = 'SELECT post_id, topic_id FROM ' . POSTS_TABLE . '
+				WHERE forum_id = 2 AND poster_id <> ' . $user1_id;
+			$result = $this->db->sql_query_limit($sql, 1);
+			$post = $this->db->sql_fetchrow($result);
+			$this->db->sql_freeresult($result);
+			$this->assertNotEmpty($post, 'No post by another user found for f_thanks test.');
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&sid={$this->sid}");
+			$this->assertCount(0, $crawler->filter('a[id^="lnk_thanks_post"]'));
+		}
+		finally
+		{
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $user1_id . ' AND forum_id = 2 AND auth_option_id = ' . $option_id;
+			$this->db->sql_query($sql);
+		}
+	}
+
+	public function test_m_thanks_only_moderator_can_clear()
+	{
+		$this->login('user2');
+
+		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&u=2&list_thanks=give&sid={$this->sid}");
+		$this->assertStringContainsString($this->lang('NOT_AUTHORISED'), $crawler->filter('html')->text());
+	}
+
+	public function test_ajax_disabled_falls_back()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_ajax_enabled');
+		$this->set_config_value('thanks_ajax_enabled', 0);
+
+		try
+		{
+			$this->login('user1');
+			$user1_id = $this->get_user_id('user1');
+			$post = $this->ensure_unthanked_post($user1_id);
+			$this->assertNotEmpty($post, 'No unthanked post found for AJAX disabled test.');
+
+			$crawler = self::request('GET', "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&sid={$this->sid}");
+			$link = $crawler->filter('a[id="lnk_thanks_post' . $post['post_id'] . '"]');
+			$this->assertNull($link->attr('data-ajax'));
+		}
+		finally
+		{
+			$this->set_config_value('thanks_ajax_enabled', $old);
+		}
+	}
+
+	public function test_clear_list_of_thanks_via_profile()
+	{
+		$this->get_db();
+
+		$user2_id = $this->get_user_id('user2');
+
+		$given_before = $this->get_thanks_count('user_id', $user2_id, 2);
+		$this->assertGreaterThan(0, $given_before, 'user2 should have given thanks before the clear test.');
+
+		$this->login();
+		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+
+		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&u={$user2_id}&list_thanks=give&sid={$this->sid}");
+		$form = $crawler->selectButton($this->lang('YES'))->form();
+		$crawler = self::submit($form);
+
+		$this->assertSame(0, $this->get_thanks_count('user_id', $user2_id, 2));
+		$this->assertSame(0, (int) $this->get_stats_row($user2_id, 2)['given_count']);
+	}
+
+	public function test_global_announcement_thanks()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_global_post');
+
+		try
+		{
+			$this->set_config_value('thanks_global_post', 0);
+
+			$this->login();
+			$this->create_topic(2, 'Global announce ' . uniqid('', true), 'Global announce body', ['topic_type' => POST_GLOBAL]);
+
+			$sql = 'SELECT t.topic_id, t.topic_first_post_id AS post_id, t.topic_poster AS poster_id
+				FROM ' . TOPICS_TABLE . ' t
+				WHERE t.topic_type = ' . POST_GLOBAL . '
+				ORDER BY t.topic_id DESC';
+			$result = $this->db->sql_query_limit($sql, 1);
+			$global = $this->db->sql_fetchrow($result);
+			$this->db->sql_freeresult($result);
+			$this->assertNotEmpty($global, 'Global announcement was not created.');
+
+			$this->logout();
+			$this->login('user1');
+			$user1_id = $this->get_user_id('user1');
+			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+
+			// With thanks_global_post disabled the thanks button is hidden on global announcements.
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$global['topic_id']}&sid={$this->sid}");
+			$this->assertCount(0, $crawler->filter('a[id^="lnk_thanks_post"]'));
+
+			// A direct thanks request is rejected while the flag is disabled.
+			$direct_url = "viewtopic.php?f=2&t={$global['topic_id']}&p={$global['post_id']}&thanks={$global['post_id']}&to_id={$global['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
+			$crawler = self::request('GET', $direct_url);
+			$this->assertStringContainsString($this->lang('GLOBAL_INCORRECT_THANKS'), $crawler->filter('html')->text());
+
+			// With thanks_global_post enabled the button appears and a thanks can be added.
+			$this->set_config_value('thanks_global_post', 1);
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$global['topic_id']}&sid={$this->sid}");
+			$button = $crawler->filter('#lnk_thanks_post' . $global['post_id']);
+			$this->assertGreaterThan(0, $button->count(), 'Thanks button missing for global announcement with thanks_global_post enabled.');
+
+			$received_before = $this->get_thanks_count('poster_id', $global['poster_id'], 2);
+			$thanks_link = str_replace('./', '', html_entity_decode($button->attr('href')));
+			self::request('GET', $thanks_link);
+
+			$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $global['poster_id'], 2));
+			$this->assertSame($received_before + 1, (int) $this->get_stats_row($global['poster_id'], 2)['received_count']);
+		}
+		finally
+		{
+			$this->set_config_value('thanks_global_post', $old);
+		}
+	}
+
 	public function test_stats_table_matches_thanks_table()
 	{
 		$this->get_db();
@@ -268,6 +543,50 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $post;
+	}
+
+	private function get_user_id($username)
+	{
+		$sql = 'SELECT user_id
+			FROM ' . USERS_TABLE . "
+			WHERE username_clean = '" . $this->db->sql_escape($username) . "'";
+		$result = $this->db->sql_query($sql);
+		$user_id = (int) $this->db->sql_fetchfield('user_id');
+		$this->db->sql_freeresult($result);
+
+		return $user_id;
+	}
+
+	private function get_acl_option_id($option)
+	{
+		$sql = 'SELECT auth_option_id
+			FROM ' . ACL_OPTIONS_TABLE . "
+			WHERE auth_option = '" . $this->db->sql_escape($option) . "'";
+		$result = $this->db->sql_query($sql);
+		$option_id = (int) $this->db->sql_fetchfield('auth_option_id');
+		$this->db->sql_freeresult($result);
+
+		return $option_id;
+	}
+
+	private function get_config_value($name)
+	{
+		$sql = 'SELECT config_value
+			FROM ' . CONFIG_TABLE . "
+			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
+		$result = $this->db->sql_query($sql);
+		$value = $this->db->sql_fetchfield('config_value');
+		$this->db->sql_freeresult($result);
+
+		return $value;
+	}
+
+	private function set_config_value($name, $value)
+	{
+		$sql = 'UPDATE ' . CONFIG_TABLE . "
+			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
+			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
+		$this->db->sql_query($sql);
 	}
 
 	private function get_thanks_count($field, $user_id, $forum_id)

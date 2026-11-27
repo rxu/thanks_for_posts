@@ -23,13 +23,6 @@ class v_2_1_0 extends \phpbb\db\migration\migration
 
 	public function update_schema()
 	{
-		// A previous population run may have been interrupted after the table
-		// was created. In that case the data step below is run again.
-		if ($this->db_tools->sql_table_exists($this->table_prefix . 'thanks_stats'))
-		{
-			return [];
-		}
-
 		return [
 			'add_tables' => [
 				$this->table_prefix . 'thanks_stats' => [
