@@ -37,6 +37,7 @@ services:
             - '%core.root_path%'
             - '%core.php_ext%'
             - '%tables.thanks%'
+            - '%tables.thanks_stats%'
             - '%tables.users%'
             - '%tables.posts%'
             - '%tables.notifications%'

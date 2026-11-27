@@ -1,2 +1,3 @@
 parameters:
     tables.thanks: '%core.table_prefix%thanks'
+    tables.thanks_stats: '%core.table_prefix%thanks_stats'

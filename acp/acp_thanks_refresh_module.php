@@ -260,6 +260,9 @@ class acp_thanks_refresh_module
 				$del_thanks = $del_thanks + $del_selfthanks;
 				$end_thanks = $end_thanks - $del_selfthanks;
 
+				// Rebuild materialized counters after all thanks fixes above
+				$phpbb_container->get('gfksx.thanksforposts.helper')->rebuild_thanks_stats();
+
 				$sql = 'SELECT COUNT(DISTINCT post_id) as end_posts_thanks
 					FROM ' . $thanks_table;
 				$result = $db->sql_query($sql);

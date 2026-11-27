@@ -60,5 +60,10 @@ class acp_test extends \phpbb_functional_test_case
 		$crawler = self::submit($form);
 		$this->assertStringContainsString($this->lang('NOTIFY'), $crawler->filter('div[class="successbox"] > h3')->text());
 		$this->assertStringContainsString($this->lang('TRUNCATE_THANKS_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
+
+		$this->get_db();
+		$result = $this->db->sql_query('SELECT COUNT(*) AS stats_count FROM phpbb_thanks_stats');
+		$this->assertSame(0, (int) $this->db->sql_fetchfield('stats_count'));
+		$this->db->sql_freeresult($result);
 	}
 }
