@@ -161,4 +161,32 @@ class controller_test extends \phpbb_functional_test_case
 		$this->assertStringNotContainsString($this->lang('TOPLIST'), $crawler->filter('ul[class="dropdown-contents"]')->text());
 		$this->assertCount(0, $crawler->filter('.fa-star-o'));
 	}
+
+	public function test_thanklist_givens_results()
+	{
+		$this->login();
+
+		$this->get_db();
+		$sql = 'SELECT user_id FROM ' . USERS_TABLE . " WHERE username_clean = 'user1'";
+		$result = $this->db->sql_query($sql);
+		$user1_id = (int) $this->db->sql_fetchfield('user_id');
+		$this->db->sql_freeresult($result);
+
+		$crawler = self::request('GET', "app.php/thankslist/givens/{$user1_id}/true");
+		$this->assertGreaterThan(0, $crawler->filter('div[class*="search post"]')->count(), 'Given thanks results should not be empty');
+
+		$crawler = self::request('GET', "app.php/thankslist/givens/{$user1_id}/false");
+		$this->assertGreaterThan(0, $crawler->filter('div[class*="search post"]')->count(), 'Received thanks results should not be empty');
+	}
+
+	public function test_thanklist_top_limit()
+	{
+		$this->login();
+
+		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+		$crawler = self::request('GET', 'app.php/thankslist?top=2');
+
+		$this->assertStringContainsString('2 users', $crawler->filter('div.pagination')->text());
+		$this->assertCount(2, $crawler->filter('tbody')->filter('tr'));
+	}
 }
