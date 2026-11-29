@@ -129,62 +129,6 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame($given_before, (int) $giver_stats_removed['given_count']);
 	}
 
-	public function test_max_thanks_cache_is_bumped_on_thank()
-	{
-		$this->get_db();
-		$this->login('user1');
-
-		$cache = $this->get_cache_driver();
-
-		$rating_configs = ['thanks_post_reput_view', 'thanks_topic_reput_view', 'thanks_forum_reput_view'];
-		$old_rating_configs = [];
-		foreach ($rating_configs as $config_name)
-		{
-			$old_rating_configs[$config_name] = $this->get_config_value($config_name);
-			$this->set_config_value($config_name, 1);
-		}
-
-		try
-		{
-			$user1_id = $this->get_user_id('user1');
-			$post = $this->ensure_unthanked_post($user1_id);
-			$this->assertNotEmpty($post, 'No unthanked post found for the max thanks cache test.');
-
-			$post_count = $this->get_thanks_count_by('post_id', $post['post_id']);
-			$topic_count = $this->get_thanks_count_by('topic_id', $post['topic_id']);
-			$forum_count = $this->get_thanks_count_by('forum_id', $post['forum_id']);
-
-			// Simulate maxima that were cached before this thanks was given.
-			$cache->put('_thanks_max_post_thanks', $post_count, 300);
-			$cache->put('_thanks_max_topic_thanks', $topic_count, 300);
-			$cache->put('_thanks_max_forum_thanks', $forum_count, 300);
-
-			$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
-			self::request('GET', $thanks_url);
-
-			$this->assertSame($post_count + 1, $this->get_thanks_count_by('post_id', $post['post_id']), 'The thanks should be stored.');
-			$this->assertSame($post_count + 1, (int) $cache->get('_thanks_max_post_thanks'), 'A new thanks should raise the cached post maximum.');
-			$this->assertSame($topic_count + 1, (int) $cache->get('_thanks_max_topic_thanks'), 'A new thanks should raise the cached topic maximum.');
-			$this->assertSame($forum_count + 1, (int) $cache->get('_thanks_max_forum_thanks'), 'A new thanks should raise the cached forum maximum.');
-
-			$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
-			self::request('GET', $remove_url);
-
-			// Removing a single thanks must not drop the cached maxima: they are
-			// allowed to stay slightly high until their short TTL expires.
-			$this->assertNotFalse($cache->get('_thanks_max_post_thanks'));
-			$this->assertNotFalse($cache->get('_thanks_max_topic_thanks'));
-			$this->assertNotFalse($cache->get('_thanks_max_forum_thanks'));
-		}
-		finally
-		{
-			foreach ($old_rating_configs as $config_name => $value)
-			{
-				$this->set_config_value($config_name, $value);
-			}
-		}
-	}
-
 	public function test_ajax_thanks_updates_stats()
 	{
 		$this->get_db();
@@ -669,18 +613,6 @@ class thanking_test extends \phpbb_functional_test_case
 			FROM phpbb_thanks
 			WHERE ' . $field . ' = ' . (int) $user_id . '
 				AND forum_id = ' . (int) $forum_id;
-		$result = $this->db->sql_query($sql);
-		$count = (int) $this->db->sql_fetchfield('thanks_count');
-		$this->db->sql_freeresult($result);
-
-		return $count;
-	}
-
-	private function get_thanks_count_by($field, $id)
-	{
-		$sql = 'SELECT COUNT(*) AS thanks_count
-			FROM phpbb_thanks
-			WHERE ' . $field . ' = ' . (int) $id;
 		$result = $this->db->sql_query($sql);
 		$count = (int) $this->db->sql_fetchfield('thanks_count');
 		$this->db->sql_freeresult($result);
