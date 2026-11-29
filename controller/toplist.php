@@ -14,6 +14,9 @@ namespace gfksx\thanksforposts\controller;
 
 class toplist
 {
+	/** Cache lifetime (in seconds) for the rating counters. */
+	const RATING_COUNT_CACHE_TTL = 300;
+
 	/** @var \phpbb\config\config */
 	protected $config;
 
@@ -165,7 +168,7 @@ class toplist
 					$sql = 'SELECT COUNT(DISTINCT post_id) as total_post_count
 						FROM ' . $this->thanks_table .'
 						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
-					$result = $this->db->sql_query($sql);
+					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
 					$this->db->sql_freeresult($result);
 
@@ -177,7 +180,7 @@ class toplist
 					$sql = 'SELECT COUNT(DISTINCT topic_id) as total_topic_count
 						FROM ' . $this->thanks_table .'
 						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
-					$result = $this->db->sql_query($sql);
+					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_topic_count');
 					$this->db->sql_freeresult($result);
 
@@ -189,7 +192,7 @@ class toplist
 					$sql = 'SELECT COUNT(DISTINCT forum_id) as total_forum_count
 						FROM ' . $this->thanks_table .'
 						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
-					$result = $this->db->sql_query($sql);
+					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_forum_count');
 					$this->db->sql_freeresult($result);
 
@@ -209,21 +212,14 @@ class toplist
 		{
 			$end = ($full_post_rating) ?  $this->config['topics_per_page'] : $this->config['thanks_number_row_reput'];
 
+			// Aggregate thanks per post first. Joining posts and users before the
+			// GROUP BY would make the database sort the whole thanks table; the
+			// post and author data is fetched for the current page below instead.
 			$sql_p_array = [
-				'SELECT'	=> 'u.user_id, t.post_id, COUNT(*) AS post_thanks',
+				'SELECT'	=> 't.post_id, COUNT(*) AS post_thanks',
 				'FROM'		=> [$this->thanks_table => 't'],
-				'LEFT_JOIN' => [
-					[
-						'FROM'	=> [$this->posts_table => 'p'],
-						'ON'	=> 't.post_id = p.post_id',
-					],
-					[
-						'FROM'	=> [$this->users_table => 'u'],
-						'ON'	=> 'p.poster_id = u.user_id',
-					],
-				],
 				'WHERE'		=> $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true),
-				'GROUP_BY'	=> 't.post_id, u.user_id',
+				'GROUP_BY'	=> 't.post_id',
 				'ORDER_BY'	=> 'post_thanks DESC',
 			];
 
@@ -243,7 +239,6 @@ class toplist
 				do
 				{
 					$rowset[(int) $row['post_id']] = $row;
-					$user_list[] = $row['user_id'];
 				}
 				while ($row = $this->db->sql_fetchrow($result));
 				$this->db->sql_freeresult($result);
@@ -297,7 +292,10 @@ class toplist
 						$row['post_text'] = generate_text_for_display($row['post_text'], $row['bbcode_uid'], $row['bbcode_bitfield'], $parse_flags, false);
 					}
 
-					$rowset[(int) $row['post_id']] = array_merge($rowset[(int) $row['post_id']], $row);
+					$post_id = (int) $row['post_id'];
+					$rowset[$post_id] = array_merge($rowset[$post_id], $row);
+					$rowset[$post_id]['user_id'] = (int) $row['poster_id'];
+					$user_list[] = (int) $row['poster_id'];
 				}
 				$this->db->sql_freeresult($result);
 
@@ -330,21 +328,13 @@ class toplist
 		{
 			$end = ($full_topic_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
+			// Aggregate thanks per topic, without joining topics or users first:
+			// neither join filters rows, and the topic data is loaded below.
 			$sql_t_array = [
 				'SELECT'	=> 'f.topic_id, COUNT(*) AS topic_thanks',
 				'FROM'		=> [$this->thanks_table => 'f'],
-				'LEFT_JOIN' => [
-					[
-						'FROM'	=> [TOPICS_TABLE => 't'],
-						'ON'	=> 'f.topic_id = t.topic_id',
-					],
-					[
-						'FROM'	=> [$this->users_table => 'u'],
-						'ON'	=> 't.topic_poster = u.user_id',
-					],
-				],
 				'WHERE'		=> $this->db->sql_in_set('f.forum_id', $ex_fid_ary, true),
-				'GROUP_BY'	=> 'f.topic_id, u.user_id, t.topic_title, t.topic_id',
+				'GROUP_BY'	=> 'f.topic_id',
 				'ORDER_BY'	=> 'topic_thanks DESC',
 			];
 
@@ -388,6 +378,8 @@ class toplist
 				unset($row);
 				$this->db->sql_freeresult($result);
 
+				$this->user_loader->load_users($user_list);
+
 				foreach ($rowset as $row)
 				{
 					// Get folder img, topic status/type related information
@@ -400,8 +392,6 @@ class toplist
 					topic_status($row, 0, false, $folder_img, $folder_alt, $topic_type);
 					$view_topic_url_params = 'f=' . (($row['forum_id']) ? $row['forum_id'] : '') . '&amp;t=' . $row['topic_id'];
 					$view_topic_url = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", $view_topic_url_params);
-
-					$this->user_loader->load_users($user_list);
 
 					$this->template->assign_block_vars('toptopicrow', [
 						'TOPIC_IMG_STYLE'			=> $folder_img,

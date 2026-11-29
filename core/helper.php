@@ -247,6 +247,10 @@ class helper
 	/**
 	 * Invalidate the cached "max thanks" aggregate values.
 	 *
+	 * This is used after bulk changes (clearing lists, deleting posts, rebuilding
+	 * counters) where any of the maxima may have decreased. Single thanks are
+	 * handled by bump_thanks_maxima() instead.
+	 *
 	 * @return void
 	 */
 	protected function invalidate_thanks_cache()
@@ -254,6 +258,92 @@ class helper
 		$this->cache->destroy('_thanks_max_post_thanks');
 		$this->cache->destroy('_thanks_max_topic_thanks');
 		$this->cache->destroy('_thanks_max_forum_thanks');
+	}
+
+	/**
+	 * Raise the cached "max thanks" values after a single thanks was added.
+	 *
+	 * The maxima are global aggregates over the thanks table, so dropping their
+	 * cache on every thanks forces a full table scan on the next page view. A new
+	 * thanks can only increase a maximum, so the cached value is replaced only
+	 * when the affected post/topic/forum now has more thanks than the cached one.
+	 *
+	 * Deletions intentionally do not invalidate the maxima here: the short cache
+	 * lifetime lets them expire, avoiding a full aggregate for every removal.
+	 *
+	 * @param int $post_id
+	 * @param int $topic_id
+	 * @param int $forum_id
+	 * @return void
+	 */
+	protected function bump_thanks_maxima($post_id, $topic_id, $forum_id)
+	{
+		if ($this->config['thanks_post_reput_view'])
+		{
+			$this->bump_thanks_max_if_cached('_thanks_max_post_thanks', 'post_id', $post_id);
+		}
+
+		if ($this->config['thanks_topic_reput_view'])
+		{
+			$this->bump_thanks_max_if_cached('_thanks_max_topic_thanks', 'topic_id', $topic_id);
+		}
+
+		if ($this->config['thanks_forum_reput_view'] && (int) $forum_id)
+		{
+			$this->bump_thanks_max_if_cached('_thanks_max_forum_thanks', 'forum_id', $forum_id);
+		}
+	}
+
+	/**
+	 * Refresh one cached maximum if it was already populated and the new value is higher.
+	 *
+	 * On a cache miss the getter performs the authoritative aggregate, so there is
+	 * no point in storing a possibly non-maximal value here.
+	 *
+	 * @param string $cache_key
+	 * @param string $column
+	 * @param int $value
+	 * @return void
+	 */
+	protected function bump_thanks_max_if_cached($cache_key, $column, $value)
+	{
+		$cached = $this->cache->get($cache_key);
+
+		if ($cached === false)
+		{
+			return;
+		}
+
+		$count = $this->count_thanks($column, $value);
+
+		if ($count > (int) $cached)
+		{
+			$this->cache->put($cache_key, $count, 300);
+		}
+	}
+
+	/**
+	 * Count thanks rows matching a single indexed column.
+	 *
+	 * @param string $column One of post_id, topic_id or forum_id
+	 * @param int $value
+	 * @return int
+	 */
+	protected function count_thanks($column, $value)
+	{
+		if (!in_array($column, ['post_id', 'topic_id', 'forum_id'], true))
+		{
+			return 0;
+		}
+
+		$sql = 'SELECT COUNT(*) AS thanks_count
+			FROM ' . $this->thanks_table . '
+			WHERE ' . $column . ' = ' . (int) $value;
+		$result = $this->db->sql_query($sql);
+		$count = (int) $this->db->sql_fetchfield('thanks_count');
+		$this->db->sql_freeresult($result);
+
+		return $count;
 	}
 
 	/**
@@ -478,7 +568,7 @@ class helper
 
 				$this->cache->destroy('sql', $this->thanks_table);
 				$this->cache->destroy('sql', $this->thanks_stats_table);
-				$this->invalidate_thanks_cache();
+				$this->bump_thanks_maxima($thanks_data['post_id'], $thanks_data['topic_id'], $thanks_data['forum_id']);
 				$lang_act = 'GIVE';
 				$thanks_data = array_merge($thanks_data, [
 					'username'		=> $this->user->data['username'],
@@ -619,7 +709,8 @@ class helper
 			{
 				$this->cache->destroy('sql', $this->thanks_table);
 				$this->cache->destroy('sql', $this->thanks_stats_table);
-				$this->invalidate_thanks_cache();
+				// Do not invalidate the cached maxima for a single removal: they
+				// are allowed to stay slightly high until their short TTL expires.
 				$thanks_data = [
 					'user_id'	=> (int) $thanks_row['user_id'],
 					'post_id'	=> $post_id,
