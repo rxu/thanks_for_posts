@@ -145,6 +145,16 @@ class controller_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_back.gif)", $crawler->filter('dd[class="lastpost"] > span > span')->eq(2)->attr('style'));
 		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif)", $crawler->filter('dd[class="lastpost"] > span > span > span')->eq(2)->attr('style'));
 
+		// The per-post and per-topic rankings must still show aggregated counts
+		// after both controllers aggregate thanks before joining post/topic data.
+		$crawler = self::request('GET', 'app.php/toplist?mode=post');
+		$this->assertGreaterThan(0, $crawler->filter('li.row dd.posts')->count(), 'The post rating should list posts.');
+		$this->assertSame(1, preg_match('/^\d+/', trim($crawler->filter('li.row dd.posts')->eq(0)->text())));
+
+		$crawler = self::request('GET', 'app.php/toplist?mode=topic');
+		$this->assertGreaterThan(0, $crawler->filter('li.row dd.posts')->count(), 'The topic rating should list topics.');
+		$this->assertSame(1, preg_match('/^\d+/', trim($crawler->filter('li.row dd.posts')->eq(0)->text())));
+
 		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_reput_module&mode=thanks");
 		$form = $crawler->selectButton('Submit')->form();
 		$values = $form->getValues();

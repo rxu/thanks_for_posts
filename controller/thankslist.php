@@ -14,6 +14,9 @@ namespace gfksx\thanksforposts\controller;
 
 class thankslist
 {
+	/** Cache lifetime (in seconds) for the aggregated thanks tallies. */
+	const TALLY_CACHE_TTL = 300;
+
 	/** @var \phpbb\config\config */
 	protected $config;
 
@@ -399,7 +402,7 @@ class thankslist
 						GROUP BY user_id
 						HAVING SUM(' . $stats_field . ') > 0
 						ORDER BY tally' . $sort_dir_sql . ', user_id';
-					$result = $this->db->sql_query_limit($sql, $limit, $start);
+					$result = $this->db->sql_query_limit($sql, $limit, $start, self::TALLY_CACHE_TTL);
 
 					while ($row = $this->db->sql_fetchrow($result))
 					{
@@ -421,7 +424,7 @@ class thankslist
 						GROUP BY user_id
 						HAVING SUM(' . $stats_field_negated . ') > 0
 						ORDER BY tally' . $sort_dir_sql;
-					$result = $this->db->sql_query($sql);
+					$result = $this->db->sql_query($sql, self::TALLY_CACHE_TTL);
 
 					while ($row = $this->db->sql_fetchrow($result))
 					{
