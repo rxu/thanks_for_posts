@@ -117,7 +117,6 @@ class controller_test extends \phpbb_functional_test_case
 
 	public function test_toplist()
 	{
-		$url = self::$root_url;
 		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$this->login();
@@ -138,12 +137,27 @@ class controller_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString($this->lang('RATING_TOP_TOPIC'), $crawler->filter('h3')->eq(1)->text());
 		$this->assertStringContainsString($this->lang('RATING_TOP_FORUM'), $crawler->filter('h3')->eq(2)->text());
 
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_back.gif)", $crawler->filter('dd[class="lastpost"] > span > span')->eq(0)->attr('style'));
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif)", $crawler->filter('dd[class="lastpost"] > span > span > span')->eq(0)->attr('style'));
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_back.gif)", $crawler->filter('dd[class="lastpost"] > span > span')->eq(1)->attr('style'));
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif)", $crawler->filter('dd[class="lastpost"] > span > span > span')->eq(1)->attr('style'));
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_back.gif)", $crawler->filter('dd[class="lastpost"] > span > span')->eq(2)->attr('style'));
-		$this->assertStringContainsString("background: url({$url}ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif)", $crawler->filter('dd[class="lastpost"] > span > span > span')->eq(2)->attr('style'));
+		$rating_bars = $crawler->filter('dd[class="lastpost"] .thanks-reput.is-bar');
+		$this->assertGreaterThanOrEqual(3, $rating_bars->count());
+		$this->assertStringContainsString('--thanks-reput-percent: 100%', $rating_bars->eq(0)->attr('style'));
+		$this->assertStringContainsString('--thanks-reput-color: #e0a800', $rating_bars->eq(0)->attr('style'));
+		$this->assertStringContainsString('--thanks-reput-color-back: #d9d9d9', $rating_bars->eq(0)->attr('style'));
+		$this->assertGreaterThan(0, $rating_bars->eq(0)->filter('.thanks-reput-fill')->count());
+
+		// Switch to the stars style and make sure the two-layer icon markup is rendered.
+		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_reput_module&mode=thanks");
+		$form = $crawler->selectButton('Submit')->form();
+		$values = $form->getValues();
+		$values['config[thanks_reput_style]'] = 'stars';
+		$form->setValues($values);
+		$crawler = self::submit($form);
+		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+
+		$crawler = self::request('GET', 'app.php/toplist');
+		$star_ratings = $crawler->filter('dd[class="lastpost"] .thanks-reput.is-stars');
+		$this->assertGreaterThanOrEqual(3, $star_ratings->count());
+		$this->assertGreaterThan(0, $star_ratings->eq(0)->filter('.thanks-reput-row.thanks-reput-back')->count());
+		$this->assertGreaterThan(0, $star_ratings->eq(0)->filter('.thanks-reput-clip .thanks-reput-row')->count());
 
 		// The per-post and per-topic rankings must still show aggregated counts
 		// after both controllers aggregate thanks before joining post/topic data.
