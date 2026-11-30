@@ -1,0 +1,136 @@
+/**
+ * Thanks For Posts - ACP styles for the icon, colour and rating fields.
+ */
+
+.thanks-icon-field {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.thanks-icon-preview {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 32px;
+	height: 32px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.thanks-icon-preview .icon {
+	font-size: 20px;
+}
+
+.thanks-icon-hint,
+.thanks-color-hint {
+	color: #666;
+	font-size: 11px;
+}
+
+.thanks-color-field {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.thanks-color-field input[type="color"] {
+	width: 40px;
+	height: 28px;
+	padding: 0;
+	border: 1px solid #ccc;
+}
+
+.thanks-color-swatch {
+	display: inline-block;
+	width: 28px;
+	height: 28px;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+}
+
+.thanks-reput-preview-box {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 12px;
+	border: 1px solid #ddd;
+	border-radius: 4px;
+	background: #fafafa;
+}
+
+.thanks-reput-preview-value {
+	color: #666;
+}
+
+#thanks_reput_preview {
+	--thanks-reput-percent: 60%;
+	--thanks-reput-size: 15px;
+	--thanks-reput-width: 150px;
+	--thanks-reput-color: #e0a800;
+	--thanks-reput-color-back: #d9d9d9;
+}
+
+/* Keep in sync with styles/all/theme/thanks.css */
+.thanks-reput {
+	display: inline-flex;
+	align-items: center;
+	vertical-align: middle;
+	line-height: 1;
+	box-sizing: border-box;
+}
+
+.thanks-reput.is-bar {
+	display: inline-flex;
+	justify-content: flex-start;
+	width: var(--thanks-reput-width, 150px);
+	height: var(--thanks-reput-size, 15px);
+	overflow: hidden;
+	background-color: var(--thanks-reput-color-back, #d9d9d9);
+	border-radius: 999px;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06) inset;
+}
+
+.thanks-reput.is-bar .thanks-reput-fill {
+	display: block;
+	flex: 0 0 auto;
+	width: var(--thanks-reput-percent, 0%);
+	height: 100%;
+	background-color: var(--thanks-reput-color, #e0a800);
+	border-radius: inherit;
+}
+
+.thanks-reput.is-stars {
+	position: relative;
+}
+
+.thanks-reput-row {
+	display: inline-flex;
+	align-items: center;
+	white-space: nowrap;
+	color: var(--thanks-reput-color-back, #d9d9d9);
+}
+
+.thanks-reput-row .icon {
+	font-size: var(--thanks-reput-size, 15px);
+	line-height: 1;
+	vertical-align: middle;
+}
+
+.thanks-reput-clip {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	inset-inline-start: 0;
+	width: var(--thanks-reput-percent, 0%);
+	overflow: hidden;
+}
+
+.thanks-reput-clip .thanks-reput-row {
+	width: max-content;
+	color: var(--thanks-reput-color, #e0a800);
+}

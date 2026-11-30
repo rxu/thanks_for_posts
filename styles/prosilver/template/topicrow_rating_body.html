@@ -1,7 +1,16 @@
 {% if rating.S_THANKS_TOPIC_REPUT_VIEW and rating.TOPIC_REPUT and not S_IS_BOT %}
-	<br><span style="display: block; clear: left;">
+	<br><span class="thanks-reput-line">
 	{% if rating.S_THANKS_REPUT_GRAPHIC %}
-	<span style="display: block; float: left; width: {{ rating.THANKS_REPUT_GRAPHIC_WIDTH }}px; height: {{ rating.THANKS_REPUT_HEIGHT }}px; background: url({{ rating.THANKS_REPUT_IMAGE_BACK }}); background-repeat: repeat-x;"><span style="display: block; height: {{ rating.THANKS_REPUT_HEIGHT }}px; width: {{ rating.TOPIC_REPUT ~ '%' }}; background: url({{ rating.THANKS_REPUT_IMAGE }}); background-repeat: repeat-x;"></span></span>&nbsp;
+		{% if rating.THANKS_REPUT_STYLE == 'stars' %}
+		<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ rating.TOPIC_REPUT }}%; --thanks-reput-size: {{ rating.THANKS_REPUT_HEIGHT }}px; --thanks-reput-color: {{ rating.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ rating.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+			<span class="thanks-reput-row thanks-reput-back">{{ rating.THANKS_REPUT_ICONS }}</span>
+			<span class="thanks-reput-clip"><span class="thanks-reput-row">{{ rating.THANKS_REPUT_ICONS }}</span></span>
+		</span>
+		{% else %}
+		<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ rating.TOPIC_REPUT }}%; --thanks-reput-size: {{ rating.THANKS_REPUT_HEIGHT }}px; --thanks-reput-width: {{ rating.THANKS_REPUT_WIDTH }}px; --thanks-reput-color: {{ rating.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ rating.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+			<span class="thanks-reput-fill"></span>
+		</span>
+		{% endif %}
 	{% endif %}
 	{{ lang('REPUT') }}{{ lang('COLON') }}&nbsp;{{ rating.TOPIC_REPUT ~ '%' }}
 	</span>

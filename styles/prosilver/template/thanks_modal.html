@@ -1,0 +1,22 @@
+<div id="thanks-modal" class="thanks-modal" hidden inert data-l-error="{{ lang('THANKS_MODAL_ERROR') }}" data-l-empty="{{ lang('THANKS_MODAL_EMPTY') }}" data-l-loading="{{ lang('THANKS_MODAL_LOADING') }}">
+	<div class="thanks-modal-backdrop" data-thanks-modal-close="1"></div>
+	<div class="thanks-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="thanks-modal-title">
+		<div class="thanks-modal-header">
+			<div class="thanks-modal-title-wrap">
+				<i class="icon fa {{ THANKS_ICON }} fa-fw thanks-icon"{% if THANKS_ICON_COLOR %} style="color: {{ THANKS_ICON_COLOR }};"{% endif %} aria-hidden="true"></i>
+				<h3 id="thanks-modal-title">{{ lang('THANKS_MODAL_TITLE') }}</h3>
+				<span id="thanks-modal-total" class="thanks-modal-total"></span>
+			</div>
+			<button type="button" class="thanks-modal-close" data-thanks-modal-close="1" aria-label="{{ lang('THANKS_MODAL_CLOSE') }}">
+				<i class="icon fa-times fa-fw" aria-hidden="true"></i>
+			</button>
+		</div>
+		<div class="thanks-modal-body">
+			<ul id="thanks-modal-users" class="thanks-modal-users"></ul>
+			<p id="thanks-modal-empty" class="thanks-modal-empty" hidden>{{ lang('THANKS_MODAL_EMPTY') }}</p>
+		</div>
+		<div class="thanks-modal-footer" id="thanks-modal-footer" hidden>
+			<button type="button" class="button thanks-modal-more" id="thanks-modal-more" hidden>{{ lang('THANKS_MODAL_SHOW_MORE') }}</button>
+		</div>
+	</div>
+</div>

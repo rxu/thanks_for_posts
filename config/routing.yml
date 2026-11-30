@@ -1,3 +1,10 @@
+gfksx_thanksforposts_thankslist_post:
+    path: /thankslist/post/{post_id}
+    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:post, start: 0 }
+    requirements:
+        post_id: \d+
+        start: \d+
+
 gfksx_thanksforposts_thankslist_controller_user:
     path: /thankslist/{mode}/{author_id}/{give}
     defaults: { _controller: gfksx.thanksforposts.controller.thankslist:main, top: 0, start: 0, sort_key: "a", sort_dir: "d", topic_id: 0, return_chars: 300 }

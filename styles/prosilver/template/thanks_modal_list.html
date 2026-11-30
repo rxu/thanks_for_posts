@@ -1,0 +1,14 @@
+{% for user in loops.thanks_users %}
+	<li class="thanks-modal-user">
+		{% if user.AVATAR_IMG %}
+			<a class="thanks-modal-avatar" href="{{ user.U_PROFILE }}">{{ user.AVATAR_IMG }}</a>
+		{% else %}
+			<span class="thanks-modal-avatar thanks-modal-avatar-none"><i class="icon fa fa-user fa-fw" aria-hidden="true"></i></span>
+		{% endif %}
+		<div class="thanks-modal-user-info">
+			<div class="thanks-modal-username">{{ user.USERNAME_FULL }}</div>
+			<div class="thanks-modal-time">{{ user.THANKS_TIME }}</div>
+		</div>
+		<i class="icon fa {{ THANKS_ICON }} fa-fw thanks-modal-reaction"{% if THANKS_ICON_COLOR %} style="color: {{ THANKS_ICON_COLOR }};"{% endif %} aria-hidden="true"></i>
+	</li>
+{% endfor %}

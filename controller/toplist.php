@@ -303,21 +303,16 @@ class toplist
 
 				foreach ($rowset as $row)
 				{
-					$this->template->assign_block_vars('toppostrow', [
+					$this->template->assign_block_vars('toppostrow', array_merge([
 						'MESSAGE'					=> $this->auth->acl_get('f_read', $row['forum_id']) ? $row['post_text'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 						'POST_DATE'					=> !empty($row['post_time']) ? $this->user->format_date($row['post_time']) : '',
 						'POST_ID'					=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $row['post_id'] . '#p' . $row['post_id']),
 						'POST_SUBJECT'				=> $this->auth->acl_get('f_read', $row['forum_id']) ? $row['post_subject'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 						'POST_AUTHOR'				=> $this->user_loader->get_username((int) $row['user_id'], 'full', $row['post_username']),
-						'POST_REPUT'				=> round($row['post_thanks'] / ($max_post_thanks / 100), (int) $this->config['thanks_number_digits']) . '%',
+						'POST_REPUT'				=> round($row['post_thanks'] / ($max_post_thanks / 100), (int) $this->config['thanks_number_digits']),
 						'POST_THANKS'				=> $row['post_thanks'],
 						'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
-						'S_THANKS_REPUT_GRAPHIC' 	=> (bool) $this->config['thanks_reput_graphic'],
-						'THANKS_REPUT_HEIGHT'		=> (int) $this->config['thanks_reput_height'],
-						'THANKS_REPUT_GRAPHIC_WIDTH'=> (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'],
-						'THANKS_REPUT_IMAGE' 		=> !empty($this->config['thanks_reput_image']) ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-						'THANKS_REPUT_IMAGE_BACK'	=> !empty($this->config['thanks_reput_image_back']) ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
-					]);
+					], $this->gfksx_helper->get_reput_template_vars()));
 				}
 				unset($rowset, $user_list);
 			}
@@ -393,21 +388,16 @@ class toplist
 					$view_topic_url_params = 'f=' . (($row['forum_id']) ? $row['forum_id'] : '') . '&amp;t=' . $row['topic_id'];
 					$view_topic_url = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", $view_topic_url_params);
 
-					$this->template->assign_block_vars('toptopicrow', [
+					$this->template->assign_block_vars('toptopicrow', array_merge([
 						'TOPIC_IMG_STYLE'			=> $folder_img,
 						'TOPIC_FOLDER_IMG_SRC'		=> $row['forum_id'] ? 'topic_read' : 'announce_read',
 						'TOPIC_TITLE'				=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['topic_title'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 						'U_VIEW_TOPIC'				=> $view_topic_url,
 						'TOPIC_AUTHOR'				=> $this->user_loader->get_username((int) $row['topic_poster'], 'full', $row['topic_first_poster_name']),
 						'TOPIC_THANKS'				=> $row['topic_thanks'],
-						'TOPIC_REPUT'				=> round($row['topic_thanks'] / ($max_topic_thanks / 100), (int) $this->config['thanks_number_digits']) . '%',
+						'TOPIC_REPUT'				=> round($row['topic_thanks'] / ($max_topic_thanks / 100), (int) $this->config['thanks_number_digits']),
 						'S_THANKS_TOPIC_REPUT_VIEW' => (bool) $this->config['thanks_topic_reput_view'],
-						'S_THANKS_REPUT_GRAPHIC' 	=> (bool) $this->config['thanks_reput_graphic'],
-						'THANKS_REPUT_HEIGHT'		=> (int) $this->config['thanks_reput_height'],
-						'THANKS_REPUT_GRAPHIC_WIDTH'=> (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'],
-						'THANKS_REPUT_IMAGE' 		=> !empty($this->config['thanks_reput_image']) ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-						'THANKS_REPUT_IMAGE_BACK'	=> !empty($this->config['thanks_reput_image_back']) ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
-					]);
+					], $this->gfksx_helper->get_reput_template_vars()));
 				}
 				unset($rowset, $row, $user_list);
 			}
@@ -449,20 +439,15 @@ class toplist
 					{
 						$u_viewforum = append_sid("{$this->phpbb_root_path}viewforum.$this->php_ext", 'f=' . $row['forum_id']);
 						$folder_image = 'forum_read';
-						$this->template->assign_block_vars('topforumrow', [
+						$this->template->assign_block_vars('topforumrow', array_merge([
 							'FORUM_FOLDER_IMG_SRC'		=> $this->user->img('forum_read', 'NO_NEW_POSTS', false, '', 'src'),
 							'FORUM_IMG_STYLE'			=> $folder_image,
 							'FORUM_NAME'				=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['forum_name'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 							'U_VIEW_FORUM'				=> $u_viewforum,
 							'FORUM_THANKS'				=> $row['forum_thanks'],
-							'FORUM_REPUT'				=> round($row['forum_thanks'] / ($max_forum_thanks / 100), (int) $this->config['thanks_number_digits']) . '%',
+							'FORUM_REPUT'				=> round($row['forum_thanks'] / ($max_forum_thanks / 100), (int) $this->config['thanks_number_digits']),
 							'S_THANKS_FORUM_REPUT_VIEW' => (bool) $this->config['thanks_forum_reput_view'],
-							'S_THANKS_REPUT_GRAPHIC' 	=> (bool) $this->config['thanks_reput_graphic'],
-							'THANKS_REPUT_HEIGHT'		=> (int) $this->config['thanks_reput_height'],
-							'THANKS_REPUT_GRAPHIC_WIDTH'=> (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'],
-							'THANKS_REPUT_IMAGE' 		=> !empty($this->config['thanks_reput_image']) ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-							'THANKS_REPUT_IMAGE_BACK'	=> !empty($this->config['thanks_reput_image_back']) ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
-						]);
+						], $this->gfksx_helper->get_reput_template_vars()));
 					}
 				}
 				while ($row = $this->db->sql_fetchrow($result));

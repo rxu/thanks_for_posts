@@ -20,6 +20,9 @@ class helper
 	/** @var array thankers grouped by post id */
 	protected $thankers_by_post = [];
 
+	/** @var array thanks counts grouped by post id */
+	protected $thanks_counts_by_post = [];
+
 	/** @var array forum_thanks */
 	protected $forum_thanks = [];
 
@@ -534,7 +537,171 @@ class helper
 
 	public function get_thanks_number($post_id)
 	{
+		if (isset($this->thanks_counts_by_post[$post_id]))
+		{
+			return (int) $this->thanks_counts_by_post[$post_id];
+		}
+
 		return isset($this->thankers_by_post[$post_id]) ? count($this->thankers_by_post[$post_id]) : 0;
+	}
+
+	/**
+	 * Return the Font Awesome icon used for the thanks button.
+	 *
+	 * @param bool $thanked Whether the thanked state is requested
+	 * @return string
+	 */
+	public function get_thanks_icon($thanked = false)
+	{
+		$main_custom = isset($this->config['thanks_icon_custom']) ? trim((string) $this->config['thanks_icon_custom']) : '';
+		$main_icon = $this->sanitize_thanks_icon($main_custom, '');
+
+		if ($main_icon === '')
+		{
+			$main_icon = $this->sanitize_thanks_icon(isset($this->config['thanks_icon']) ? $this->config['thanks_icon'] : '', 'fa-thumbs-o-up');
+		}
+
+		if (!$thanked)
+		{
+			return $main_icon;
+		}
+
+		$thanked_custom = isset($this->config['thanks_icon_thanked_custom']) ? trim((string) $this->config['thanks_icon_thanked_custom']) : '';
+		$thanked_icon = $this->sanitize_thanks_icon($thanked_custom, '');
+
+		if ($thanked_icon === '')
+		{
+			$thanked_icon = $this->sanitize_thanks_icon(isset($this->config['thanks_icon_thanked']) ? $this->config['thanks_icon_thanked'] : '', '');
+		}
+
+		return ($thanked_icon !== '') ? $thanked_icon : $main_icon;
+	}
+
+	/**
+	 * Return the icon colour as a CSS value.
+	 *
+	 * @param bool $thanked Whether the thanked state is requested
+	 * @return string
+	 */
+	public function get_thanks_icon_color($thanked = false)
+	{
+		$main_color = $this->normalize_thanks_color(isset($this->config['thanks_icon_color']) ? $this->config['thanks_icon_color'] : '');
+
+		if (!$thanked)
+		{
+			return $main_color;
+		}
+
+		$thanked_color = $this->normalize_thanks_color(isset($this->config['thanks_icon_color_thanked']) ? $this->config['thanks_icon_color_thanked'] : '');
+
+		return $thanked_color ?: $main_color;
+	}
+
+	/**
+	 * Return the rating display style: bar or stars.
+	 *
+	 * @return string
+	 */
+	public function get_reput_style()
+	{
+		$style = isset($this->config['thanks_reput_style']) ? (string) $this->config['thanks_reput_style'] : 'bar';
+
+		return in_array($style, ['bar', 'stars'], true) ? $style : 'bar';
+	}
+
+	/**
+	 * Return the Font Awesome icon used for the stars rating.
+	 *
+	 * @return string
+	 */
+	public function get_reput_icon()
+	{
+		$custom = isset($this->config['thanks_reput_icon_custom']) ? trim((string) $this->config['thanks_reput_icon_custom']) : '';
+		$icon = $this->sanitize_thanks_icon($custom, '');
+
+		if ($icon === '')
+		{
+			$icon = $this->sanitize_thanks_icon(isset($this->config['thanks_reput_icon']) ? $this->config['thanks_reput_icon'] : '', 'fa-star');
+		}
+
+		return $icon;
+	}
+
+	/**
+	 * Return a rating colour as a HEX value or the supplied default.
+	 *
+	 * @param string $key Configuration key
+	 * @param string $default Default colour
+	 * @return string
+	 */
+	public function get_reput_color($key, $default)
+	{
+		$color = $this->normalize_thanks_color(isset($this->config[$key]) ? $this->config[$key] : '');
+
+		return $color ?: $default;
+	}
+
+	/**
+	 * Common template variables for the rating graphic.
+	 *
+	 * @return array
+	 */
+	public function get_reput_template_vars()
+	{
+		$level = max(1, (int) (isset($this->config['thanks_reput_level']) ? $this->config['thanks_reput_level'] : 10));
+		$height = max(1, (int) (isset($this->config['thanks_reput_height']) ? $this->config['thanks_reput_height'] : 15));
+		$icon = $this->get_reput_icon();
+
+		return [
+			'S_THANKS_REPUT_GRAPHIC'	=> (bool) (isset($this->config['thanks_reput_graphic']) ? $this->config['thanks_reput_graphic'] : false),
+			'THANKS_REPUT_STYLE'		=> $this->get_reput_style(),
+			'THANKS_REPUT_ICON'			=> $icon,
+			'THANKS_REPUT_ICONS'		=> str_repeat('<i class="icon fa fa-fw ' . $icon . '" aria-hidden="true"></i>', $level),
+			'THANKS_REPUT_LEVEL'		=> $level,
+			'THANKS_REPUT_HEIGHT'		=> $height,
+			'THANKS_REPUT_WIDTH'		=> $level * $height,
+			'THANKS_REPUT_COLOR'		=> $this->get_reput_color('thanks_reput_color', '#e0a800'),
+			'THANKS_REPUT_COLOR_BACK'	=> $this->get_reput_color('thanks_reput_color_back', '#d9d9d9'),
+		];
+	}
+
+	/**
+	 * Validate a Font Awesome class or return the fallback.
+	 *
+	 * @param string $value
+	 * @param string $fallback
+	 * @return string
+	 */
+	protected function sanitize_thanks_icon($value, $fallback)
+	{
+		$value = trim((string) $value);
+
+		return preg_match('/^fa-[a-z0-9-]+$/', $value) ? $value : $fallback;
+	}
+
+	/**
+	 * Normalise a HEX colour to lowercase #rrggbb. Returns an empty string when invalid.
+	 *
+	 * @param string $value
+	 * @return string
+	 */
+	protected function normalize_thanks_color($value)
+	{
+		$value = trim((string) $value);
+
+		if (preg_match('/^#([0-9a-fA-F]{3})$/', $value, $matches))
+		{
+			$parts = str_split($matches[1]);
+
+			return '#' . strtolower($parts[0] . $parts[0] . $parts[1] . $parts[1] . $parts[2] . $parts[2]);
+		}
+
+		if (preg_match('/^#([0-9a-fA-F]{6})$/', $value, $matches))
+		{
+			return '#' . strtolower($matches[1]);
+		}
+
+		return '';
 	}
 
 	public function insert_thanks($post_id, $user_id, $forum_id, $post_list)
@@ -916,13 +1083,36 @@ class helper
 			$already_thanked = $this->already_thanked($row['post_id'], $this->user->data['user_id']);
 			$l_poster_receive_count = (isset($this->poster_list_count[$poster_id]['R']) && $this->poster_list_count[$poster_id]['R']) ? $this->language->lang('THANKS', (int) $this->poster_list_count[$poster_id]['R']) : '';
 			$l_poster_give_count = (isset($this->poster_list_count[$poster_id]['G']) && $this->poster_list_count[$poster_id]['G']) ? $this->language->lang('THANKS', (int) $this->poster_list_count[$poster_id]['G']) : '';
+			$is_global_thanks_disabled = ($topic_data['topic_type'] == POST_GLOBAL) && !$this->config['thanks_global_post'];
+			$can_thank = !$is_global_thanks_disabled
+				&& $poster_id != ANONYMOUS
+				&& $this->user->data['user_id'] != ANONYMOUS
+				&& $this->user->data['user_id'] != $poster_id
+				&& $this->auth->acl_get('f_thanks', $forum_id)
+				&& (!$already_thanked || $this->config['remove_thanks'])
+				&& (!$this->config['thanks_only_first_post'] || $topic_data['topic_first_post_id'] == $row['post_id']);
+
+			// The thanks action and the read-only counter are both placed in the
+			// post-buttons list. That list is only rendered when at least one
+			// regular post button exists, so keep a fallback in the post details.
+			$show_post_buttons = !empty($postrow['U_EDIT'])
+				|| !empty($postrow['U_DELETE'])
+				|| !empty($postrow['U_REPORT'])
+				|| !empty($postrow['U_WARN'])
+				|| !empty($postrow['U_INFO'])
+				|| !empty($postrow['U_QUOTE']);
+
+			$thanks_list_enabled = !empty($this->config['thanks_postlist_view']);
+			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && !empty($this->config['thanks_show_count']);
+			$can_view_thanks = $this->auth->acl_get('u_viewthanks');
+			$u_thanks_modal = $this->controller_helper->route('gfksx_thanksforposts_thankslist_post', ['post_id' => (int) $row['post_id']]);
 
 			// Correctly form URLs
 			$u_receive_count_url = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'false']);
 			$u_give_count_url = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'true']);
 
 			$postrow = array_merge($postrow, $thanks_text, [
-				'THANKS'					=> $this->get_thanks($row['post_id']),
+				'THANKS'					=> ($thanks_list_enabled && !$thanks_modal) ? $this->get_thanks($row['post_id']) : false,
 				'THANK_MODE'				=> $thank_mode,
 				'THANKS_LINK'				=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;' . $thank_mode . '=' . $row['post_id'] . '&amp;to_id=' . $poster_id . '&amp;from_id=' . $this->user->data['user_id']),
 				'THANK_TEXT'				=> $this->language->lang('THANK_TEXT_1'),
@@ -934,9 +1124,19 @@ class helper
 				'POSTER_GIVE_COUNT_LINK'	=> $u_give_count_url,
 				'S_IS_OWN_POST'				=> $this->user->data['user_id'] == $poster_id,
 				'S_POST_ANONYMOUS'			=> $poster_id == ANONYMOUS,
+				'S_CAN_THANK'				=> $can_thank,
+				'S_THANKS_MODAL'			=> $thanks_modal,
+				'S_CAN_VIEW_THANKS'			=> $can_view_thanks,
+				'U_THANKS_MODAL'			=> $u_thanks_modal,
+				'S_SHOW_POST_BUTTONS'		=> $show_post_buttons,
+				'THANKS_ICON'				=> $this->get_thanks_icon(false),
+				'THANKS_ICON_THANKED'		=> $this->get_thanks_icon(true),
+				'THANKS_ICON_COLOR'			=> $this->get_thanks_icon_color(false),
+				'THANKS_ICON_COLOR_THANKED'	=> $this->get_thanks_icon_color(true),
+				'S_THANKS_SHOW_COUNT'		=> (bool) $this->config['thanks_show_count'],
 				'THANK_IMG' 				=> ($already_thanked) ? $this->user->img('removethanks', $this->language->lang('REMOVE_THANKS') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])) : $this->user->img('thankposts', $this->language->lang('THANK_POST') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])),
 				'DELETE_IMG' 				=> $this->user->img('icon_post_delete', $this->language->lang('CLEAR_LIST_THANKS')),
-				'THANKS_POSTLIST_VIEW'		=> $this->config['thanks_postlist_view'],
+				'THANKS_POSTLIST_VIEW'		=> ($thanks_list_enabled && !$thanks_modal),
 				'THANKS_COUNTERS_VIEW'		=> $this->config['thanks_counters_view'],
 				'S_ALREADY_THANKED'			=> $already_thanked,
 				'S_REMOVE_THANKS'			=> (bool) $this->config['remove_thanks'],
@@ -944,16 +1144,11 @@ class helper
 				'POST_REPUT'				=> $thanks_number ? round($thanks_number / ($this->max_post_thanks / 100), (int) $this->config['thanks_number_digits']) : 0,
 				'POST_THANKS_COUNT'			=> $thanks_number,
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
-				'S_THANKS_REPUT_GRAPHIC' 	=> (bool) $this->config['thanks_reput_graphic'],
-				'THANKS_REPUT_HEIGHT'		=> $this->config['thanks_reput_height'] ?: false,
-				'THANKS_REPUT_GRAPHIC_WIDTH'=> ($this->config['thanks_reput_level'] && $this->config['thanks_reput_height']) ? (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'] : false,
-				'THANKS_REPUT_IMAGE' 		=> $this->config['thanks_reput_image'] ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-				'THANKS_REPUT_IMAGE_BACK'	=> $this->config['thanks_reput_image_back'] ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
 				'S_GLOBAL_POST_THANKS'		=> ($topic_data['topic_type'] == POST_GLOBAL) ? (bool) !$this->config['thanks_global_post'] : false,
 				'U_CLEAR_LIST_THANKS_POST'	=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;list_thanks=post'),
 				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks'),
 				'S_ONLY_TOPICSTART'         => $topic_data['topic_first_post_id'] == $row['post_id'],
-			]);
+			], $this->get_reput_template_vars());
 		}
 	}
 
@@ -976,7 +1171,7 @@ class helper
 	// Create an array of all thanks info
 	public function array_all_thanks($post_list, $forum_id)
 	{
-		$poster_list = $this->thankers = $this->thankers_by_post = [];
+		$poster_list = $this->thankers = $this->thankers_by_post = $this->thanks_counts_by_post = [];
 
 		$this->get_max_post_thanks();
 
@@ -1011,6 +1206,27 @@ class helper
 			{
 				$this->thankers_by_post[$thanker['post_id']][] = $thanker;
 			}
+
+			foreach ($this->thankers_by_post as $post_id => $thankers)
+			{
+				$this->thanks_counts_by_post[$post_id] = count($thankers);
+			}
+		}
+		else if ($this->config['thanks_show_count'] && count($post_list))
+		{
+			// Guests and users without the thanks permission still see the
+			// number of thanks next to the icon, so fetch a lightweight count.
+			$sql = 'SELECT post_id, COUNT(*) AS thanks_count
+				FROM ' . $this->thanks_table . '
+				WHERE ' . $this->db->sql_in_set('post_id', $post_list) . '
+				GROUP BY post_id';
+			$result = $this->db->sql_query($sql);
+
+			while ($row = $this->db->sql_fetchrow($result))
+			{
+				$this->thanks_counts_by_post[(int) $row['post_id']] = (int) $row['thanks_count'];
+			}
+			$this->db->sql_freeresult($result);
 		}
 
 		// Array thanks_count for all poster on viewtopic page
@@ -1052,15 +1268,10 @@ class helper
 
 	public function get_thanks_topic_reput($topic_id, $max_topic_thanks, $topic_thanks)
 	{
-		return [
+		return array_merge([
 			'TOPIC_REPUT'				=> (isset($topic_thanks[$topic_id])) ? round((int) $topic_thanks[$topic_id] / ($max_topic_thanks / 100), (int) $this->config['thanks_number_digits']) : '',
 			'S_THANKS_TOPIC_REPUT_VIEW' => (bool) $this->config['thanks_topic_reput_view'],
-			'S_THANKS_REPUT_GRAPHIC' 	=> (bool) $this->config['thanks_reput_graphic'],
-			'THANKS_REPUT_HEIGHT'		=> $this->config['thanks_reput_height'] ?: false,
-			'THANKS_REPUT_GRAPHIC_WIDTH'=> ($this->config['thanks_reput_level'] && $this->config['thanks_reput_height']) ? (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'] : false,
-			'THANKS_REPUT_IMAGE' 		=> $this->config['thanks_reput_image'] ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-			'THANKS_REPUT_IMAGE_BACK'	=> $this->config['thanks_reput_image_back'] ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
-		];
+		], $this->get_reput_template_vars());
 	}
 
 	public function get_thanks_topic_number($topic_list)
@@ -1194,15 +1405,10 @@ class helper
 
 	public function get_thanks_forum_reput($forum_id)
 	{
-		return [
-			'FORUM_REPUT'				=> (isset($this->forum_thanks[$forum_id])) ? round($this->forum_thanks[$forum_id] / ($this->max_forum_thanks / 100), (int) $this->config['thanks_number_digits']) . '%' : '',
+		return array_merge([
+			'FORUM_REPUT'				=> (isset($this->forum_thanks[$forum_id])) ? round($this->forum_thanks[$forum_id] / ($this->max_forum_thanks / 100), (int) $this->config['thanks_number_digits']) : '',
 			'S_THANKS_FORUM_REPUT_VIEW'	=> (bool) $this->config['thanks_forum_reput_view'],
-			'S_THANKS_REPUT_GRAPHIC'	=> (bool) $this->config['thanks_reput_graphic'],
-			'THANKS_REPUT_HEIGHT'		=> $this->config['thanks_reput_height'] ? $this->config['thanks_reput_height'] : false,
-			'THANKS_REPUT_GRAPHIC_WIDTH'=> ($this->config['thanks_reput_level'] && $this->config['thanks_reput_height']) ? (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'] : false,
-			'THANKS_REPUT_IMAGE'		=> $this->config['thanks_reput_image'] ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-			'THANKS_REPUT_IMAGE_BACK'	=> $this->config['thanks_reput_image_back'] ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
-		];
+		], $this->get_reput_template_vars());
 	}
 
 	public function get_thanks_forum_number()
@@ -1342,6 +1548,8 @@ class helper
 			$received_count = empty($this->poster_list_count[$to_id]['R']) ? 0 : (int) $this->poster_list_count[$to_id]['R'];
 			$given_count = empty($this->poster_list_count[$from_id]['G']) ? 0 : (int) $this->poster_list_count[$from_id]['G'];
 
+			$inline_list = !empty($this->config['thanks_postlist_view']) && (empty($this->config['thanks_list_modal']) || empty($this->config['thanks_show_count']));
+
 			$this->template->set_filenames([
 				'post_thanks_tpl'	=> '@gfksx_thanksforposts/ajax_post_thanks_view.html',
 				'post_reput_tpl'	=> '@gfksx_thanksforposts/ajax_post_reput_view.html',
@@ -1354,26 +1562,21 @@ class helper
 				'POSTER_GIVE_COUNT_LINK'	=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'true']),
 				'POSTER_RECEIVE_COUNT_LINK'	=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'false']),
 				'POST_REPUT'				=> $post_reput,
-				'THANKS'					=> $this->get_thanks($post_id),
-				'THANKS_POSTLIST_VIEW'		=> $this->config['thanks_postlist_view'],
+				'THANKS'					=> $inline_list ? $this->get_thanks($post_id) : false,
+				'THANKS_POSTLIST_VIEW'		=> $inline_list,
 				'THANK_TEXT'				=> $this->language->lang('THANK_TEXT_1'),
 				'THANK_TEXT_2'				=> $post_thanks_number != 1 ? $this->language->lang('THANK_TEXT_2PL', $post_thanks_number) : $this->language->lang('THANK_TEXT_2'),
-				'THANKS_REPUT_GRAPHIC_WIDTH'=> ($this->config['thanks_reput_level'] && $this->config['thanks_reput_height']) ? (int) $this->config['thanks_reput_level'] * (int) $this->config['thanks_reput_height'] : false,
-				'THANKS_REPUT_HEIGHT'		=> $this->config['thanks_reput_height'] ?: false,
-				'THANKS_REPUT_IMAGE' 		=> $this->config['thanks_reput_image'] ? generate_board_url() . '/' . $this->config['thanks_reput_image'] : '',
-				'THANKS_REPUT_IMAGE_BACK'	=> $this->config['thanks_reput_image_back'] ? generate_board_url() . '/' . $this->config['thanks_reput_image_back'] : '',
 
 				'S_IS_BOT'					=> !empty($this->user->data['is_bot']),
 				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks'),
 				'S_POST_ANONYMOUS'			=> $post_anonymous,
 				'S_THANKS_COUNTERS_VIEW'	=> (bool) $this->config['thanks_counters_view'],
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
-				'S_THANKS_REPUT_GRAPHIC'	=> (bool) $this->config['thanks_reput_graphic'],
 
 				'U_CLEAR_LIST_THANKS_POST'	=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $post_id . '&amp;list_thanks=post'),
 			];
 
-			$this->template->assign_vars($template_data);
+			$this->template->assign_vars(array_merge($template_data, $this->get_reput_template_vars()));
 			$html_thanks = $this->template->assign_display('post_thanks_tpl');
 			$html_reput = $this->template->assign_display('post_reput_tpl');
 
@@ -1407,12 +1610,14 @@ class helper
 				'from_id'			=> $from_id,
 				'given_count'		=> (int) $given_count,
 				'received_count'	=> (int) $received_count,
+				'post_thanks_count'	=> (int) $post_thanks_number,
 
 				'l_colon'			=> $this->language->lang('COLON'),
 				'l_given'			=> $this->language->lang('GIVEN'),
 				'l_received'		=> $this->language->lang('RECEIVED'),
 				'l_thanks_given'	=> $this->language->lang('THANKS', $given_count),
 				'l_thanks_received'	=> $this->language->lang('THANKS', $received_count),
+				'l_thanks_count'	=> $this->language->lang('THANKS', $post_thanks_number),
 				'l_thanks_info_give'=> $this->language->lang('THANKS_INFO_GIVE'),
 				'l_thanks_info_remove'	=> $this->language->lang('THANKS_INFO_REMOVE'),
 				'l_remove_thanks'		=> $this->language->lang('REMOVE_THANKS'),
@@ -1421,6 +1626,7 @@ class helper
 				'l_thank_post_short'	=> $this->language->lang('THANK_POST_SHORT'),
 
 				's_remove_thanks'	=> (bool) $this->config['remove_thanks'],
+				's_show_count'		=> (bool) $this->config['thanks_show_count'],
 
 				'u_given'			=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'true']),
 				'u_received'		=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'false']),

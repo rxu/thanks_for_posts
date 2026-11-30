@@ -1,0 +1,8 @@
+<span class="thanks-icon-field">
+	<select name="config[{{ THANKS_FIELD_KEY }}]" id="{{ THANKS_FIELD_KEY }}">
+		{% for option in loops.thanks_field_options %}
+			<option value="{{ option.VALUE }}"{% if option.S_SELECTED %} selected="selected"{% endif %}>{{ option.LABEL }}{% if option.VALUE %} ({{ option.VALUE }}){% endif %}</option>
+		{% endfor %}
+	</select>
+	<span class="thanks-icon-preview"><i id="{{ THANKS_FIELD_KEY }}_preview" class="icon fa fa-fw {{ THANKS_FIELD_PREVIEW }}" aria-hidden="true"></i></span>
+</span>

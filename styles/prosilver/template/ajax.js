@@ -33,9 +33,21 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 		autoHideDelay: 2000
 	});
 
+	var thanksPill = thanksLink.closest('.thanks-pill');
+	var thanksIcon = thanksLink.find('.thanks-icon');
+	var thanksBadge = thanksPill.find('.thanks-badge');
+	var thanksLabel = thanksLink.find('.thanks-label');
+	var unthankedIcon = thanksLink.attr('data-icon-unthanked') || 'fa-thumbs-o-up';
+	var thankedIcon = thanksLink.attr('data-icon-thanked') || unthankedIcon;
+
 	thanksLink.blur();
-	$('i',thanksLink).removeClass(mode == 'insert' ? 'fa-thumbs-o-up' : 'fa-thumbs-o-down').addClass(mode == 'insert' ? "fa-thumbs-o-down" : 'fa-thumbs-o-up');
-	$('span', thanksLink).text(mode == 'insert' ? res.l_remove_thanks_short : res.l_thank_post_short);
+	thanksPill.toggleClass('is-thanked', mode == 'insert');
+	thanksIcon.removeClass(unthankedIcon + ' ' + thankedIcon).addClass(mode == 'insert' ? thankedIcon : unthankedIcon);
+	thanksLabel.text(mode == 'insert' ? res.l_remove_thanks_short : res.l_thank_post_short);
+
+	if (thanksBadge.length) {
+		thanksBadge.text(res.post_thanks_count).attr('title', res.l_thanks_count);
+	}
 
 	thanksLink.each(function() {
 		this.href = this.href.replace(mode == 'insert' ? 'thanks' : 'rthanks', mode == 'insert' ? 'rthanks' : 'thanks');
@@ -56,7 +68,20 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 		}
 
 		if (!res.s_remove_thanks) { // Remove un-thank button if thanks removal is not allowed
-			thanksLink.parent('li').remove();
+			var readonly = $('<span/>', {
+				'class': 'thanks-action is-readonly'
+			});
+
+			readonly.append($('<i/>', {
+				'class': 'icon fa fa-fw thanks-icon ' + thankedIcon,
+				'aria-hidden': 'true'
+			}));
+			readonly.append($('<span/>', {
+				'class': 'sr-only thanks-label'
+			}).text(res.l_thank_post_short));
+
+			thanksLink.replaceWith(readonly);
+			thanksPill.addClass('is-readonly');
 		}
 
 		$.notify(l_thanks_info_give, "success");
