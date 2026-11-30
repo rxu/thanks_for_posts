@@ -12,7 +12,7 @@
 
 namespace gfksx\thanksforposts\migrations;
 
-class v_2_1_0 extends \phpbb\db\migration\migration
+class add_stats_table extends \phpbb\db\migration\migration
 {
 	const BATCH_SIZE = 1000;
 

@@ -75,7 +75,9 @@ class thanking_test extends \phpbb_functional_test_case
 		$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&sid={$this->sid}");
 		$thanks_button_title = $crawler->filter('a[id="lnk_thanks_post' . $post['post_id'] . '"]')->attr('title');
 		$thanks_link = str_replace('./', '', html_entity_decode($crawler->filter('a[id="lnk_thanks_post' . $post['post_id'] . '"]')->attr('href')));
-		$this->assertStringContainsString($this->lang('THANK_TEXT_1'), $crawler->filter('div[id="list_thanks' . $post['post_id'] . '"]')->text());
+		$badge = $crawler->filter('a[data-thanks-modal][data-post-id="' . $post['post_id'] . '"]');
+		$this->assertGreaterThan(0, $badge->count(), 'The thanks count should open the modal.');
+		$this->assertStringContainsString('thankslist/post/' . $post['post_id'], $badge->attr('href'));
 		$this->assertEquals($this->lang('REMOVE_THANKS') . 'user1', $thanks_button_title);
 
 		// Test thank removal

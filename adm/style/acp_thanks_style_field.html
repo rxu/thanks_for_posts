@@ -1,0 +1,5 @@
+<select name="config[{{ THANKS_FIELD_KEY }}]" id="{{ THANKS_FIELD_KEY }}">
+	{% for option in loops.thanks_field_options %}
+		<option value="{{ option.VALUE }}"{% if option.S_SELECTED %} selected="selected"{% endif %}>{{ option.LABEL }}</option>
+	{% endfor %}
+</select>

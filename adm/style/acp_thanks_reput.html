@@ -1,3 +1,5 @@
+{% INCLUDECSS '@gfksx_thanksforposts/thanks_acp.css' %}
+{% INCLUDEJS '@gfksx_thanksforposts/thanks_acp.js' %}
 {% INCLUDE 'overall_header.html' %}
 
 <a id="maincontent"></a>
@@ -29,13 +31,14 @@
 	{% endif %}
 {% endfor %}
 	<dl>
-		<dt>{{ lang('THANKS_REPUT_IMAGE_DEFAULT') }}{{ lang('COLON') }}<br /><span>{{ lang('THANKS_REPUT_IMAGE_DEFAULT_EXPLAIN') }}</span></dt>
-         <dd><img src="{{ GRAPHIC_STAR_BLUE_EXAMPLE }}" alt="{{ lang('THANKS_REPUT_IMAGE_BACK') }}" />&nbsp;{{ lang('GRAPHIC_STAR_BLUE') }}</dd>
-         <dd><img src="{{ GRAPHIC_STAR_GOLD_EXAMPLE }}" alt="{{ lang('THANKS_REPUT_IMAGE_BACK') }}" />&nbsp;{{ lang('GRAPHIC_STAR_GOLD') }}</dd>
-         <dd><img src="{{ GRAPHIC_STAR_BACK_EXAMPLE }}" alt="{{ lang('THANKS_REPUT_IMAGE_BACK') }}" />&nbsp;{{ lang('GRAPHIC_STAR_BACK') }}</dd>
-         <dd><img src="{{ GRAPHIC_BLOCK_RED_EXAMPLE }}" alt="{{ lang('THANKS_REPUT_IMAGE_BACK') }}" />&nbsp;{{ lang('GRAPHIC_BLOCK_RED') }}</dd>
-         <dd><img src="{{ GRAPHIC_BLOCK_BACK_EXAMPLE }}" alt="{{ lang('THANKS_REPUT_IMAGE_BACK') }}" />&nbsp;{{ lang('GRAPHIC_BLOCK_BACK') }}</dd>
- 	</dl>
+		<dt>{{ lang('THANKS_REPUT_PREVIEW') }}{{ lang('COLON') }}<br /><span>{{ lang('THANKS_REPUT_PREVIEW_EXPLAIN') }}</span></dt>
+		<dd>
+			<div class="thanks-reput-preview-box">
+				<span class="thanks-reput is-bar" id="thanks_reput_preview" aria-hidden="true"><span class="thanks-reput-fill"></span></span>
+				<span class="thanks-reput-preview-value" id="thanks_reput_preview_value">60%</span>
+			</div>
+		</dd>
+	</dl>
 	<p class="submit-buttons">
 		<input class="button1" type="submit" id="submit" name="submit" value="{{ lang('SUBMIT') }}" />&nbsp;
 		<input class="button2" type="reset" id="reset" name="reset" value="{{ lang('RESET') }}" />

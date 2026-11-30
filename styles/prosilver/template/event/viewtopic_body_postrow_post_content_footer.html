@@ -1,0 +1,60 @@
+{% set show_reput = postrow.S_THANKS_POST_REPUT_VIEW and postrow.POST_REPUT and not postrow.S_POST_ANONYMOUS and not S_IS_BOT %}
+{% if postrow.S_CAN_THANK or postrow.S_THANKS_SHOW_COUNT or show_reput %}
+	<div class="thanks-post-footer">
+		<div class="thanks-post-meta">
+			{% if postrow.S_CAN_THANK %}
+				<span class="thanks-pill{% if postrow.THANKED %} is-thanked{% endif %}{% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %} has-thanks-color{% endif %}" {% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %}style="{% if postrow.THANKS_ICON_COLOR %}--thanks-color: {{ postrow.THANKS_ICON_COLOR }}; {% endif %}{% if postrow.THANKS_ICON_COLOR_THANKED %}--thanks-color-thanked: {{ postrow.THANKS_ICON_COLOR_THANKED }};{% endif %}" {% endif %}>
+					<a id='lnk_thanks_post{{ postrow.POST_ID }}' {% if S_AJAX_ENABLED %}data-ajax="handle_thanks" {% endif %}href="{{ postrow.THANKS_LINK }}" title="{{ postrow.THANK_ALT }}{{ postrow.POST_AUTHOR }}" class="thanks-action" data-icon-unthanked="{{ postrow.THANKS_ICON }}" data-icon-thanked="{{ postrow.THANKS_ICON_THANKED }}">
+						<i class="icon fa fa-fw thanks-icon {% if postrow.THANKED %}{{ postrow.THANKS_ICON_THANKED }}{% else %}{{ postrow.THANKS_ICON }}{% endif %}" aria-hidden="true"></i>
+						<span class="sr-only thanks-label">{{ postrow.THANK_ALT_SHORT }}</span>
+					</a>
+					{% if postrow.S_THANKS_SHOW_COUNT %}
+						{% if postrow.S_THANKS_MODAL and postrow.S_CAN_VIEW_THANKS %}
+							<a class="thanks-badge" href="{{ postrow.U_THANKS_MODAL }}" data-thanks-modal="1" data-post-id="{{ postrow.POST_ID }}" title="{{ lang('THANKS_MODAL_VIEW') }}">{{ postrow.POST_THANKS_COUNT }}</a>
+						{% else %}
+							<span class="thanks-badge" data-post-id="{{ postrow.POST_ID }}" title="{{ lang('THANKS', postrow.POST_THANKS_COUNT) }}">{{ postrow.POST_THANKS_COUNT }}</span>
+						{% endif %}
+					{% endif %}
+				</span>
+			{% elseif postrow.S_THANKS_SHOW_COUNT %}
+				<span class="thanks-pill is-readonly{% if postrow.THANKED %} is-thanked{% endif %}{% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %} has-thanks-color{% endif %}" {% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %}style="{% if postrow.THANKS_ICON_COLOR %}--thanks-color: {{ postrow.THANKS_ICON_COLOR }}; {% endif %}{% if postrow.THANKS_ICON_COLOR_THANKED %}--thanks-color-thanked: {{ postrow.THANKS_ICON_COLOR_THANKED }};{% endif %}" {% endif %}>
+					<span class="thanks-action is-readonly">
+						<i class="icon fa fa-fw thanks-icon {% if postrow.THANKED %}{{ postrow.THANKS_ICON_THANKED }}{% else %}{{ postrow.THANKS_ICON }}{% endif %}" aria-hidden="true"></i>
+						<span class="sr-only thanks-label">{{ lang('THANK_POST_SHORT') }}</span>
+					</span>
+					{% if postrow.S_THANKS_MODAL and postrow.S_CAN_VIEW_THANKS %}
+						<a class="thanks-badge" href="{{ postrow.U_THANKS_MODAL }}" data-thanks-modal="1" data-post-id="{{ postrow.POST_ID }}" title="{{ lang('THANKS_MODAL_VIEW') }}">{{ postrow.POST_THANKS_COUNT }}</a>
+					{% else %}
+						<span class="thanks-badge" data-post-id="{{ postrow.POST_ID }}" title="{{ lang('THANKS', postrow.POST_THANKS_COUNT) }}">{{ postrow.POST_THANKS_COUNT }}</span>
+					{% endif %}
+				</span>
+			{% endif %}
+			<div id='div_post_reput{{ postrow.POST_ID }}' class="thanks-reput-block{% if show_reput %} is-visible{% endif %}">
+				{% if show_reput %}
+					<div class="notice thanks-reput-desktop">
+						<dl>
+							<dt class="small"><strong>{{ lang('REPUT') }}{{ lang('COLON') }}</strong>&nbsp;{{ postrow.POST_REPUT ~ '%' }}</dt>
+							<dd>
+							{% if postrow.S_THANKS_REPUT_GRAPHIC %}
+								{% if postrow.THANKS_REPUT_STYLE == 'stars' %}
+								<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+									<span class="thanks-reput-row thanks-reput-back">{{ postrow.THANKS_REPUT_ICONS }}</span>
+									<span class="thanks-reput-clip"><span class="thanks-reput-row">{{ postrow.THANKS_REPUT_ICONS }}</span></span>
+								</span>
+								{% else %}
+								<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-width: {{ postrow.THANKS_REPUT_WIDTH }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+									<span class="thanks-reput-fill"></span>
+								</span>
+								{% endif %}
+							{% endif %}
+							</dd>
+						</dl>
+					</div>
+					<span class="thanks-reput-chip" style="--thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }};" title="{{ lang('REPUT') }}{{ lang('COLON') }} {{ postrow.POST_REPUT }}%">
+						<i class="icon fa fa-fw {{ postrow.THANKS_REPUT_ICON }}" aria-hidden="true"></i>{{ postrow.POST_REPUT }}%
+					</span>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+{% endif %}

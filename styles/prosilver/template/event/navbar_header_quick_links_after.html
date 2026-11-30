@@ -8,7 +8,7 @@
 {% if S_DISPLAY_THANKSLIST %}
 	<li>
 		<a href="{{ U_THANKS_LIST }}"  role="menuitem">
-			<i class="icon fa-thumbs-o-up fa-fw" aria-hidden="true"></i><span>{{ lang('GRATITUDES') }}</span>
+			<i class="icon fa {{ THANKS_ICON }} fa-fw"{% if THANKS_ICON_COLOR %} style="color: {{ THANKS_ICON_COLOR }};"{% endif %} aria-hidden="true"></i><span>{{ lang('GRATITUDES') }}</span>
 		</a>
 	</li>
 {% endif %}
