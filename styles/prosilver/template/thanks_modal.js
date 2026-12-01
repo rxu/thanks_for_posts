@@ -13,6 +13,7 @@
 	var $empty = $('#thanks-modal-empty');
 	var $more = $('#thanks-modal-more');
 	var $footer = $('#thanks-modal-footer');
+	var $clear = $('#thanks-modal-clear');
 	var $total = $('#thanks-modal-total');
 	var currentUrl = '';
 	var nextStart = 0;
@@ -68,6 +69,7 @@
 			$empty.prop('hidden', true);
 			$more.prop('hidden', true);
 			$footer.prop('hidden', true);
+			$clear.prop('hidden', true);
 			$total.text($modal.attr('data-l-loading') || '');
 		}
 
@@ -98,12 +100,19 @@
 
 				$more.prop('hidden', !response.has_more);
 				$footer.prop('hidden', !response.has_more);
+
+				if (response.can_clear && response.clear_url) {
+					$clear.attr('href', response.clear_url).prop('hidden', false);
+				} else {
+					$clear.prop('hidden', true);
+				}
 			})
 			.fail(function () {
 				$total.text('');
 				$empty.text($modal.attr('data-l-error') || '').prop('hidden', false);
 				$more.prop('hidden', true);
 				$footer.prop('hidden', true);
+				$clear.prop('hidden', true);
 			})
 			.always(function () {
 				setLoading(false);
@@ -156,6 +165,7 @@
 		$empty.prop('hidden', true);
 		$more.prop('hidden', true);
 		$footer.prop('hidden', true);
+		$clear.prop('hidden', true);
 		$total.text('');
 		setLoading(false);
 

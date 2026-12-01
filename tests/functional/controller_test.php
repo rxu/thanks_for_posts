@@ -186,6 +186,72 @@ class controller_test extends \phpbb_functional_test_case
 		$this->assertCount(0, $crawler->filter('.fa-star-o'));
 	}
 
+	public function test_classic_display_style()
+	{
+		$this->login();
+		$this->admin_login();
+
+		// Switch to the classic button + inline list display.
+		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
+		$form = $crawler->selectButton('Submit')->form();
+		$values = $form->getValues();
+		$values['config[thanks_display_style]'] = 'classic';
+		$form->setValues($values);
+		$crawler = self::submit($form);
+		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+
+		try
+		{
+			$this->logout();
+			$this->login('user1');
+			$topic = $this->create_topic(2, 'Classic display ' . uniqid('', true), 'Classic display body');
+			$post = $this->create_post(2, $topic['topic_id'], 'Re: Classic display', 'Classic display reply');
+
+			$this->logout();
+			$this->login('user2');
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
+			$thanks_link = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . $post['post_id'])->attr('href')));
+			self::request('GET', $thanks_link);
+
+			$this->logout();
+			$this->login();
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
+
+			$this->assertCount(1, $crawler->filter('ul.post-buttons a#lnk_thanks_post' . $post['post_id']));
+			$this->assertCount(0, $crawler->filter('.thanks-post-footer #lnk_thanks_post' . $post['post_id']));
+			$this->assertCount(1, $crawler->filter('#list_thanks' . $post['post_id'] . ' a[data-thanks-modal]'));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post['post_id'] . ' #clear_list_thanks' . $post['post_id']));
+
+			// The clear action is available in the modal for moderators.
+			self::$client->request('GET', self::$root_url . "app.php/thankslist/post/{$post['post_id']}", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+			$data = json_decode(self::get_content(), true);
+			$this->assertIsArray($data);
+			$this->assertTrue($data['can_clear']);
+			$this->assertStringContainsString('list_thanks=post', $data['clear_url']);
+
+			// With the modal disabled the clear action stays in the inline list.
+			$this->admin_login();
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
+			$form = $crawler->selectButton('Submit')->form();
+			$values = $form->getValues();
+			$values['config[thanks_list_modal]'] = false;
+			$form->setValues($values);
+			$crawler = self::submit($form);
+			$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
+			$this->assertCount(1, $crawler->filter('#list_thanks' . $post['post_id'] . ' #clear_list_thanks' . $post['post_id']));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post['post_id'] . ' a[data-thanks-modal]'));
+		}
+		finally
+		{
+			$this->get_db();
+			$this->db->sql_query("UPDATE " . CONFIG_TABLE . " SET config_value = 'pill' WHERE config_name = 'thanks_display_style'");
+			$this->db->sql_query("UPDATE " . CONFIG_TABLE . " SET config_value = '1' WHERE config_name = 'thanks_list_modal'");
+			$this->purge_cache();
+		}
+	}
+
 	public function test_thanklist_givens_results()
 	{
 		$this->login();

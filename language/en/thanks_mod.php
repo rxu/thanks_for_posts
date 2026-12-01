@@ -106,6 +106,7 @@ $lang = array_merge($lang, [
 	'LOGIN_EXPLAIN_THANKS'		=> 'In order to view the thanks list you have to be registered and logged in.',
 	'THANKS_MODAL_TITLE'		=> 'Thanks',
 	'THANKS_MODAL_VIEW'			=> 'View who thanked',
+	'THANKS_VIEW_ALL'			=> 'View all',
 	'THANKS_MODAL_CLOSE'		=> 'Close',
 	'THANKS_MODAL_EMPTY'		=> 'No one has thanked this post yet.',
 	'THANKS_MODAL_ERROR'		=> 'The thanks list could not be loaded.',

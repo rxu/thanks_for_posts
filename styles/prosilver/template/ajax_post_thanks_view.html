@@ -2,10 +2,10 @@
 {% if THANKS and THANKS_POSTLIST_VIEW and not S_POST_ANONYMOUS and not S_IS_BOT %}
 	<div class="notice">
 		<dl>
-			{% if S_MOD_THANKS %}
+			{% if S_MOD_THANKS and not S_THANKS_MODAL %}
 			<ul class="post-buttons" style="float: left; position: static;">
 				<li>
-					<a id='clear_list_thanks{{ POST_ID }}' href="{{ U_CLEAR_LIST_THANKS_POST }}" title="{{ lang('CLEAR_LIST_THANKS') }}"  class="button button-icon-only" style="float:left">
+					<a id='clear_list_thanks{{ POST_ID }}' href="{{ U_CLEAR_LIST_THANKS_POST }}" title="{{ lang('CLEAR_LIST_THANKS') }}" class="button button-icon-only" style="float:left">
 						<i class="icon fa-times fa-fw" aria-hidden="true"></i><span class="sr-only">{{ lang('CLEAR_LIST_THANKS') }}</span>
 					</a>
 				</li>
@@ -17,7 +17,15 @@
 				{% for userdata in THANKS.DATA %}
 					<span title="{{ userdata.THANKS_TIME_INFO }}">{{ userdata.USERNAME_STRING}}</span>{% if not loop.last %}{{ lang('COMMA_SEPARATOR') }}{% endif %}
 				{% endfor %}
-				{% if THANKS.FURTHER_THANKS %}{{ lang('FURTHER_THANKS', THANKS.FURTHER_THANKS)}}{% endif %}
+				{% if THANKS.FURTHER_THANKS %}
+					{% if S_THANKS_MODAL and S_CAN_VIEW_THANKS %}
+						<a href="{{ U_THANKS_MODAL }}" data-thanks-modal="1">{{ lang('FURTHER_THANKS', THANKS.FURTHER_THANKS) }}</a>
+					{% else %}
+						{{ lang('FURTHER_THANKS', THANKS.FURTHER_THANKS) }}
+					{% endif %}
+				{% elseif S_THANKS_MODAL and S_CAN_VIEW_THANKS %}
+					<a href="{{ U_THANKS_MODAL }}" data-thanks-modal="1">{{ lang('THANKS_VIEW_ALL') }}</a>
+				{% endif %}
 			</dd>
 		</dl>
 	</div>

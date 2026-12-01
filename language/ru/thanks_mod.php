@@ -107,6 +107,7 @@ $lang = array_merge($lang, [
 	'LOGIN_EXPLAIN_THANKS'		=> 'Чтобы просмотреть список благодарностей, необходимо войти.',
 	'THANKS_MODAL_TITLE'		=> 'Благодарности',
 	'THANKS_MODAL_VIEW'			=> 'Посмотреть, кто поблагодарил',
+	'THANKS_VIEW_ALL'			=> 'Показать все',
 	'THANKS_MODAL_CLOSE'		=> 'Закрыть',
 	'THANKS_MODAL_EMPTY'		=> 'Это сообщение ещё никто не поблагодарил.',
 	'THANKS_MODAL_ERROR'		=> 'Не удалось загрузить список благодарностей.',

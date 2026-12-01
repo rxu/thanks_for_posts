@@ -1,5 +1,5 @@
 {% set show_reput = postrow.S_THANKS_POST_REPUT_VIEW and postrow.POST_REPUT and not postrow.S_POST_ANONYMOUS and not S_IS_BOT %}
-{% if postrow.S_CAN_THANK or postrow.S_THANKS_SHOW_COUNT or show_reput %}
+{% if postrow.S_THANKS_DISPLAY_PILL and (postrow.S_CAN_THANK or postrow.S_THANKS_SHOW_COUNT or show_reput) %}
 	<div class="thanks-post-footer">
 		<div class="thanks-post-meta">
 			{% if postrow.S_CAN_THANK %}
