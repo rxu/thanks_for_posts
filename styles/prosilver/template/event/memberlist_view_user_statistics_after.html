@@ -1,0 +1,12 @@
+{% if S_THANKS_PROFILE_MODAL and (POSTER_GIVE_COUNT or POSTER_RECEIVE_COUNT) %}
+	<dt>{{ lang('GRATITUDES') }}{{ lang('COLON') }}</dt>
+	<dd class="thanks-profile-stats">
+		{% if POSTER_GIVE_COUNT %}
+			{{ lang('GIVEN') }}{{ lang('COLON') }} {{ POSTER_GIVE_COUNT }} (<a href="{{ U_THANKS_GIVE_MODAL }}" data-thanks-modal="1">{{ lang('THANKS_LIST') }}</a>)
+		{% endif %}
+		{% if POSTER_GIVE_COUNT and POSTER_RECEIVE_COUNT %}<br />{% endif %}
+		{% if POSTER_RECEIVE_COUNT %}
+			{{ lang('RECEIVED') }}{{ lang('COLON') }} {{ POSTER_RECEIVE_COUNT }} (<a href="{{ U_THANKS_RECEIVE_MODAL }}" data-thanks-modal="1">{{ lang('THANKS_LIST') }}</a>)
+		{% endif %}
+	</dd>
+{% endif %}
