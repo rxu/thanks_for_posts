@@ -51,17 +51,26 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&un=user1");
 
-		$this->assertStringContainsString($this->lang('GRATITUDES'), $crawler->filter('div[class="panel bg1"] > div > h3')->text());
-		$this->assertStringContainsString(html_entity_decode($this->lang('RECEIVED')) . ': 4 times', $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dt')->text());
-		$this->assertStringContainsString($this->lang('THANKS_LIST'), $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dd > a')->text());
+		// With the modal enabled the counters are shown in the User statistics block.
+		$stats = $crawler->filter('div[class="panel bg2"] dl.details dd.thanks-profile-stats');
+		$this->assertCount(1, $stats);
+		$stat_labels = $crawler->filter('div[class="panel bg2"] dl.details dt')->each(function ($node) {
+			return trim($node->text());
+		});
+		$this->assertContains(html_entity_decode($this->lang('GRATITUDES')) . ':', $stat_labels);
+		$this->assertStringContainsString(html_entity_decode($this->lang('GIVEN')) . ': 1 time', $stats->text());
+		$this->assertStringContainsString(html_entity_decode($this->lang('RECEIVED')) . ': 4 times', $stats->text());
+		$this->assertCount(2, $stats->filter('a[data-thanks-modal][href*="/thankslist/profile/"]'));
 
-		$received_link = $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dd > a[data-thanks-modal]');
-		$this->assertCount(1, $received_link);
-		$this->assertStringContainsString('/thankslist/profile/', $received_link->attr('href'));
+		// The standalone thanks panel is only used when the modal is disabled.
+		$headings = $crawler->filter('h3')->each(function ($node) {
+			return trim($node->text());
+		});
+		$this->assertNotContains(html_entity_decode($this->lang('GRATITUDES')), $headings);
+
+		// The clear actions live in the modal, not on the profile page.
+		$this->assertCount(0, $crawler->filter('a[href*="list_thanks="]'));
 		$this->assertCount(1, $crawler->filter('#thanks-modal'));
-
-		// With the modal enabled, the clear actions live in the modal, not in the profile panel.
-		$this->assertCount(0, $crawler->filter('div[class="panel bg1"] a[href*="list_thanks="]'));
 	}
 
 	public function test_profile_thanks_modal_endpoint()
@@ -130,6 +139,7 @@ class thanking_test extends \phpbb_functional_test_case
 			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&un=user1');
 
 			$this->assertCount(1, $crawler->filter('#show_thanked'));
+			$this->assertCount(0, $crawler->filter('dd.thanks-profile-stats'));
 			$this->assertCount(0, $crawler->filter('a[data-thanks-modal][href*="thankslist/profile/"]'));
 			$this->assertStringContainsString('admin', $crawler->filter('#show_thanked')->text());
 			$this->assertCount(1, $crawler->filter('div[class="panel bg1"] a[href*="list_thanks=give"]'));
