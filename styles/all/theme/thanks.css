@@ -387,6 +387,16 @@ a.thanks-badge:hover::before {
 	font-size: 0.85em;
 }
 
+.thanks-modal-time a {
+	color: inherit;
+	text-decoration: underline;
+}
+
+.thanks-modal-time a:hover,
+.thanks-modal-time a:focus {
+	color: #0a8ed0;
+}
+
 .thanks-modal-reaction {
 	margin-left: 10px;
 	font-size: 15px;

@@ -1,1 +1,5 @@
 {% INCLUDE 'memberlist_view_thanks.html' %}
+{% if S_THANKS_PROFILE_MODAL %}
+	{% INCLUDE '@gfksx_thanksforposts/thanks_modal.html' %}
+	{% INCLUDEJS '@gfksx_thanksforposts/thanks_modal.js' %}
+{% endif %}

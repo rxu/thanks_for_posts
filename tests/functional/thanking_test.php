@@ -54,9 +54,101 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString($this->lang('GRATITUDES'), $crawler->filter('div[class="panel bg1"] > div > h3')->text());
 		$this->assertStringContainsString(html_entity_decode($this->lang('RECEIVED')) . ': 4 times', $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dt')->text());
 		$this->assertStringContainsString($this->lang('THANKS_LIST'), $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dd > a')->text());
-		$this->assertStringContainsString('./memberlist.php?mode=viewprofile&u=2', $crawler->filter('div[id="show_thanked"] > span > a')->attr('href'));
-		$this->assertStringContainsString('admin', $crawler->filter('div[id="show_thanked"] > span > a')->text());
-		$this->assertStringContainsString($this->lang('FOR_MESSAGE'), $crawler->filter('div[id="show_thanked"] > span > a')->eq(1)->text());
+
+		$received_link = $crawler->filter('div[class="panel bg1"] > div > div[class="column2"] > dl > dd > a[data-thanks-modal]');
+		$this->assertCount(1, $received_link);
+		$this->assertStringContainsString('/thankslist/profile/', $received_link->attr('href'));
+		$this->assertCount(1, $crawler->filter('#thanks-modal'));
+
+		// With the modal enabled, the clear actions live in the modal, not in the profile panel.
+		$this->assertCount(0, $crawler->filter('div[class="panel bg1"] a[href*="list_thanks="]'));
+	}
+
+	public function test_profile_thanks_modal_endpoint()
+	{
+		$this->login();
+		$this->get_db();
+
+		$user1_id = $this->get_user_id('user1');
+		$this->assertGreaterThan(0, $user1_id);
+
+		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+
+		// Received thanks are listed with the users who thanked the profile owner.
+		self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/false", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+		$data = json_decode(self::get_content(), true);
+		$this->assertIsArray($data);
+		$this->assertSame(4, (int) $data['total']);
+		$this->assertSame(html_entity_decode($this->lang('RECEIVED')), $data['title']);
+		$this->assertFalse($data['has_more']);
+		$this->assertStringContainsString('thanks-modal-user', $data['html']);
+		$this->assertStringContainsString('for post', $data['html']);
+		$this->assertTrue($data['can_clear']);
+		$this->assertStringContainsString('list_thanks=receive', $data['clear_url']);
+
+		// Given thanks are listed with the users the profile owner thanked.
+		self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/true", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+		$data = json_decode(self::get_content(), true);
+		$this->assertIsArray($data);
+		$this->assertSame(1, (int) $data['total']);
+		$this->assertSame(html_entity_decode($this->lang('GIVEN')), $data['title']);
+
+		// Without AJAX the same URL renders a paginated fallback page.
+		$crawler = self::request('GET', "app.php/thankslist/profile/{$user1_id}/false");
+		$this->assertStringContainsString(html_entity_decode($this->lang('RECEIVED')), $crawler->filter('h2')->text());
+		$this->assertCount(4, $crawler->filter('.thanks-modal-users > .thanks-modal-user'));
+
+		// The modal loads the list in pages.
+		$old_per_page = $this->get_config_value('thanks_modal_per_page');
+		$this->set_config_value('thanks_modal_per_page', 1);
+
+		try
+		{
+			self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/false", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+			$data = json_decode(self::get_content(), true);
+			$this->assertIsArray($data);
+			$this->assertTrue($data['has_more']);
+			$this->assertSame(1, (int) $data['next_start']);
+		}
+		finally
+		{
+			$this->set_config_value('thanks_modal_per_page', $old_per_page);
+		}
+	}
+
+	public function test_profile_inline_list_when_modal_disabled()
+	{
+		$this->get_db();
+		$old = $this->get_config_value('thanks_list_modal');
+		$this->set_config_value('thanks_list_modal', 0);
+
+		try
+		{
+			$this->login();
+			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
+
+			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&un=user1');
+
+			$this->assertCount(1, $crawler->filter('#show_thanked'));
+			$this->assertCount(0, $crawler->filter('a[data-thanks-modal][href*="thankslist/profile/"]'));
+			$this->assertStringContainsString('admin', $crawler->filter('#show_thanked')->text());
+			$this->assertCount(1, $crawler->filter('div[class="panel bg1"] a[href*="list_thanks=give"]'));
+			$this->assertCount(1, $crawler->filter('div[class="panel bg1"] a[href*="list_thanks=receive"]'));
+		}
+		finally
+		{
+			$this->set_config_value('thanks_list_modal', $old);
+		}
+	}
+
+	public function test_guest_cannot_view_profile_thanks_modal()
+	{
+		$this->get_db();
+		$user1_id = $this->get_user_id('user1');
+
+		$this->logout();
+		$crawler = self::request('GET', "app.php/thankslist/profile/{$user1_id}/false");
+		$this->assertGreaterThan(0, $crawler->filter('input[name="username"]')->count(), 'Expected a login form for guest access to the profile thanks list.');
 	}
 
 	public function test_remove_thank()

@@ -219,6 +219,7 @@ class thankslist
 				'U_PROFILE'		=> $this->user_loader->get_username($user_id, 'profile'),
 				'AVATAR_IMG'	=> $this->user_loader->get_avatar($user_id),
 				'THANKS_TIME'	=> $this->user->format_date((int) $row['thanks_time']),
+				'U_POST_LINK'	=> '',
 			]);
 			$loaded++;
 		}
@@ -282,6 +283,166 @@ class thankslist
 		make_jumpbox(append_sid("{$this->phpbb_root_path}viewforum.{$this->php_ext}"));
 
 		return $this->controller_helper->render('@gfksx_thanksforposts/thanks_post_list.html', $this->language->lang('THANKS_MODAL_TITLE'));
+	}
+
+	/**
+	 * Display the thanks list for a user profile.
+	 *
+	 * With an AJAX request this returns a JSON response containing the next
+	 * portion of the list for the modal window. Without AJAX it renders a full
+	 * page with regular pagination, providing a no-JavaScript fallback.
+	 *
+	 * @param int    $user_id Profile user ID
+	 * @param string $give    'true' for thanks given, 'false' for thanks received
+	 * @return \Symfony\Component\HttpFoundation\Response|null
+	 */
+	public function profile($user_id, $give)
+	{
+		$this->language->add_lang('thanks_mod', 'gfksx/thanksforposts');
+
+		if (!$this->config['thanks_profilelist_view'])
+		{
+			trigger_error($this->language->lang('NO_VIEW_USERS_THANKS'));
+		}
+
+		if (!$this->auth->acl_get('u_viewthanks'))
+		{
+			if ($this->user->data['user_id'] != ANONYMOUS)
+			{
+				trigger_error('NO_VIEW_USERS_THANKS');
+			}
+
+			login_box('', $this->language->lang('LOGIN_EXPLAIN_THANKS'));
+		}
+
+		$user_id = (int) $user_id;
+		$give = ($give === 'true');
+
+		$this->user_loader->load_users([$user_id]);
+		$member = $this->user_loader->get_user($user_id);
+
+		if (empty($member) || $user_id == ANONYMOUS)
+		{
+			trigger_error($this->language->lang('NO_USER'));
+		}
+
+		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true)) ?: false;
+
+		// For "given" lists we display the users the profile owner thanked,
+		// for "received" lists the users who thanked the profile owner.
+		$listed_field = $give ? 'poster_id' : 'user_id';
+		$owner_field = $give ? 'user_id' : 'poster_id';
+		$forum_where = '(' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)';
+
+		$per_page = max(1, (int) $this->config['thanks_modal_per_page']);
+		$start = max(0, $this->request->variable('start', 0));
+
+		$sql = 'SELECT COUNT(*) AS total_thanks
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
+			WHERE t.' . $owner_field . ' = ' . $user_id . '
+				AND ' . $forum_where;
+		$result = $this->db->sql_query($sql);
+		$total = (int) $this->db->sql_fetchfield('total_thanks');
+		$this->db->sql_freeresult($result);
+
+		$start = min($start, $total);
+
+		$sql = 'SELECT t.' . $listed_field . ' AS listed_id, t.post_id, t.thanks_time
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
+			WHERE t.' . $owner_field . ' = ' . $user_id . '
+				AND ' . $forum_where . '
+			ORDER BY t.thanks_time DESC, t.post_id DESC';
+		$result = $this->db->sql_query_limit($sql, $per_page, $start);
+
+		$user_ids = $thanks_users = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$user_ids[] = (int) $row['listed_id'];
+			$thanks_users[] = $row;
+		}
+		$this->db->sql_freeresult($result);
+
+		$this->user_loader->load_users($user_ids);
+
+		$loaded = 0;
+		foreach ($thanks_users as $row)
+		{
+			$listed_id = (int) $row['listed_id'];
+			$post_id = (int) $row['post_id'];
+
+			$this->template->assign_block_vars('thanks_users', [
+				'USERNAME_FULL'	=> $this->user_loader->get_username($listed_id, 'full'),
+				'U_PROFILE'		=> $this->user_loader->get_username($listed_id, 'profile'),
+				'AVATAR_IMG'	=> $this->user_loader->get_avatar($listed_id),
+				'THANKS_TIME'	=> $this->user->format_date((int) $row['thanks_time']),
+				'U_POST_LINK'	=> append_sid("{$this->phpbb_root_path}viewtopic.{$this->php_ext}", 'p=' . $post_id . '#p' . $post_id),
+			]);
+			$loaded++;
+		}
+
+		$has_more = ($start + $loaded) < $total;
+		$next_start = $has_more ? ($start + $per_page) : $total;
+		$title = html_entity_decode($this->language->lang($give ? 'GIVEN' : 'RECEIVED'), ENT_QUOTES);
+		$total_label = $this->language->lang('THANKS', $total);
+		$empty_label = $this->language->lang('NO_USER');
+		$can_clear = $this->auth->acl_get('m_thanks');
+		$clear_url = append_sid("{$this->phpbb_root_path}memberlist.{$this->php_ext}", 'mode=viewprofile&amp;u=' . $user_id . '&amp;list_thanks=' . ($give ? 'give' : 'receive'));
+		$u_profile = append_sid("{$this->phpbb_root_path}memberlist.{$this->php_ext}", 'mode=viewprofile&amp;u=' . $user_id);
+
+		$this->template->assign_vars([
+			'TOTAL'						=> $total,
+			'TOTAL_LABEL'				=> $total_label,
+			'MODAL_TITLE'				=> $title,
+			'PROFILE_USER_FULL'			=> $this->user_loader->get_username($user_id, 'full'),
+			'U_VIEW_PROFILE'			=> $u_profile,
+			'THANKS_ICON'				=> $this->helper->get_thanks_icon(false),
+			'THANKS_ICON_COLOR'			=> $this->helper->get_thanks_icon_color(false),
+			'S_MOD_THANKS'				=> $can_clear,
+			'U_CLEAR_LIST_THANKS_PROFILE'	=> $clear_url,
+		]);
+
+		if ($this->request->is_ajax())
+		{
+			$this->template->set_filenames([
+				'body' => '@gfksx_thanksforposts/thanks_modal_list.html',
+			]);
+
+			$json_response = new \phpbb\json_response();
+			$json_response->send([
+				'html'			=> $this->template->assign_display('body'),
+				'total'			=> $total,
+				'total_label'	=> $total_label,
+				'title'			=> $title,
+				'empty_label'	=> $empty_label,
+				'has_more'		=> $has_more,
+				'next_start'	=> $next_start,
+				'can_clear'		=> (bool) $can_clear,
+				'clear_url'		=> htmlspecialchars_decode($clear_url, ENT_COMPAT),
+			]);
+		}
+
+		$pagination_url = $this->controller_helper->route('gfksx_thanksforposts_thankslist_profile', ['user_id' => $user_id, 'give' => $give ? 'true' : 'false']);
+		$this->pagination->generate_template_pagination($pagination_url, 'pagination', 'start', $total, $per_page, $start);
+
+		$this->template->assign_vars([
+			'PAGE_NUMBER'	=> $this->pagination->on_page($total, $per_page, $start),
+		]);
+
+		$this->template->assign_block_vars('navlinks', [
+			'BREADCRUMB_NAME'	=> $this->language->lang('GRATITUDES'),
+			'U_BREADCRUMB'		=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller'),
+		]);
+
+		$this->template->assign_block_vars('navlinks', [
+			'BREADCRUMB_NAME'	=> $title,
+			'U_BREADCRUMB'		=> $pagination_url,
+		]);
+
+		make_jumpbox(append_sid("{$this->phpbb_root_path}viewforum.{$this->php_ext}"));
+
+		return $this->controller_helper->render('@gfksx_thanksforposts/thanks_profile_list.html', $title);
 	}
 
 	public function main($mode, $author_id, $give)

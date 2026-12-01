@@ -973,103 +973,114 @@ class helper
 		$poster_give_count = !empty($counts['poster_give_count']) ? (int) $counts['poster_give_count'] : 0;
 		$this->db->sql_freeresult($result);
 
-		$sql_array = [
-			'SELECT'	=> 't.user_id, t.post_id, u.username, u.user_colour',
-			'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
-			'WHERE' 	=> 't.poster_id =' . (int) $user_id .' AND u.user_id = t.user_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
-			'ORDER_BY'	=> 't.post_id DESC, t.user_id ASC',
-		];
-		$sql = $this->db->sql_build_query('SELECT', $sql_array);
-		$result = $this->db->sql_query_limit($sql, $poster_limit, 0);
+		// When the modal is available, the profile lists are loaded on demand,
+		// so skip building the limited inline lists.
+		$profile_modal = ($poster_receive_count || $poster_give_count)
+			&& !empty($this->config['thanks_list_modal'])
+			&& $this->auth->acl_get('u_viewthanks');
+		$u_thanks_give_modal = $this->controller_helper->route('gfksx_thanksforposts_thankslist_profile', ['user_id' => (int) $user_id, 'give' => 'true']);
+		$u_thanks_receive_modal = $this->controller_helper->route('gfksx_thanksforposts_thankslist_profile', ['user_id' => (int) $user_id, 'give' => 'false']);
 
-		while ($row = $this->db->sql_fetchrow($result))
+		if (!$profile_modal)
 		{
-			$user_thankers[] = [
-				'user_id' 		=> $row['user_id'],
-				'post_id' 		=> $row['post_id'],
-				'username'		=> $row['username'],
-				'user_colour'	=> $row['user_colour'],
+			$sql_array = [
+				'SELECT'	=> 't.user_id, t.post_id, u.username, u.user_colour',
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
+				'WHERE' 	=> 't.poster_id =' . (int) $user_id .' AND u.user_id = t.user_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
+				'ORDER_BY'	=> 't.post_id DESC, t.user_id ASC',
 			];
-		}
-		$this->db->sql_freeresult($result);
+			$sql = $this->db->sql_build_query('SELECT', $sql_array);
+			$result = $this->db->sql_query_limit($sql, $poster_limit, 0);
 
-		$collim = ($poster_limit > $poster_receive_count)? ceil($poster_receive_count/4) : ceil($poster_limit/4);
-		$thanked_row = [];
-		$i = $j = 0;
-		foreach ($user_thankers as $thanker)
-		{
-			$i++;
-			if ($i <= $poster_limit)
+			while ($row = $this->db->sql_fetchrow($result))
 			{
-				$thanked_row[$i]['USERNAME_FULL'] = get_username_string('full', $thanker['user_id'], $thanker['username'], $thanker['user_colour']);
-				$thanked_row[$i]['U_POST_LINK'] = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $thanker['post_id']. '#p' . $thanker['post_id']);
-
-				$j++;
-				if ($j > $collim || $i == $poster_receive_count || $i == $poster_limit)
-				{
-					$thanked_row[$i]['S_SWITCH_COLUMN'] = true;
-					$j = 0;
-				}
+				$user_thankers[] = [
+					'user_id' 		=> $row['user_id'],
+					'post_id' 		=> $row['post_id'],
+					'username'		=> $row['username'],
+					'user_colour'	=> $row['user_colour'],
+				];
 			}
-		}
-		$this->template->assign_block_vars_array('thanked_row', $thanked_row);
+			$this->db->sql_freeresult($result);
 
-		if ($poster_receive_count > $poster_limit)
-		{
-			$further_thanks = $poster_receive_count - $poster_limit;
-			$further_thanks_text = $this->language->lang('FURTHER_THANKS', $further_thanks);
-			$this->template->assign_var('FURTHER_THANKS_TEXT_RECEIVED', $further_thanks_text);
-		}
-
-		$sql_array = [
-			'SELECT'	=> 't.poster_id, t.post_id, u.username, u.user_colour',
-			'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
-			'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
-			'ORDER_BY'	=> 't.post_id DESC, t.poster_id ASC' ,
-		];
-		$sql = $this->db->sql_build_query('SELECT', $sql_array);
-		$result = $this->db->sql_query_limit($sql, $poster_limit, 0);
-
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$user_thanked[] = array(
-				'poster_id' 	=> $row['poster_id'],
-				'post_id' 		=> $row['post_id'],
-				'postername'	=> $row['username'],
-				'poster_colour'	=> $row['user_colour'],
-			);
-		}
-		$this->db->sql_freeresult($result);
-
-		$collim = ($poster_limit > $poster_give_count) ? ceil($poster_give_count/4) : ceil($poster_limit/4);
-		$thanks_row = array();
-		$i = $j = 0;
-		foreach ($user_thanked as $thanked)
-		{
-			$i++;
-			if ($i <= $poster_limit)
+			$collim = ($poster_limit > $poster_receive_count)? ceil($poster_receive_count/4) : ceil($poster_limit/4);
+			$thanked_row = [];
+			$i = $j = 0;
+			foreach ($user_thankers as $thanker)
 			{
-				$thanks_row[$i]['USERNAME_FULL'] = get_username_string('full', $thanked['poster_id'], $thanked['postername'], $thanked['poster_colour']);
-				$thanks_row[$i]['U_POST_LINK'] = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $thanked['post_id']. '#p' . $thanked['post_id']);
-
-				$j++;
-				if ($j > $collim || $i == $poster_give_count || $i == $poster_limit)
+				$i++;
+				if ($i <= $poster_limit)
 				{
-					$j = 0;
-					if ($i < $poster_limit && $i < $poster_give_count)
+					$thanked_row[$i]['USERNAME_FULL'] = get_username_string('full', $thanker['user_id'], $thanker['username'], $thanker['user_colour']);
+					$thanked_row[$i]['U_POST_LINK'] = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $thanker['post_id']. '#p' . $thanker['post_id']);
+
+					$j++;
+					if ($j > $collim || $i == $poster_receive_count || $i == $poster_limit)
 					{
-						$thanks_row[$i]['S_SWITCH_COLUMN'] = true;
+						$thanked_row[$i]['S_SWITCH_COLUMN'] = true;
+						$j = 0;
 					}
 				}
 			}
-		}
-		$this->template->assign_block_vars_array('thanks_row', $thanks_row);
+			$this->template->assign_block_vars_array('thanked_row', $thanked_row);
 
-		if ($poster_give_count > $poster_limit)
-		{
-			$further_thanks = $poster_give_count - $poster_limit;
-			$further_thanks_text = $this->language->lang('FURTHER_THANKS', $further_thanks);
-			$this->template->assign_var('FURTHER_THANKS_TEXT_GIVEN', $further_thanks_text);
+			if ($poster_receive_count > $poster_limit)
+			{
+				$further_thanks = $poster_receive_count - $poster_limit;
+				$further_thanks_text = $this->language->lang('FURTHER_THANKS', $further_thanks);
+				$this->template->assign_var('FURTHER_THANKS_TEXT_RECEIVED', $further_thanks_text);
+			}
+
+			$sql_array = [
+				'SELECT'	=> 't.poster_id, t.post_id, u.username, u.user_colour',
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
+				'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
+				'ORDER_BY'	=> 't.post_id DESC, t.poster_id ASC' ,
+			];
+			$sql = $this->db->sql_build_query('SELECT', $sql_array);
+			$result = $this->db->sql_query_limit($sql, $poster_limit, 0);
+
+			while ($row = $this->db->sql_fetchrow($result))
+			{
+				$user_thanked[] = array(
+					'poster_id' 	=> $row['poster_id'],
+					'post_id' 		=> $row['post_id'],
+					'postername'	=> $row['username'],
+					'poster_colour'	=> $row['user_colour'],
+				);
+			}
+			$this->db->sql_freeresult($result);
+
+			$collim = ($poster_limit > $poster_give_count) ? ceil($poster_give_count/4) : ceil($poster_limit/4);
+			$thanks_row = array();
+			$i = $j = 0;
+			foreach ($user_thanked as $thanked)
+			{
+				$i++;
+				if ($i <= $poster_limit)
+				{
+					$thanks_row[$i]['USERNAME_FULL'] = get_username_string('full', $thanked['poster_id'], $thanked['postername'], $thanked['poster_colour']);
+					$thanks_row[$i]['U_POST_LINK'] = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $thanked['post_id']. '#p' . $thanked['post_id']);
+
+					$j++;
+					if ($j > $collim || $i == $poster_give_count || $i == $poster_limit)
+					{
+						$j = 0;
+						if ($i < $poster_limit && $i < $poster_give_count)
+						{
+							$thanks_row[$i]['S_SWITCH_COLUMN'] = true;
+						}
+					}
+				}
+			}
+			$this->template->assign_block_vars_array('thanks_row', $thanks_row);
+
+			if ($poster_give_count > $poster_limit)
+			{
+				$further_thanks = $poster_give_count - $poster_limit;
+				$further_thanks_text = $this->language->lang('FURTHER_THANKS', $further_thanks);
+				$this->template->assign_var('FURTHER_THANKS_TEXT_GIVEN', $further_thanks_text);
+			}
 		}
 
 		$l_poster_receive_count = ($poster_receive_count) ? $this->language->lang('THANKS', $poster_receive_count) : '';
@@ -1079,7 +1090,10 @@ class helper
 			'POSTER_RECEIVE_COUNT'			=> $l_poster_receive_count,
 			'POSTER_GIVE_COUNT'				=> $l_poster_give_count,
 			'THANKS_PROFILELIST_VIEW'		=> $this->config['thanks_profilelist_view'],
+			'S_THANKS_PROFILE_MODAL'		=> $profile_modal,
 			'S_MOD_THANKS'					=> $this->auth->acl_get('m_thanks'),
+			'U_THANKS_GIVE_MODAL'			=> $u_thanks_give_modal,
+			'U_THANKS_RECEIVE_MODAL'		=> $u_thanks_receive_modal,
 			'U_CLEAR_LIST_THANKS_GIVE'		=> append_sid("{$this->phpbb_root_path}memberlist.$this->php_ext", 'mode=viewprofile&amp;u=' . $user_id . '&amp;list_thanks=give'),
 			'U_CLEAR_LIST_THANKS_RECEIVE'	=> append_sid("{$this->phpbb_root_path}memberlist.$this->php_ext", 'mode=viewprofile&amp;u=' . $user_id . '&amp;list_thanks=receive'),
 		]);

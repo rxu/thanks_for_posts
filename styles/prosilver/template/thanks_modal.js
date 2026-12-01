@@ -15,6 +15,8 @@
 	var $footer = $('#thanks-modal-footer');
 	var $clear = $('#thanks-modal-clear');
 	var $total = $('#thanks-modal-total');
+	var $title = $('#thanks-modal-title');
+	var defaultTitle = $title.text();
 	var currentUrl = '';
 	var nextStart = 0;
 	var loading = false;
@@ -92,8 +94,12 @@
 				$total.text(response.total_label || '');
 				nextStart = parseInt(response.next_start, 10) || 0;
 
+				if (response.title) {
+					$title.text(response.title);
+				}
+
 				if (parseInt(response.total, 10) === 0) {
-					$empty.text($modal.attr('data-l-empty') || '').prop('hidden', false);
+					$empty.text(response.empty_label || $modal.attr('data-l-empty') || '').prop('hidden', false);
 				} else {
 					$empty.prop('hidden', true);
 				}
@@ -137,6 +143,7 @@
 		}
 
 		$modal.removeAttr('hidden').removeAttr('inert');
+		$title.text(defaultTitle);
 		$body.addClass('thanks-modal-open');
 		$modal.find('.thanks-modal-close').trigger('focus');
 		load(true);
@@ -167,6 +174,7 @@
 		$footer.prop('hidden', true);
 		$clear.prop('hidden', true);
 		$total.text('');
+		$title.text(defaultTitle);
 		setLoading(false);
 
 		lastTrigger = null;
