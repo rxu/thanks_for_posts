@@ -131,6 +131,7 @@ $lang = array_merge($lang, [
 	'THANKS_POST_REPUT_VIEW_EXPLAIN'	=> 'If enabled, posts rating will be displayed when viewing a topic.',
 	'THANKS_POSTLIST_VIEW'				=> 'List thanks in post',
 	'THANKS_POSTLIST_VIEW_EXPLAIN'		=> 'If enabled, a list of users who thanked the author for the post will be displayed. <br/> Note that this option will only be effective if the administrator has enabled the permission to give thanks for the post in that forum.',
+	'THANKS_POST_DISPLAY_OPTIONS'		=> 'Post display',
 	'THANKS_DISPLAY_STYLE'				=> 'Thanks button and list display',
 	'THANKS_DISPLAY_STYLE_EXPLAIN'		=> 'Choose the classic button with an inline thanks list, or the pill with the count opening the full list in a modal window.',
 	'THANKS_DISPLAY_STYLE_PILL'			=> 'Pill with count',
