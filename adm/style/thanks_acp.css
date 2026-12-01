@@ -13,8 +13,11 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	box-sizing: border-box;
+	width: 32px;
 	min-width: 32px;
 	height: 32px;
+	padding: 0;
 	border: 1px solid #ccc;
 	border-radius: 4px;
 	background: #fff;
@@ -22,6 +25,7 @@
 
 .thanks-icon-preview .icon {
 	font-size: 20px;
+	line-height: 1;
 }
 
 .thanks-color-trigger {
@@ -29,7 +33,7 @@
 	cursor: pointer;
 }
 
-.thanks-color-trigger:focus-within {
+.thanks-color-trigger:has(input:focus-visible) {
 	outline: 2px solid #0a8ed0;
 	outline-offset: 1px;
 }

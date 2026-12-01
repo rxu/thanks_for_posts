@@ -564,6 +564,7 @@ body.thanks-modal-open {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
+	margin-left: auto;
 }
 
 .thanks-modal-clear {
