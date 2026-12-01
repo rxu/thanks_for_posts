@@ -20,6 +20,51 @@ class acp_test extends \phpbb_functional_test_case
 		return array('gfksx/thanksforposts');
 	}
 
+	public function test_icon_colour_fields()
+	{
+		$this->login();
+		$this->admin_login();
+
+		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
+
+		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
+
+		// The palette is opened from the icon preview, so colour inputs must not be submitted on their own.
+		$this->assertCount(2, $crawler->filter('span.thanks-icon-field input[type="color"]'));
+		$this->assertCount(0, $crawler->filter('input[type="color"][name]'));
+
+		$main_color = $crawler->filter('#thanks_icon_color');
+		$this->assertCount(1, $main_color);
+		$this->assertSame('config[thanks_icon_color]', $main_color->attr('name'));
+
+		$thanked_color = $crawler->filter('#thanks_icon_color_thanked');
+		$this->assertCount(1, $thanked_color);
+		$this->assertSame('config[thanks_icon_color_thanked]', $thanked_color->attr('name'));
+
+		$form = $crawler->selectButton('Submit')->form();
+		$values = $form->getValues();
+		$values['config[thanks_icon_color]'] = '#105289';
+		$values['config[thanks_icon_color_thanked]'] = '#AABBCC';
+		$form->setValues($values);
+
+		try
+		{
+			$crawler = self::submit($form);
+			$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+
+			// The colours are saved even though they have no rows of their own in the form.
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
+			$this->assertSame('#105289', $crawler->filter('#thanks_icon_color')->attr('value'));
+			$this->assertSame('#aabbcc', $crawler->filter('#thanks_icon_color_thanked')->attr('value'));
+		}
+		finally
+		{
+			$this->get_db();
+			$this->db->sql_query("UPDATE " . CONFIG_TABLE . " SET config_value = '' WHERE config_name IN ('thanks_icon_color', 'thanks_icon_color_thanked')");
+			$this->purge_cache();
+		}
+	}
+
 	public function test_update_counters_module()
 	{
 		$this->login();
