@@ -328,7 +328,9 @@ class acp_thanks_reput_module
 			$value = $fallback;
 		}
 
-		return $this->render_icon_select($value, $key, $fallback);
+		return $this->render_icon_select($value, $key, $fallback, false, '', [
+			'THANKS_FIELD_COLOR_PICKER' => 'thanks_reput_color_picker',
+		]);
 	}
 
 	/**
@@ -340,7 +342,9 @@ class acp_thanks_reput_module
 	 */
 	public function build_reput_custom_icon_field($value, $key)
 	{
-		return $this->render_custom_icon_input($value, $key, $this->get_preview_icon());
+		return $this->render_custom_icon_input($value, $key, $this->get_preview_icon(), [
+			'THANKS_FIELD_COLOR_PICKER' => 'thanks_reput_color_picker',
+		]);
 	}
 
 	/**

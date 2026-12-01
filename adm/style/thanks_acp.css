@@ -24,6 +24,35 @@
 	font-size: 20px;
 }
 
+.thanks-color-trigger {
+	position: relative;
+	cursor: pointer;
+}
+
+.thanks-color-trigger:focus-within {
+	outline: 2px solid #0a8ed0;
+	outline-offset: 1px;
+}
+
+.thanks-color-input {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.thanks-color-hex {
+	width: 72px;
+}
+
 .thanks-icon-hint,
 .thanks-color-hint {
 	color: #666;

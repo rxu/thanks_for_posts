@@ -4,5 +4,18 @@
 			<option value="{{ option.VALUE }}"{% if option.S_SELECTED %} selected="selected"{% endif %}>{{ option.LABEL }}{% if option.VALUE %} ({{ option.VALUE }}){% endif %}</option>
 		{% endfor %}
 	</select>
-	<span class="thanks-icon-preview"><i id="{{ THANKS_FIELD_KEY }}_preview" class="icon fa fa-fw {{ THANKS_FIELD_PREVIEW }}" aria-hidden="true"></i></span>
+	{% if S_THANKS_FIELD_COLOR %}
+		<label class="thanks-icon-preview thanks-color-trigger" for="{{ THANKS_FIELD_COLOR_PICKER_ID }}" title="{{ lang('THANKS_ICON_COLOR') }}">
+			<i id="{{ THANKS_FIELD_KEY }}_preview" class="icon fa fa-fw {{ THANKS_FIELD_PREVIEW }}" aria-hidden="true"></i>
+			<input type="color" id="{{ THANKS_FIELD_COLOR_PICKER_ID }}" class="thanks-color-input" value="{{ THANKS_FIELD_COLOR_PICKER }}" aria-label="{{ lang('THANKS_ICON_COLOR') }}" />
+		</label>
+		<input type="text" id="{{ THANKS_FIELD_COLOR_KEY }}" name="config[{{ THANKS_FIELD_COLOR_KEY }}]" value="{{ THANKS_FIELD_COLOR_VALUE }}" size="8" maxlength="7" class="thanks-color-hex" autocomplete="off" spellcheck="false" />
+		<span class="thanks-icon-hint">{{ lang('THANKS_ICON_COLOR_HEX') }}</span>
+	{% elseif THANKS_FIELD_COLOR_PICKER %}
+		<label class="thanks-icon-preview thanks-color-trigger" for="{{ THANKS_FIELD_COLOR_PICKER }}" title="{{ lang('THANKS_ICON_COLOR') }}">
+			<i id="{{ THANKS_FIELD_KEY }}_preview" class="icon fa fa-fw {{ THANKS_FIELD_PREVIEW }}" aria-hidden="true"></i>
+		</label>
+	{% else %}
+		<span class="thanks-icon-preview"><i id="{{ THANKS_FIELD_KEY }}_preview" class="icon fa fa-fw {{ THANKS_FIELD_PREVIEW }}" aria-hidden="true"></i></span>
+	{% endif %}
 </span>

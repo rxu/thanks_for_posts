@@ -160,8 +160,12 @@
 
 	function refreshRatingIconPreview()
 	{
+		var color = ratingColor(ratingColorInput, '#e0a800');
+
 		setClass('thanks_reput_icon_preview', 'icon fa fa-fw ' + ((ratingIconSelect && isIcon(ratingIconSelect.value)) ? ratingIconSelect.value : 'fa-star'));
 		setClass('thanks_reput_icon_custom_preview', 'icon fa fa-fw ' + ratingIcon());
+		setColor('thanks_reput_icon_preview', color);
+		setColor('thanks_reput_icon_custom_preview', color);
 	}
 
 	function renderRatingPreview()
@@ -290,12 +294,12 @@
 
 	if (mainColorInput || thankedColorInput)
 	{
-		bindColor('thanks_icon_color', 'thanks_icon_color_picker', 'thanks_icon_color_swatch', {
+		bindColor('thanks_icon_color', 'thanks_icon_color_picker', null, {
 			defaultColor: '#8f8f8f',
 			onChange: refreshThanksColors
 		});
 
-		refreshThankedSwatch = bindColor('thanks_icon_color_thanked', 'thanks_icon_color_thanked_picker', 'thanks_icon_color_thanked_swatch', {
+		refreshThankedSwatch = bindColor('thanks_icon_color_thanked', 'thanks_icon_color_thanked_picker', null, {
 			fallbackId: 'thanks_icon_color',
 			defaultColor: '#8f8f8f',
 			onChange: refreshThanksColors
@@ -306,7 +310,7 @@
 	{
 		bindColor('thanks_reput_color', 'thanks_reput_color_picker', 'thanks_reput_color_swatch', {
 			defaultColor: '#e0a800',
-			onChange: renderRatingPreview
+			onChange: refreshRatingAll
 		});
 
 		bindColor('thanks_reput_color_back', 'thanks_reput_color_back_picker', 'thanks_reput_color_back_swatch', {
@@ -337,7 +341,7 @@
 		refreshThanksColors();
 	}
 
-	if (styleSelect || ratingPreview)
+	if (styleSelect || ratingPreview || ratingIconSelect)
 	{
 		refreshRatingAll();
 	}

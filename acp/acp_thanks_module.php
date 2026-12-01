@@ -81,8 +81,6 @@ class acp_thanks_module
 				'thanks_icon_custom'		=> ['lang' => 'THANKS_ICON_CUSTOM', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_custom_icon_field', 'explain' => true],
 				'thanks_icon_thanked'		=> ['lang' => 'THANKS_ICON_THANKED', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_icon_field', 'explain' => true],
 				'thanks_icon_thanked_custom'=> ['lang' => 'THANKS_ICON_THANKED_CUSTOM', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_custom_icon_field', 'explain' => true],
-				'thanks_icon_color'			=> ['lang' => 'THANKS_ICON_COLOR', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_color_field', 'explain' => true],
-				'thanks_icon_color_thanked'	=> ['lang' => 'THANKS_ICON_COLOR_THANKED', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_color_field', 'explain' => true],
 			]
 		];
 
@@ -128,6 +126,22 @@ class acp_thanks_module
 			{
 				$config->set($config_name, $config_value);
 
+			}
+		}
+
+		// Icon colours are edited inline in the icon fields, so they are not display rows.
+		foreach (['thanks_icon_color', 'thanks_icon_color_thanked'] as $config_name)
+		{
+			if (!isset($cfg_array[$config_name]))
+			{
+				continue;
+			}
+
+			$this->new_config[$config_name] = $config_value = $cfg_array[$config_name];
+
+			if ($submit)
+			{
+				$config->set($config_name, $config_value);
 			}
 		}
 
@@ -334,7 +348,18 @@ class acp_thanks_module
 			$value = $is_thanked ? '' : $fallback;
 		}
 
-		return $this->render_icon_select($value, $key, $fallback, $is_thanked, $this->language->lang('THANKS_ICON_SAME'));
+		$color_key = $is_thanked ? 'thanks_icon_color_thanked' : 'thanks_icon_color';
+		$color_value = (string) $this->get_config_value($color_key);
+		$fallback_color = $is_thanked ? (string) $this->get_config_value('thanks_icon_color') : '';
+		$picker_value = $this->normalize_hex($color_value) ?: $this->normalize_hex($fallback_color) ?: '#8f8f8f';
+
+		return $this->render_icon_select($value, $key, $fallback, $is_thanked, $this->language->lang('THANKS_ICON_SAME'), [
+			'S_THANKS_FIELD_COLOR'			=> true,
+			'THANKS_FIELD_COLOR_KEY'		=> $color_key,
+			'THANKS_FIELD_COLOR_VALUE'		=> $this->escape($color_value),
+			'THANKS_FIELD_COLOR_PICKER'		=> $picker_value,
+			'THANKS_FIELD_COLOR_PICKER_ID'	=> $color_key . '_picker',
+		]);
 	}
 
 	/**
@@ -348,22 +373,11 @@ class acp_thanks_module
 	{
 		$is_thanked = ($key === 'thanks_icon_thanked_custom');
 		$fallback = $is_thanked ? $this->get_resolved_icon(true) : $this->get_resolved_icon(false);
+		$color_key = $is_thanked ? 'thanks_icon_color_thanked' : 'thanks_icon_color';
 
-		return $this->render_custom_icon_input($value, $key, $fallback);
-	}
-
-	/**
-	 * Build a HEX colour picker with a manual text field and a swatch.
-	 *
-	 * @param string $value Current configuration value
-	 * @param string $key Configuration key
-	 * @return string
-	 */
-	public function build_color_field($value, $key)
-	{
-		$fallback = ($key === 'thanks_icon_color_thanked') ? (string) $this->get_config_value('thanks_icon_color') : '';
-
-		return $this->render_color_input($value, $key, $fallback);
+		return $this->render_custom_icon_input($value, $key, $fallback, [
+			'THANKS_FIELD_COLOR_PICKER' => $color_key . '_picker',
+		]);
 	}
 
 	/**

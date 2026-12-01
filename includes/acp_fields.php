@@ -54,19 +54,25 @@ trait acp_fields
 	 * @param string $fallback Icon used when the value is empty or invalid
 	 * @param bool $allow_empty Whether an empty (inherit) option is offered
 	 * @param string $empty_label Label for the empty option
+	 * @param array $extra Additional template variables
 	 * @return string
 	 */
-	protected function render_icon_select($value, $key, $fallback, $allow_empty = false, $empty_label = '')
+	protected function render_icon_select($value, $key, $fallback, $allow_empty = false, $empty_label = '', array $extra = [])
 	{
 		$value = trim((string) $value);
 		$preview = $this->sanitize_icon($value, $fallback);
 
 		$this->assign_select_options($this->icon_choices, $value, $allow_empty ? $empty_label : null);
 
-		return $this->render_field_template('acp_thanks_icon_field.html', [
-			'THANKS_FIELD_KEY'		=> $key,
-			'THANKS_FIELD_PREVIEW'	=> $preview,
-		]);
+		return $this->render_field_template('acp_thanks_icon_field.html', array_merge([
+			'THANKS_FIELD_KEY'				=> $key,
+			'THANKS_FIELD_PREVIEW'			=> $preview,
+			'S_THANKS_FIELD_COLOR'			=> false,
+			'THANKS_FIELD_COLOR_KEY'		=> '',
+			'THANKS_FIELD_COLOR_VALUE'		=> '',
+			'THANKS_FIELD_COLOR_PICKER'		=> '',
+			'THANKS_FIELD_COLOR_PICKER_ID'	=> '',
+		], $extra));
 	}
 
 	/**
@@ -106,18 +112,20 @@ trait acp_fields
 	 * @param string $value Current configuration value
 	 * @param string $key Configuration key
 	 * @param string $fallback Icon used when the field is empty
+	 * @param array $extra Additional template variables
 	 * @return string
 	 */
-	protected function render_custom_icon_input($value, $key, $fallback)
+	protected function render_custom_icon_input($value, $key, $fallback, array $extra = [])
 	{
 		$value = trim((string) $value);
 		$preview = ($value !== '') ? $this->sanitize_icon($value, $fallback) : $fallback;
 
-		return $this->render_field_template('acp_thanks_icon_custom_field.html', [
-			'THANKS_FIELD_KEY'		=> $key,
-			'THANKS_FIELD_VALUE'	=> $this->escape($value),
-			'THANKS_FIELD_PREVIEW'	=> $preview,
-		]);
+		return $this->render_field_template('acp_thanks_icon_custom_field.html', array_merge([
+			'THANKS_FIELD_KEY'				=> $key,
+			'THANKS_FIELD_VALUE'			=> $this->escape($value),
+			'THANKS_FIELD_PREVIEW'			=> $preview,
+			'THANKS_FIELD_COLOR_PICKER'		=> '',
+		], $extra));
 	}
 
 	/**
