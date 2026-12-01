@@ -4,6 +4,10 @@
 
 <p><a class="arrow-{{ S_CONTENT_FLOW_BEGIN }}" href="{{ U_VIEW_POST }}">{{ lang('THANKS_BACK') }}</a></p>
 
+{% if S_MOD_THANKS %}
+<p><a class="button" href="{{ U_CLEAR_LIST_THANKS_POST }}"><i class="icon fa-trash fa-fw" aria-hidden="true"></i> {{ lang('CLEAR_LIST_THANKS') }}</a></p>
+{% endif %}
+
 <p>
 	<strong>{{ POST_AUTHOR_FULL }}</strong>
 	{% if POST_SUBJECT %}&raquo; {{ POST_SUBJECT }}{% endif %}

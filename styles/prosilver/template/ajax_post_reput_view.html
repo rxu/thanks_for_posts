@@ -20,8 +20,10 @@
 			</dd>
 		</dl>
 	</div>
+	{% if S_THANKS_DISPLAY_PILL %}
 	<span class="thanks-reput-chip" style="--thanks-reput-color: {{ THANKS_REPUT_COLOR }};" title="{{ lang('REPUT') }}{{ lang('COLON') }} {{ POST_REPUT }}%">
 		<i class="icon fa fa-fw {{ THANKS_REPUT_ICON }}" aria-hidden="true"></i>{{ POST_REPUT }}%
 	</span>
+	{% endif %}
 {% endif %}
 </div>

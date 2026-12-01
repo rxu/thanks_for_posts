@@ -64,6 +64,7 @@ class acp_thanks_module
 				'thanks_global_post'		=> ['lang' => 'THANKS_GLOBAL_POST', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_info_page'			=> ['lang' => 'THANKS_INFO_PAGE', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_postlist_view'		=> ['lang' => 'THANKS_POSTLIST_VIEW', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
+				'thanks_display_style'		=> ['lang' => 'THANKS_DISPLAY_STYLE', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_display_style_field', 'explain' => true],
 				'thanks_list_modal'			=> ['lang' => 'THANKS_LIST_MODAL', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_modal_per_page'		=> ['lang' => 'THANKS_MODAL_PER_PAGE', 'validate' => 'int:1:100', 'type' => 'text:4:4', 'explain' => true],
 				'thanks_number_post'		=> ['lang' => 'THANKS_NUMBER_POST', 'validate' => 'int:1:250', 'type' => 'text:4:6', 'explain' => true],
@@ -99,6 +100,7 @@ class acp_thanks_module
 		if (is_array($cfg_array))
 		{
 			$this->validate_icon_settings($cfg_array, $error);
+			$this->validate_display_style($cfg_array);
 		}
 
 		if ($submit && !check_form_key($form_key))
@@ -277,6 +279,40 @@ class acp_thanks_module
 
 			$cfg_array[$key] = $normalized;
 		}
+	}
+
+	/**
+	 * Normalise the thanks display style submitted by the administrator.
+	 *
+	 * @param array $cfg_array Submitted configuration values
+	 * @return void
+	 */
+	protected function validate_display_style(&$cfg_array)
+	{
+		$value = isset($cfg_array['thanks_display_style']) ? (string) $cfg_array['thanks_display_style'] : 'pill';
+		$cfg_array['thanks_display_style'] = in_array($value, ['pill', 'classic'], true) ? $value : 'pill';
+	}
+
+	/**
+	 * Build the thanks button/list display style selector.
+	 *
+	 * @param string $value Current configuration value
+	 * @param string $key Configuration key
+	 * @return string
+	 */
+	public function build_display_style_field($value, $key)
+	{
+		$value = in_array($value, ['pill', 'classic'], true) ? $value : 'pill';
+		$options = [
+			'pill'		=> 'THANKS_DISPLAY_STYLE_PILL',
+			'classic'	=> 'THANKS_DISPLAY_STYLE_CLASSIC',
+		];
+
+		$this->assign_select_options($options, $value);
+
+		return $this->render_field_template('acp_thanks_style_field.html', [
+			'THANKS_FIELD_KEY' => $key,
+		]);
 	}
 
 	/**

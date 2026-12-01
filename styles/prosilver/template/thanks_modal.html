@@ -7,9 +7,15 @@
 				<h3 id="thanks-modal-title">{{ lang('THANKS_MODAL_TITLE') }}</h3>
 				<span id="thanks-modal-total" class="thanks-modal-total"></span>
 			</div>
-			<button type="button" class="thanks-modal-close" data-thanks-modal-close="1" aria-label="{{ lang('THANKS_MODAL_CLOSE') }}">
-				<i class="icon fa-times fa-fw" aria-hidden="true"></i>
-			</button>
+			<div class="thanks-modal-actions">
+				<a id="thanks-modal-clear" class="thanks-modal-clear" href="#" hidden title="{{ lang('CLEAR_LIST_THANKS') }}">
+					<i class="icon fa-trash fa-fw" aria-hidden="true"></i>
+					<span class="sr-only">{{ lang('CLEAR_LIST_THANKS') }}</span>
+				</a>
+				<button type="button" class="thanks-modal-close" data-thanks-modal-close="1" aria-label="{{ lang('THANKS_MODAL_CLOSE') }}">
+					<i class="icon fa-times fa-fw" aria-hidden="true"></i>
+				</button>
+			</div>
 		</div>
 		<div class="thanks-modal-body">
 			<ul id="thanks-modal-users" class="thanks-modal-users"></ul>

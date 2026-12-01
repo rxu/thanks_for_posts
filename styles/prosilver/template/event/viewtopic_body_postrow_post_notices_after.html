@@ -2,10 +2,10 @@
 {% if postrow.THANKS and postrow.THANKS_POSTLIST_VIEW and not postrow.S_POST_ANONYMOUS and not S_IS_BOT %}
 	<div class="notice">
 		<dl>
-			{% if postrow.S_MOD_THANKS %}
+			{% if postrow.S_MOD_THANKS and not postrow.S_THANKS_MODAL %}
 			<ul class="post-buttons" style="float: left; position: static;">
 				<li>
-					<a id='clear_list_thanks{{ postrow.POST_ID }}' href="{{ postrow.U_CLEAR_LIST_THANKS_POST }}" title="{{ lang('CLEAR_LIST_THANKS') }}"  class="button button-icon-only" style="float:left">
+					<a id='clear_list_thanks{{ postrow.POST_ID }}' href="{{ postrow.U_CLEAR_LIST_THANKS_POST }}" title="{{ lang('CLEAR_LIST_THANKS') }}" class="button button-icon-only" style="float:left">
 						<i class="icon fa-times fa-fw" aria-hidden="true"></i><span class="sr-only">{{ lang('CLEAR_LIST_THANKS') }}</span>
 					</a>
 				</li>
@@ -17,9 +17,43 @@
 				{% for userdata in postrow.THANKS.DATA %}
 					<span title="{{ userdata.THANKS_TIME_INFO }}">{{ userdata.USERNAME_STRING}}</span>{% if not loop.last %}{{ lang('COMMA_SEPARATOR') }}{% endif %}
 				{% endfor %}
-				{% if postrow.THANKS.FURTHER_THANKS %}{{ lang('FURTHER_THANKS', postrow.THANKS.FURTHER_THANKS)}}{% endif %}
+				{% if postrow.THANKS.FURTHER_THANKS %}
+					{% if postrow.S_THANKS_MODAL and postrow.S_CAN_VIEW_THANKS %}
+						<a href="{{ postrow.U_THANKS_MODAL }}" data-thanks-modal="1">{{ lang('FURTHER_THANKS', postrow.THANKS.FURTHER_THANKS) }}</a>
+					{% else %}
+						{{ lang('FURTHER_THANKS', postrow.THANKS.FURTHER_THANKS) }}
+					{% endif %}
+				{% elseif postrow.S_THANKS_MODAL and postrow.S_CAN_VIEW_THANKS %}
+					<a href="{{ postrow.U_THANKS_MODAL }}" data-thanks-modal="1">{{ lang('THANKS_VIEW_ALL') }}</a>
+				{% endif %}
 			</dd>
 		</dl>
 	</div>
 {% endif %}
 </div>
+{% if postrow.S_THANKS_DISPLAY_CLASSIC %}
+	{% set show_reput = postrow.S_THANKS_POST_REPUT_VIEW and postrow.POST_REPUT and not postrow.S_POST_ANONYMOUS and not S_IS_BOT %}
+	<div id='div_post_reput{{ postrow.POST_ID }}' class="thanks-reput-block{% if show_reput %} is-visible{% endif %}">
+		{% if show_reput %}
+			<div class="notice">
+				<dl>
+					<dt class="small"><strong>{{ lang('REPUT') }}{{ lang('COLON') }}</strong>&nbsp;{{ postrow.POST_REPUT ~ '%' }}</dt>
+					<dd>
+					{% if postrow.S_THANKS_REPUT_GRAPHIC %}
+						{% if postrow.THANKS_REPUT_STYLE == 'stars' %}
+						<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+							<span class="thanks-reput-row thanks-reput-back">{{ postrow.THANKS_REPUT_ICONS }}</span>
+							<span class="thanks-reput-clip"><span class="thanks-reput-row">{{ postrow.THANKS_REPUT_ICONS }}</span></span>
+						</span>
+						{% else %}
+						<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-width: {{ postrow.THANKS_REPUT_WIDTH }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
+							<span class="thanks-reput-fill"></span>
+						</span>
+						{% endif %}
+					{% endif %}
+					</dd>
+				</dl>
+			</div>
+		{% endif %}
+	</div>
+{% endif %}

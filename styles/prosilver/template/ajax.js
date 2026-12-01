@@ -34,6 +34,7 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 	});
 
 	var thanksPill = thanksLink.closest('.thanks-pill');
+	var isClassic = !thanksPill.length;
 	var thanksIcon = thanksLink.find('.thanks-icon');
 	var thanksBadge = thanksPill.find('.thanks-badge');
 	var thanksLabel = thanksLink.find('.thanks-label');
@@ -42,6 +43,12 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 
 	thanksLink.blur();
 	thanksPill.toggleClass('is-thanked', mode == 'insert');
+
+	if (isClassic)
+	{
+		thanksLink.toggleClass('is-thanked', mode == 'insert');
+	}
+
 	thanksIcon.removeClass(unthankedIcon + ' ' + thankedIcon).addClass(mode == 'insert' ? thankedIcon : unthankedIcon);
 	thanksLabel.text(mode == 'insert' ? res.l_remove_thanks_short : res.l_thank_post_short);
 
@@ -68,8 +75,20 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 		}
 
 		if (!res.s_remove_thanks) { // Remove un-thank button if thanks removal is not allowed
+			var readonlyClass = 'thanks-action is-readonly';
+
+			if (isClassic)
+			{
+				readonlyClass += ' button button-icon-only thanks-classic-action';
+
+				if (mode == 'insert')
+				{
+					readonlyClass += ' is-thanked';
+				}
+			}
+
 			var readonly = $('<span/>', {
-				'class': 'thanks-action is-readonly'
+				'class': readonlyClass
 			});
 
 			readonly.append($('<i/>', {

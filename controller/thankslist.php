@@ -228,6 +228,8 @@ class thankslist
 		$thanks_icon = $this->helper->get_thanks_icon(false);
 		$thanks_icon_color = $this->helper->get_thanks_icon_color(false);
 		$total_label = $this->language->lang('THANKS', $total);
+		$can_clear = $this->auth->acl_get('m_thanks');
+		$clear_url = append_sid("{$this->phpbb_root_path}viewtopic.{$this->php_ext}", 'f=' . $forum_id . '&amp;p=' . $post_id . '&amp;list_thanks=post');
 
 		$this->template->assign_vars([
 			'TOTAL'				=> $total,
@@ -238,6 +240,8 @@ class thankslist
 			'POST_AUTHOR_FULL'	=> get_username_string('full', (int) $post['poster_id'], $post['username'], $post['user_colour'], $post['post_username'] ?? ''),
 			'U_VIEW_POST'		=> append_sid("{$this->phpbb_root_path}viewtopic.{$this->php_ext}", 'p=' . $post_id . '#p' . $post_id),
 			'U_THANKS'			=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller'),
+			'S_MOD_THANKS'		=> $can_clear,
+			'U_CLEAR_LIST_THANKS_POST' => $clear_url,
 		]);
 
 		if ($this->request->is_ajax())
@@ -253,6 +257,8 @@ class thankslist
 				'total_label'	=> $total_label,
 				'has_more'		=> $has_more,
 				'next_start'	=> $next_start,
+				'can_clear'		=> (bool) $can_clear,
+				'clear_url'		=> htmlspecialchars_decode($clear_url, ENT_COMPAT),
 			]);
 		}
 

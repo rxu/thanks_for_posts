@@ -534,6 +534,64 @@ body.thanks-modal-open {
 	}
 }
 
+/* Classic thanks button and fallback */
+
+.thanks-classic-action .icon {
+	color: var(--thanks-color, #8f8f8f);
+}
+
+.thanks-classic-action.is-thanked .icon {
+	color: var(--thanks-color-thanked, #105289);
+}
+
+.thanks-classic-action:hover .icon,
+.thanks-classic-action:focus .icon {
+	color: #0a8ed0;
+}
+
+.thanks-classic-action.is-thanked:hover .icon,
+.thanks-classic-action.is-thanked:focus .icon {
+	color: var(--thanks-color-thanked, #105289);
+}
+
+.thanks-classic-fallback {
+	margin-top: 6px;
+}
+
+/* Modal actions */
+
+.thanks-modal-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.thanks-modal-clear {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	color: #8f8f8f;
+	text-decoration: none;
+	border-radius: 4px;
+}
+
+.thanks-modal-clear:hover,
+.thanks-modal-clear:focus {
+	color: #c0392b;
+	text-decoration: none;
+}
+
+.thanks-modal-clear:focus {
+	outline: none;
+}
+
+.thanks-modal-clear:focus-visible {
+	outline: 2px solid #0a8ed0;
+	outline-offset: 1px;
+}
+
 /* Compact single pill in the post footer */
 
 @media (max-width: 700px) {
@@ -571,11 +629,11 @@ body.thanks-modal-open {
 		border-inline-start: 0;
 	}
 
-	.thanks-reput-desktop {
+	.thanks-post-footer .thanks-reput-desktop {
 		display: none;
 	}
 
-	.thanks-reput-chip {
+	.thanks-post-footer .thanks-reput-chip {
 		display: inline-flex;
 	}
 }

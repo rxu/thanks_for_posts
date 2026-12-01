@@ -546,6 +546,18 @@ class helper
 	}
 
 	/**
+	 * Return the thanks button/list display style.
+	 *
+	 * @return string classic|pill
+	 */
+	public function get_display_style()
+	{
+		$style = isset($this->config['thanks_display_style']) ? (string) $this->config['thanks_display_style'] : 'pill';
+
+		return in_array($style, ['classic', 'pill'], true) ? $style : 'pill';
+	}
+
+	/**
 	 * Return the Font Awesome icon used for the thanks button.
 	 *
 	 * @param bool $thanked Whether the thanked state is requested
@@ -1102,9 +1114,12 @@ class helper
 				|| !empty($postrow['U_INFO'])
 				|| !empty($postrow['U_QUOTE']);
 
+			$display_style = $this->get_display_style();
 			$thanks_list_enabled = !empty($this->config['thanks_postlist_view']);
-			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && !empty($this->config['thanks_show_count']);
+			$show_count = !empty($this->config['thanks_show_count']);
 			$can_view_thanks = $this->auth->acl_get('u_viewthanks');
+			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && $can_view_thanks;
+			$inline_list = $thanks_list_enabled && ($display_style === 'classic' || !$thanks_modal || !$show_count);
 			$u_thanks_modal = $this->controller_helper->route('gfksx_thanksforposts_thankslist_post', ['post_id' => (int) $row['post_id']]);
 
 			// Correctly form URLs
@@ -1112,7 +1127,7 @@ class helper
 			$u_give_count_url = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $poster_id, 'give' => 'true']);
 
 			$postrow = array_merge($postrow, $thanks_text, [
-				'THANKS'					=> ($thanks_list_enabled && !$thanks_modal) ? $this->get_thanks($row['post_id']) : false,
+				'THANKS'					=> $inline_list ? $this->get_thanks($row['post_id']) : false,
 				'THANK_MODE'				=> $thank_mode,
 				'THANKS_LINK'				=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;' . $thank_mode . '=' . $row['post_id'] . '&amp;to_id=' . $poster_id . '&amp;from_id=' . $this->user->data['user_id']),
 				'THANK_TEXT'				=> $this->language->lang('THANK_TEXT_1'),
@@ -1127,6 +1142,8 @@ class helper
 				'S_CAN_THANK'				=> $can_thank,
 				'S_THANKS_MODAL'			=> $thanks_modal,
 				'S_CAN_VIEW_THANKS'			=> $can_view_thanks,
+				'S_THANKS_DISPLAY_CLASSIC'	=> ($display_style === 'classic'),
+				'S_THANKS_DISPLAY_PILL'		=> ($display_style === 'pill'),
 				'U_THANKS_MODAL'			=> $u_thanks_modal,
 				'S_SHOW_POST_BUTTONS'		=> $show_post_buttons,
 				'THANKS_ICON'				=> $this->get_thanks_icon(false),
@@ -1136,7 +1153,7 @@ class helper
 				'S_THANKS_SHOW_COUNT'		=> (bool) $this->config['thanks_show_count'],
 				'THANK_IMG' 				=> ($already_thanked) ? $this->user->img('removethanks', $this->language->lang('REMOVE_THANKS') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])) : $this->user->img('thankposts', $this->language->lang('THANK_POST') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])),
 				'DELETE_IMG' 				=> $this->user->img('icon_post_delete', $this->language->lang('CLEAR_LIST_THANKS')),
-				'THANKS_POSTLIST_VIEW'		=> ($thanks_list_enabled && !$thanks_modal),
+				'THANKS_POSTLIST_VIEW'		=> $inline_list,
 				'THANKS_COUNTERS_VIEW'		=> $this->config['thanks_counters_view'],
 				'S_ALREADY_THANKED'			=> $already_thanked,
 				'S_REMOVE_THANKS'			=> (bool) $this->config['remove_thanks'],
@@ -1548,7 +1565,12 @@ class helper
 			$received_count = empty($this->poster_list_count[$to_id]['R']) ? 0 : (int) $this->poster_list_count[$to_id]['R'];
 			$given_count = empty($this->poster_list_count[$from_id]['G']) ? 0 : (int) $this->poster_list_count[$from_id]['G'];
 
-			$inline_list = !empty($this->config['thanks_postlist_view']) && (empty($this->config['thanks_list_modal']) || empty($this->config['thanks_show_count']));
+			$display_style = $this->get_display_style();
+			$thanks_list_enabled = !empty($this->config['thanks_postlist_view']);
+			$show_count = !empty($this->config['thanks_show_count']);
+			$can_view_thanks = $this->auth->acl_get('u_viewthanks');
+			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && $can_view_thanks;
+			$inline_list = $thanks_list_enabled && ($display_style === 'classic' || !$thanks_modal || !$show_count);
 
 			$this->template->set_filenames([
 				'post_thanks_tpl'	=> '@gfksx_thanksforposts/ajax_post_thanks_view.html',
@@ -1572,6 +1594,12 @@ class helper
 				'S_POST_ANONYMOUS'			=> $post_anonymous,
 				'S_THANKS_COUNTERS_VIEW'	=> (bool) $this->config['thanks_counters_view'],
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
+				'S_THANKS_DISPLAY_CLASSIC'	=> ($display_style === 'classic'),
+				'S_THANKS_DISPLAY_PILL'		=> ($display_style === 'pill'),
+				'S_THANKS_MODAL'			=> $thanks_modal,
+				'S_CAN_VIEW_THANKS'			=> $can_view_thanks,
+				'S_THANKS_SHOW_COUNT'		=> $show_count,
+				'U_THANKS_MODAL'			=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_post', ['post_id' => $post_id]),
 
 				'U_CLEAR_LIST_THANKS_POST'	=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $post_id . '&amp;list_thanks=post'),
 			];
