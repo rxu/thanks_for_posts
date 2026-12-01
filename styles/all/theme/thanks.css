@@ -258,8 +258,12 @@ a.thanks-badge:hover::before {
 }
 
 .thanks-modal-close {
-	margin-left: auto;
-	padding: 4px 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	padding: 0;
 	border: 0;
 	background: none;
 	color: #555555;
@@ -277,6 +281,11 @@ a.thanks-badge:hover::before {
 .thanks-modal-close:focus-visible {
 	outline: 2px solid #0a8ed0;
 	outline-offset: 2px;
+}
+
+/* Nudge the Font Awesome cross up so its ink sits on the same line as the trash icon. */
+.thanks-modal-close .icon {
+	margin-bottom: 1px;
 }
 
 .thanks-modal-title-wrap {
