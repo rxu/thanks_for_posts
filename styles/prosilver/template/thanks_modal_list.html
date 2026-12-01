@@ -7,7 +7,9 @@
 		{% endif %}
 		<div class="thanks-modal-user-info">
 			<div class="thanks-modal-username">{{ user.USERNAME_FULL }}</div>
-			<div class="thanks-modal-time">{{ user.THANKS_TIME }}</div>
+			<div class="thanks-modal-time">
+				{{ user.THANKS_TIME }}{% if user.U_POST_LINK %} &middot; <a href="{{ user.U_POST_LINK }}">{{ lang('FOR_MESSAGE')|trim }}</a>{% endif %}
+			</div>
 		</div>
 		<i class="icon fa {{ THANKS_ICON }} fa-fw thanks-modal-reaction"{% if THANKS_ICON_COLOR %} style="color: {{ THANKS_ICON_COLOR }};"{% endif %} aria-hidden="true"></i>
 	</li>
