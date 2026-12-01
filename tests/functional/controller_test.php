@@ -202,34 +202,50 @@ class controller_test extends \phpbb_functional_test_case
 
 		try
 		{
-			$this->logout();
-			$this->login('user1');
-			$topic = $this->create_topic(2, 'Classic display ' . uniqid('', true), 'Classic display body');
-			$post = $this->create_post(2, $topic['topic_id'], 'Re: Classic display', 'Classic display reply');
+			$this->get_db();
 
-			$this->logout();
-			$this->login('user2');
-			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
-			$thanks_link = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . $post['post_id'])->attr('href')));
-			self::request('GET', $thanks_link);
+			// Reuse a post that already has thanks so the shared counters stay untouched.
+			$sql = 'SELECT u.user_id
+				FROM ' . USERS_TABLE . " u
+				WHERE u.username_clean = 'admin'";
+			$result = $this->db->sql_query($sql);
+			$admin_id = (int) $this->db->sql_fetchfield('user_id');
+			$this->db->sql_freeresult($result);
 
-			$this->logout();
-			$this->login();
-			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
+			$sql = 'SELECT p.post_id, p.topic_id
+				FROM ' . POSTS_TABLE . ' p
+				WHERE p.poster_id <> ' . $admin_id . '
+					AND EXISTS (
+						SELECT 1
+						FROM phpbb_thanks t
+						WHERE t.post_id = p.post_id
+					)
+				ORDER BY p.post_id DESC';
+			$result = $this->db->sql_query_limit($sql, 1);
+			$post = $this->db->sql_fetchrow($result);
+			$this->db->sql_freeresult($result);
+			$this->assertNotEmpty($post, 'A thanked post by another user is required for the classic display test.');
 
-			$this->assertCount(1, $crawler->filter('ul.post-buttons a#lnk_thanks_post' . $post['post_id']));
-			$this->assertCount(0, $crawler->filter('.thanks-post-footer #lnk_thanks_post' . $post['post_id']));
-			$this->assertCount(1, $crawler->filter('#list_thanks' . $post['post_id'] . ' a[data-thanks-modal]'));
-			$this->assertCount(0, $crawler->filter('#list_thanks' . $post['post_id'] . ' #clear_list_thanks' . $post['post_id']));
+			$post_id = (int) $post['post_id'];
+			$topic_id = (int) $post['topic_id'];
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+
+			$this->assertCount(1, $crawler->filter('ul.post-buttons a#lnk_thanks_post' . $post_id));
+			$this->assertCount(0, $crawler->filter('.thanks-post-footer #lnk_thanks_post' . $post_id));
+			$this->assertCount(1, $crawler->filter('#list_thanks' . $post_id . ' a[data-thanks-modal]'));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post_id . ' #clear_list_thanks' . $post_id));
 
 			// The clear action is available in the modal for moderators.
-			self::$client->request('GET', self::$root_url . "app.php/thankslist/post/{$post['post_id']}", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+			self::$client->request('GET', self::$root_url . "app.php/thankslist/post/{$post_id}", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
 			$data = json_decode(self::get_content(), true);
 			$this->assertIsArray($data);
 			$this->assertTrue($data['can_clear']);
 			$this->assertStringContainsString('list_thanks=post', $data['clear_url']);
 
 			// With the modal disabled the clear action stays in the inline list.
+			$this->logout();
+			$this->login();
 			$this->admin_login();
 			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
 			$form = $crawler->selectButton('Submit')->form();
@@ -239,9 +255,9 @@ class controller_test extends \phpbb_functional_test_case
 			$crawler = self::submit($form);
 			$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
 
-			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
-			$this->assertCount(1, $crawler->filter('#list_thanks' . $post['post_id'] . ' #clear_list_thanks' . $post['post_id']));
-			$this->assertCount(0, $crawler->filter('#list_thanks' . $post['post_id'] . ' a[data-thanks-modal]'));
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+			$this->assertCount(1, $crawler->filter('#list_thanks' . $post_id . ' #clear_list_thanks' . $post_id));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post_id . ' a[data-thanks-modal]'));
 		}
 		finally
 		{
