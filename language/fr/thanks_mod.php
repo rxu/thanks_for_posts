@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'A été remercié',
 	'REMOVE_THANKS'				=> 'Supprimer son remerciement pour l’auteur de ce message : ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Confirmer la suppression de son remerciement pour l’auteur de ce message.',
 	'REMOVE_THANKS_SHORT'		=> 'Supprimer son remerciement',
 	'REPUT'						=> 'Classement',
 	'REPUT_TOPLIST'				=> 'Top %d du classement des remerciements',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Remerciement supprimé pour le message',
 	'THANKS_USER'				=> 'Liste des remerciements',
 	'TOPLIST'					=> 'Top du classement des remerciements',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Pour consulter la liste des remerciements, vous devez être inscrit et connecté.',
+	'THANKS_MODAL_TITLE'		=> 'Remerciements',
+	'THANKS_MODAL_VIEW'			=> 'Voir qui a remercié',
+	'THANKS_VIEW_ALL'			=> 'Tout afficher',
+	'THANKS_MODAL_CLOSE'		=> 'Fermer',
+	'THANKS_MODAL_EMPTY'		=> 'Personne n’a encore remercié ce message.',
+	'THANKS_MODAL_ERROR'		=> 'La liste des remerciements n’a pas pu être chargée.',
+	'THANKS_MODAL_LOADING'		=> 'Chargement…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Afficher plus',
+	'THANKS_POST_NOT_FOUND'		=> 'Le message demandé n’existe pas.',
 ]);

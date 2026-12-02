@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Поблагодарили',
 	'REMOVE_THANKS'				=> 'Отменить благодарность автору: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Вы действительно хотите удалить благодарность?',
 	'REMOVE_THANKS_SHORT'		=> 'Отменить благодарность',
 	'REPUT'						=> 'Рейтинг',
 	'REPUT_TOPLIST'				=> 'Топлист — %d благодарностей',

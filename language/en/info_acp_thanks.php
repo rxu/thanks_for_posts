@@ -41,7 +41,6 @@ $lang = array_merge($lang, [
 	'ACP_POSTSEND'						=> 'Remaining posts with thanks',
 	'ACP_POSTSTHANKS'					=> 'Total posts with thanks',
 	'ACP_THANKS'						=> 'Thanks for posts',
-	'ACP_THANKS_MOD_VER'				=> 'Extension version: ',
 	'ACP_THANKS_TRUNCATE'				=> 'Clear the list of thanks',
 	'ACP_ALLTHANKS'						=> 'Thanks taken into account',
 	'ACP_THANKSEND'						=> 'Thanks remaining to take into account',
@@ -56,9 +55,6 @@ $lang = array_merge($lang, [
 	'ACP_USERSTHANKS'					=> 'Total users who thanked',
 
 	'GRAPHIC_OPTIONS'					=> 'Graphics Options',
-
-	'IMG_THANKPOSTS'					=> 'To thank for the post',
-	'IMG_REMOVETHANKS'					=> 'Cancel thanks',
 
 	'THANKS_ICON'						=> 'Thanks icon',
 	'THANKS_ICON_EXPLAIN'				=> 'Select the Font Awesome icon used for the thanks button.',
@@ -103,8 +99,6 @@ $lang = array_merge($lang, [
 	'REMOVE_THANKS'						=> 'Remove thanks',
 	'REMOVE_THANKS_EXPLAIN'				=> 'Users can remove thanks if this option is enabled.',
 
-	'STEPR'								=> ' - executed, step %s',
-
 	'THANKS_AJAX_ENABLE'				=> 'Enable Ajax',
 	'THANKS_AJAX_ENABLE_EXPLAIN'		=> 'If enabled, thanking and removing thanks will be carried out without page reload.',
 	'THANKS_COUNTERS_VIEW'				=> 'Thanks Counters',
@@ -115,8 +109,6 @@ $lang = array_merge($lang, [
 	'THANKS_FORUM_REPUT_VIEW_EXPLAIN'	=> 'If enabled, forum rating will be displayed in the forums list.',
 	'THANKS_INFO_PAGE'					=> 'Informative messages',
 	'THANKS_INFO_PAGE_EXPLAIN'			=> 'If enabled, informative messages will be displayed after thanking/removing thanks for the post.',
-	'THANKS_NOTICE_ON'					=> 'Notices are available',
-	'THANKS_NOTICE_ON_EXPLAIN'			=> 'If enabled, notice are available and the user can configure the notification via your profile.',
 	'THANKS_NUMBER'						=> 'Number of thanks from the list shown in profile',
 	'THANKS_NUMBER_EXPLAIN'				=> 'Maximum number of thanks displayed when viewing a profile. <br /> <strong> Remember that slow down will be noticed if this value is set over 250. </strong>',
 	'THANKS_NUMBER_DIGITS'				=> 'The number of decimal places for rating',
@@ -176,9 +168,8 @@ $lang = array_merge($lang, [
 	'TRUNCATE_THANKS'					=> 'Clear the list of thanks',
 	'TRUNCATE_THANKS_EXPLAIN'			=> 'This procedure completely clears all thanks counters (removes all issued thanks). <br /> This action is not reversible!',
 	'TRUNCATE_THANKS_MSG'				=> 'Thanks counters cleared.',
+	'REFRESH_THANKS'					=> 'Update thanks counters',
 	'REFRESH_THANKS_CONFIRM'			=> 'Do you really want to refresh the Thanks counters?',
 	'TRUNCATE_THANKS_CONFIRM'			=> 'Do you really want to clear the Thanks counters?',
 	'TRUNCATE_NO_THANKS'				=> 'Operation canceled',
-	'ALLOW_THANKS_PM_ON'				=> 'Notify me PM if someone thanks my post',
-	'ALLOW_THANKS_EMAIL_ON'				=> 'Notify me e-mail if someone thanks my post',
 ]);

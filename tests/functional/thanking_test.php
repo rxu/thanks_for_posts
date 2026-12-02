@@ -206,7 +206,9 @@ class thanking_test extends \phpbb_functional_test_case
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
 
-		$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
+		$hash = $this->get_thanks_link_hash($post['forum_id'], $post['topic_id']);
+
+		$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::request('GET', $thanks_url);
 
 		$received_after = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
@@ -214,7 +216,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$poster_stats_after = $this->get_stats_row($post['poster_id'], $post['forum_id']);
 		$giver_stats_after = $this->get_stats_row($user1_id, $post['forum_id']);
 
-		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
+		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::request('GET', $remove_url);
 
 		$received_removed = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
@@ -252,7 +254,9 @@ class thanking_test extends \phpbb_functional_test_case
 
 		$headers = ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'];
 
-		$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
+		$hash = $this->get_thanks_link_hash($post['forum_id'], $post['topic_id']);
+
+		$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::$client->request('GET', self::$root_url . $thanks_url, [], [], $headers);
 		$data = json_decode(self::get_content(), true);
 
@@ -268,7 +272,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame($received_before + 1, (int) $poster_stats_after['received_count']);
 		$this->assertSame($given_before + 1, (int) $giver_stats_after['given_count']);
 
-		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
+		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::$client->request('GET', self::$root_url . $remove_url, [], [], $headers);
 		$data = json_decode(self::get_content(), true);
 
@@ -302,7 +306,9 @@ class thanking_test extends \phpbb_functional_test_case
 		$received_before = $this->get_thanks_count('poster_id', $admin_id, 2);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, 2);
 
-		$thanks_url = "viewtopic.php?f=2&t={$topic['topic_id']}&p={$reply['post_id']}&thanks={$reply['post_id']}&to_id={$admin_id}&from_id={$user1_id}&sid={$this->sid}";
+		$hash = $this->get_thanks_link_hash(2, $topic['topic_id']);
+
+		$thanks_url = "viewtopic.php?f=2&t={$topic['topic_id']}&p={$reply['post_id']}&thanks={$reply['post_id']}&to_id={$admin_id}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::request('GET', $thanks_url);
 
 		$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $admin_id, 2));
@@ -649,6 +655,23 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $post;
+	}
+
+	private function get_thanks_link_hash($forum_id, $topic_id)
+	{
+		// The link hash is generated per user, so reuse it from a rendered thanks button.
+		$crawler = self::request('GET', "viewtopic.php?f={$forum_id}&t={$topic_id}&sid={$this->sid}");
+		$link = $crawler->filter('a[id^="lnk_thanks_post"]')->first();
+
+		if (!$link->count())
+		{
+			return '';
+		}
+
+		$query = parse_url(html_entity_decode($link->attr('href')), PHP_URL_QUERY);
+		parse_str($query, $params);
+
+		return isset($params['hash']) ? (string) $params['hash'] : '';
 	}
 
 	private function get_user_id($username)

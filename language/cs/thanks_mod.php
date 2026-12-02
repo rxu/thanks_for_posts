@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Dostal&nbsp;poděkování',
 	'REMOVE_THANKS'				=> 'Odebrat poděkování: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Opravdu chcete odebrat poděkování?',
 	'REMOVE_THANKS_SHORT'		=> 'Odebrat poděkování',
 	'REPUT'						=> 'Hodnocení',
 	'REPUT_TOPLIST'				=> 'Toplist — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Odebrané poděkování za příspěvek',
 	'THANKS_USER'				=> 'Seznam poděkování',
 	'TOPLIST'					=> 'Toplist',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Pro zobrazení přehledu poděkování musíte být zaregistrováni a přihlášeni.',
+	'THANKS_MODAL_TITLE'		=> 'Poděkování',
+	'THANKS_MODAL_VIEW'			=> 'Zobrazit, kdo poděkoval',
+	'THANKS_VIEW_ALL'			=> 'Zobrazit vše',
+	'THANKS_MODAL_CLOSE'		=> 'Zavřít',
+	'THANKS_MODAL_EMPTY'		=> 'Tomuto příspěvku zatím nikdo nepoděkoval.',
+	'THANKS_MODAL_ERROR'		=> 'Přehled poděkování se nepodařilo načíst.',
+	'THANKS_MODAL_LOADING'		=> 'Načítání…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Zobrazit více',
+	'THANKS_POST_NOT_FOUND'		=> 'Požadovaný příspěvek neexistuje.',
 ]);

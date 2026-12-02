@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Been&nbsp;thanked',
 	'REMOVE_THANKS'				=> 'Remove your thanks: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Are you sure you want to remove your thanks?',
 	'REMOVE_THANKS_SHORT'		=> 'Remove thanks',
 	'REPUT'						=> 'Rating',
 	'REPUT_TOPLIST'				=> 'Thanks Toplist — %d',

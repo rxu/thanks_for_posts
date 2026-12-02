@@ -71,7 +71,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> '&nbsp;pohvaljen',
 	'REMOVE_THANKS'				=> 'Ukloni svoje zahvale: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Zaista želiš ukloniti svoje zahvale?',
 	'REMOVE_THANKS_SHORT'		=> 'Ukloni zahvale',
 	'REPUT'						=> 'Ocjena',
 	'REPUT_TOPLIST'				=> 'Toplista zahvala — %d',
@@ -106,4 +105,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Ukloni zahvalu s posta',
 	'THANKS_USER'				=> 'Lista zahvala',
 	'TOPLIST'					=> 'Toplista postova',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Za pregled liste zahvala morate biti registrirani i prijavljeni.',
+	'THANKS_MODAL_TITLE'		=> 'Zahvale',
+	'THANKS_MODAL_VIEW'			=> 'Prikaži tko je zahvalio',
+	'THANKS_VIEW_ALL'			=> 'Prikaži sve',
+	'THANKS_MODAL_CLOSE'		=> 'Zatvori',
+	'THANKS_MODAL_EMPTY'		=> 'Nitko još nije zahvalio na ovom postu.',
+	'THANKS_MODAL_ERROR'		=> 'Listu zahvala nije moguće učitati.',
+	'THANKS_MODAL_LOADING'		=> 'Učitavanje…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Prikaži više',
+	'THANKS_POST_NOT_FOUND'		=> 'Traženi post ne postoji.',
 ]);

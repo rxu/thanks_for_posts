@@ -144,7 +144,7 @@ class toplist
 		$return_chars = $this->request->variable('ch', ($topic_id) ? -1 : 300);
 		$rowset = $user_list = [];
 		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true));
-		$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : true;
+		$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : false;
 		$pagination_url = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller', ['mode' => $mode]);
 
 		if (!$this->auth->acl_gets('u_viewtoplist'))
@@ -153,7 +153,7 @@ class toplist
 			{
 				trigger_error('RATING_NO_VIEW_TOPLIST');
 			}
-			login_box('', $this->language->lang('LOGIN_EXPLAIN_' . strtoupper($mode)));
+			login_box('', $this->language->lang('RATING_LOGIN_EXPLAIN'));
 		}
 
 		$notoplist = true;
@@ -167,7 +167,7 @@ class toplist
 				case 'post':
 					$sql = 'SELECT COUNT(DISTINCT post_id) as total_post_count
 						FROM ' . $this->thanks_table .'
-						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
+						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
 					$this->db->sql_freeresult($result);
@@ -179,7 +179,7 @@ class toplist
 				case 'topic':
 					$sql = 'SELECT COUNT(DISTINCT topic_id) as total_topic_count
 						FROM ' . $this->thanks_table .'
-						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
+						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_topic_count');
 					$this->db->sql_freeresult($result);
@@ -191,7 +191,7 @@ class toplist
 				case 'forum':
 					$sql = 'SELECT COUNT(DISTINCT forum_id) as total_forum_count
 						FROM ' . $this->thanks_table .'
-						WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
+						WHERE forum_id <> 0 AND ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_forum_count');
 					$this->db->sql_freeresult($result);
@@ -218,7 +218,7 @@ class toplist
 			$sql_p_array = [
 				'SELECT'	=> 't.post_id, COUNT(*) AS post_thanks',
 				'FROM'		=> [$this->thanks_table => 't'],
-				'WHERE'		=> $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true),
+				'WHERE'		=> '(' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
 				'GROUP_BY'	=> 't.post_id',
 				'ORDER_BY'	=> 'post_thanks DESC',
 			];
@@ -328,7 +328,7 @@ class toplist
 			$sql_t_array = [
 				'SELECT'	=> 'f.topic_id, COUNT(*) AS topic_thanks',
 				'FROM'		=> [$this->thanks_table => 'f'],
-				'WHERE'		=> $this->db->sql_in_set('f.forum_id', $ex_fid_ary, true),
+				'WHERE'		=> '(' . $this->db->sql_in_set('f.forum_id', $ex_fid_ary, true) . ' OR f.forum_id = 0)',
 				'GROUP_BY'	=> 'f.topic_id',
 				'ORDER_BY'	=> 'topic_thanks DESC',
 			];
@@ -417,7 +417,7 @@ class toplist
 						'ON'	=> 't.forum_id = f.forum_id',
 					],
 				],
-				'WHERE'		=> $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true),
+				'WHERE'		=> 't.forum_id <> 0 AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true),
 				'GROUP_BY'	=> 't.forum_id, f.forum_name, f.forum_id',
 				'ORDER_BY'	=> 'forum_thanks DESC',
 			];
@@ -465,7 +465,7 @@ class toplist
 		// Output the page
 		$u_toplist = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller');
 		$this->template->assign_vars([
-			'PAGE_NUMBER'				=> $this->pagination->on_page($total_match_count, (int) $this->config['posts_per_page'], $start),
+			'PAGE_NUMBER'				=> $this->pagination->on_page($total_match_count, (int) $this->config['topics_per_page'], $start),
 			'PAGE_TITLE'				=> $page_title,
 			'PHPBB_VERSION'				=> phpbb_version_compare(PHPBB_VERSION, '3.2.0', '>=') ? '3.2' : '3.1',
 			'S_THANKS_FORUM_REPUT_VIEW' => (bool) $this->config['thanks_forum_reput_view'],

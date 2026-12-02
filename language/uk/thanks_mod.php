@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Подякували',
 	'REMOVE_THANKS'				=> 'Скасувати подяку автору: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Ви дійсно хочете видалити подяку?',
 	'REMOVE_THANKS_SHORT'		=> 'Скасувати подяку',
 	'REPUT'						=> 'Рейтинг',
 	'REPUT_TOPLIST'				=> 'Топ лист подяк',
@@ -114,4 +113,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Подяка за повідомлення скасована',
 	'THANKS_USER'				=> 'Лист подяк',
 	'TOPLIST'					=> 'Топ лист повідомлень',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Щоб переглянути список подяк, потрібно зареєструватися та увійти.',
+	'THANKS_MODAL_TITLE'		=> 'Подяки',
+	'THANKS_MODAL_VIEW'			=> 'Показати, хто подякував',
+	'THANKS_VIEW_ALL'			=> 'Показати все',
+	'THANKS_MODAL_CLOSE'		=> 'Закрити',
+	'THANKS_MODAL_EMPTY'		=> 'Це повідомлення ще ніхто не подякував.',
+	'THANKS_MODAL_ERROR'		=> 'Не вдалося завантажити список подяк.',
+	'THANKS_MODAL_LOADING'		=> 'Завантаження…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Показати більше',
+	'THANKS_POST_NOT_FOUND'		=> 'Запитаного повідомлення не існує.',
 ]);

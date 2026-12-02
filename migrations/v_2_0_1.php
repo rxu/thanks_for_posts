@@ -77,13 +77,13 @@ class v_2_0_1 extends \phpbb\db\migration\migration
 			$notification_type_name = explode('type.', $sql['notification_type_name']);
 
 			$sql_update = 'UPDATE ' . NOTIFICATION_TYPES_TABLE . '
-				SET ' . $this->db->sql_build_array('UPDATE', $sql) . "
-				WHERE notification_type_name = '" . $this->db->sql_escape($notification_type_name[1]) . "'";
+				SET ' . $this->db->sql_build_array('UPDATE', $sql) . '
+				WHERE notification_type_name = \'' . $this->db->sql_escape($notification_type_name[1]) . '\'';
 			$this->db->sql_query($sql_update);
 
-			$sql_update = 'UPDATE ' . USER_NOTIFICATIONS_TABLE . "
-				SET item_type = '" . $this->db->sql_escape($sql['notification_type_name']) . "'
-				WHERE item_type = '" . $this->db->sql_escape($notification_type_name[1]) . "'";
+			$sql_update = 'UPDATE ' . USER_NOTIFICATIONS_TABLE . '
+				SET item_type = \'' . $this->db->sql_escape($sql['notification_type_name']) . '\'
+				WHERE item_type = \'' . $this->db->sql_escape($notification_type_name[1]) . '\'';
 			$this->db->sql_query($sql_update);
 		}
 	}

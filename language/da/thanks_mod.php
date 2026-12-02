@@ -79,7 +79,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Er blevet&nbsp;syntes godt om',
 	'REMOVE_THANKS'				=> 'Fjern dit syntes godt om fra indlæg af: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Er du sikker på at du vil fjerne dit syntes godt om?',
 	'REMOVE_THANKS_SHORT'		=> 'Fjern syntes godt om',
 	'REPUT'						=> 'Rangering',
 	'REPUT_TOPLIST'				=> 'Syntes godt om topscore — %d',
@@ -114,4 +113,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Fjernede syntes godt om indlæget',
 	'THANKS_USER'				=> 'Syntes godt om liste',
 	'TOPLIST'					=> 'Syntes godt om topscore',
+	'LOGIN_EXPLAIN_THANKS'		=> 'For at se listen over syntes godt om skal du være registreret og logget ind.',
+	'THANKS_MODAL_TITLE'		=> 'Syntes godt om',
+	'THANKS_MODAL_VIEW'			=> 'Se hvem der syntes godt om',
+	'THANKS_VIEW_ALL'			=> 'Se alle',
+	'THANKS_MODAL_CLOSE'		=> 'Luk',
+	'THANKS_MODAL_EMPTY'		=> 'Ingen har endnu syntes godt om dette indlæg.',
+	'THANKS_MODAL_ERROR'		=> 'Listen over syntes godt om kunne ikke indlæses.',
+	'THANKS_MODAL_LOADING'		=> 'Indlæser…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Vis mere',
+	'THANKS_POST_NOT_FOUND'		=> 'Det ønskede indlæg findes ikke.',
 ]);

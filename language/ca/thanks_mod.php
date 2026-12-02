@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Gràcies&nbsp;rebudes',
 	'REMOVE_THANKS'				=> 'Cancel·la el teu agraïment: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Estàs segur de cancel·lar el teu agraïment?',
 	'REMOVE_THANKS_SHORT'		=> 'Cancel·la agraïment',
 	'REPUT'						=> 'Valoració',
 	'REPUT_TOPLIST'				=> 'Més agraïts — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Cancel·la l\'agraïment',
 	'THANKS_USER'				=> 'Llista d\'agraïments',
 	'TOPLIST'					=> 'Llista de més agraïts',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Per veure la llista d\'agraïments cal estar registrat i haver iniciat la sessió.',
+	'THANKS_MODAL_TITLE'		=> 'Agraïments',
+	'THANKS_MODAL_VIEW'			=> 'Mostra qui ha agraït',
+	'THANKS_VIEW_ALL'			=> 'Mostra-ho tot',
+	'THANKS_MODAL_CLOSE'		=> 'Tanca',
+	'THANKS_MODAL_EMPTY'		=> 'Encara ningú ha agraït aquest missatge.',
+	'THANKS_MODAL_ERROR'		=> 'No s\'ha pogut carregar la llista d\'agraïments.',
+	'THANKS_MODAL_LOADING'		=> 'S\'està carregant…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Mostra\'n més',
+	'THANKS_POST_NOT_FOUND'		=> 'El missatge sol·licitat no existeix.',
 ]);

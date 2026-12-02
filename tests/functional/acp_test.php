@@ -78,7 +78,7 @@ class acp_test extends \phpbb_functional_test_case
 
 		$form = $crawler->selectButton('Refresh')->form();
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIRM'), $crawler->filter('fieldset > h1')->text());
+		$this->assertStringContainsString($this->lang('REFRESH_THANKS'), $crawler->filter('fieldset > h1')->text());
 
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);

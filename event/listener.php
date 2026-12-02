@@ -107,7 +107,7 @@ class listener implements EventSubscriberInterface
 
 	static public function getSubscribedEvents()
 	{
-		return array(
+		return [
 			'core.index_modify_page_title'				=> 'get_thanks_list',
 			'core.memberlist_view_profile'				=> 'memberlist_viewprofile',
 			'core.delete_posts_in_transaction'			=> 'delete_post_thanks',
@@ -125,7 +125,7 @@ class listener implements EventSubscriberInterface
 			'paybas.recenttopics.modify_tpl_ary'		=> 'recenttopics_output_topics_reput',
 			'paybas.recenttopics.modify_topics_list'	=> 'recenttopics_get_topics_reput',
 			'core.permissions'							=> 'add_permission',
-		);
+		];
 	}
 
 	public function get_thanks_list($event)
