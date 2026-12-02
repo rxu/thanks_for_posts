@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Alınan teşekkür&nbsp;',
 	'REMOVE_THANKS'				=> 'Teşekkürleri kaldır: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Teşekkürlerinizi kaldırmak istediğinizden emin misiniz?',
 	'REMOVE_THANKS_SHORT'		=> 'Teşekkürleri kaldır',
 	'REPUT'						=> 'Değerlendirme',
 	'REPUT_TOPLIST'				=> 'Teşekkürler Toplisti — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Mesajdan teşekkürü kaldır',
 	'THANKS_USER'				=> 'Teşekkür listesi',
 	'TOPLIST'					=> 'Mesaj toplisti',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Teşekkür listesini görmek için kayıtlı olmanız ve oturum açmanız gerekir.',
+	'THANKS_MODAL_TITLE'		=> 'Teşekkürler',
+	'THANKS_MODAL_VIEW'			=> 'Kimin teşekkür ettiğini göster',
+	'THANKS_VIEW_ALL'			=> 'Tümünü göster',
+	'THANKS_MODAL_CLOSE'		=> 'Kapat',
+	'THANKS_MODAL_EMPTY'		=> 'Bu mesaja henüz kimse teşekkür etmedi.',
+	'THANKS_MODAL_ERROR'		=> 'Teşekkür listesi yüklenemedi.',
+	'THANKS_MODAL_LOADING'		=> 'Yükleniyor…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Daha fazla göster',
+	'THANKS_POST_NOT_FOUND'		=> 'İstenen mesaj mevcut değil.',
 ]);

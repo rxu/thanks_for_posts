@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Agradeceram',
 	'REMOVE_THANKS'				=> 'Remova seu agradecimento: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Quer realmente remover o agradecimento?',
 	'REMOVE_THANKS_SHORT'		=> 'Remova agradecimento',
 	'REPUT'						=> 'Rating',
 	'REPUT_TOPLIST'				=> 'Toplist — %d',
@@ -91,7 +90,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_POST'			=> 'Rating posts',
 	'RATING_TOP_TOPIC'			=> 'Rating tópicos',
 	'RATING_TOPIC'				=> 'Topic',
-	'RETURN_POST'				=> 'Voltar',
 
 	'THANK'						=> 'vez',
 	'THANK_FROM'				=> 'de',
@@ -114,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Removido agradecimento pelo post',
 	'THANKS_USER'				=> 'Lista de agradecimentos',
 	'TOPLIST'					=> 'Posts toplist',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Para ver a lista de agradecimentos você precisa estar registrado e conectado.',
+	'THANKS_MODAL_TITLE'		=> 'Agradecimentos',
+	'THANKS_MODAL_VIEW'			=> 'Ver quem agradeceu',
+	'THANKS_VIEW_ALL'			=> 'Ver tudo',
+	'THANKS_MODAL_CLOSE'		=> 'Fechar',
+	'THANKS_MODAL_EMPTY'		=> 'Ninguém agradeceu este post ainda.',
+	'THANKS_MODAL_ERROR'		=> 'Não foi possível carregar a lista de agradecimentos.',
+	'THANKS_MODAL_LOADING'		=> 'Carregando…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Mostrar mais',
+	'THANKS_POST_NOT_FOUND'		=> 'O post solicitado não existe.',
 ]);

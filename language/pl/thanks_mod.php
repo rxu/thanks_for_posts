@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Otrzymał&nbsp;podziękowanie',
 	'REMOVE_THANKS'				=> 'Usuń swoje podziękowanie: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Czy na pewno chcesz usunąć swoje podziękowanie?',
 	'REMOVE_THANKS_SHORT'		=> 'Usuń podziękowanie',
 	'REPUT'						=> 'Ocena',
 	'REPUT_TOPLIST'				=> 'Toplista podziękowań — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Usunięte podziękowanie za post',
 	'THANKS_USER'				=> 'Lista podziękowań',
 	'TOPLIST'					=> 'Toplista postów',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Aby zobaczyć listę podziękowań, musisz być zarejestrowany i zalogowany.',
+	'THANKS_MODAL_TITLE'		=> 'Podziękowania',
+	'THANKS_MODAL_VIEW'			=> 'Pokaż, kto podziękował',
+	'THANKS_VIEW_ALL'			=> 'Pokaż wszystko',
+	'THANKS_MODAL_CLOSE'		=> 'Zamknij',
+	'THANKS_MODAL_EMPTY'		=> 'Nikt jeszcze nie podziękował za ten post.',
+	'THANKS_MODAL_ERROR'		=> 'Nie udało się wczytać listy podziękowań.',
+	'THANKS_MODAL_LOADING'		=> 'Wczytywanie…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Pokaż więcej',
+	'THANKS_POST_NOT_FOUND'		=> 'Żądany post nie istnieje.',
 ]);

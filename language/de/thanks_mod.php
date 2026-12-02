@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Danksagung erhalten',
 	'REMOVE_THANKS'				=> 'Danksagung entfernen: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Möchtest du wirklich deine Danksagung entfernen?',
 	'REMOVE_THANKS_SHORT'		=> 'Danksagung entfernen',
 	'REPUT'						=> 'Bewertung',
 	'REPUT_TOPLIST'				=> 'Danksagungen Topliste — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Danksagung entfernt für den Beitrag',
 	'THANKS_USER'				=> 'Liste der Danksagungen',
 	'TOPLIST'					=> 'Beitragstopliste',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Um die Liste der Danksagungen zu sehen, musst du registriert und angemeldet sein.',
+	'THANKS_MODAL_TITLE'		=> 'Danksagungen',
+	'THANKS_MODAL_VIEW'			=> 'Anzeigen, wer sich bedankt hat',
+	'THANKS_VIEW_ALL'			=> 'Alle anzeigen',
+	'THANKS_MODAL_CLOSE'		=> 'Schließen',
+	'THANKS_MODAL_EMPTY'		=> 'Bisher hat sich noch niemand für diesen Beitrag bedankt.',
+	'THANKS_MODAL_ERROR'		=> 'Die Liste der Danksagungen konnte nicht geladen werden.',
+	'THANKS_MODAL_LOADING'		=> 'Wird geladen…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Mehr anzeigen',
+	'THANKS_POST_NOT_FOUND'		=> 'Der angeforderte Beitrag existiert nicht.',
 ]);

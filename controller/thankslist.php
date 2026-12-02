@@ -229,7 +229,7 @@ class thankslist
 		$thanks_icon = $this->helper->get_thanks_icon(false);
 		$thanks_icon_color = $this->helper->get_thanks_icon_color(false);
 		$total_label = $this->language->lang('THANKS', $total);
-		$can_clear = $this->auth->acl_get('m_thanks');
+		$can_clear = $this->auth->acl_get('m_thanks', $forum_id);
 		$clear_url = append_sid("{$this->phpbb_root_path}viewtopic.{$this->php_ext}", 'f=' . $forum_id . '&amp;p=' . $post_id . '&amp;list_thanks=post');
 
 		$this->template->assign_vars([
@@ -462,7 +462,7 @@ class thankslist
 			{
 				trigger_error('NO_VIEW_USERS_THANKS');
 			}
-			login_box('', $this->language->lang('LOGIN_EXPLAIN_' . strtoupper($mode)));
+			login_box('', $this->language->lang('LOGIN_EXPLAIN_THANKS'));
 		}
 
 		$top = $this->request->variable('top', 0);
@@ -565,7 +565,7 @@ class thankslist
 					}
 					$this->db->sql_freeresult($result);
 
-					$bbcode_bitfield = $text_only_message = '';
+					$text_only_message = '';
 					foreach ($rowset as $row)
 					{
 						$row['post_text'] = $post_texts[(int) $row['post_id']] ?? '';
@@ -583,13 +583,6 @@ class thankslist
 						if ($return_chars == -1 || utf8_strlen($text_only_message) < ($return_chars + 3))
 						{
 							$row['display_text_only'] = false;
-							$bbcode_bitfield = $bbcode_bitfield | base64_decode($row['bbcode_bitfield']);
-
-							// Does this post have an attachment? If so, add it to the list
-							if ($row['post_attachment'] && $this->config['allow_attachments'])
-							{
-								$attach_list[$row['forum_id']][] = $row['post_id'];
-							}
 						}
 						else
 						{

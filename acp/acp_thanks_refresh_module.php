@@ -126,8 +126,8 @@ class acp_thanks_refresh_module
 				// Update deleted posts thanks
 				if (!empty($all_posts))
 				{
-					$sql = 'DELETE FROM ' . $thanks_table ."
-						WHERE " . $db->sql_in_set('post_id', $all_posts, false);
+					$sql = 'DELETE FROM ' . $thanks_table . '
+						WHERE ' . $db->sql_in_set('post_id', $all_posts, false);
 					$db->sql_query($sql);
 					$del_thanks = (int) $db->sql_affectedrows();
 					$end_thanks = $all_thanks - $del_thanks;
@@ -156,8 +156,8 @@ class acp_thanks_refresh_module
 				if (!empty($posts_delete_us))
 				{
 					$del_uthanks = count($posts_delete_us);
-					$sql = 'DELETE FROM ' . $thanks_table ."
-						WHERE " . $db->sql_in_set('post_id', $posts_delete_us);
+					$sql = 'DELETE FROM ' . $thanks_table . '
+						WHERE ' . $db->sql_in_set('post_id', $posts_delete_us);
 					$db->sql_query($sql);
 				}
 
@@ -175,31 +175,44 @@ class acp_thanks_refresh_module
 				];
 				$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
 
-				if ($result)
+				$update_post_ids = [];
+				while ($row = $db->sql_fetchrow($result))
 				{
-					while ($row = $db->sql_fetchrow($result))
-					{
-						$sql = 'SELECT forum_id, topic_id, poster_id, post_id
-							FROM ' . POSTS_TABLE . '
-							WHERE post_id = ' . (int) $row['post_id'];
-						$results = $db->sql_query($sql);
-						$rows = $db->sql_fetchrow($results);
-						$db->sql_freeresult($results);
-
-						$sql_ary = [
-							'post_id'	=> $rows['post_id'],
-							'forum_id'	=> $rows['forum_id'],
-							'topic_id'	=> $rows['topic_id'],
-							'poster_id'	=> $rows['poster_id'],
-						];
-
-						$sql = 'UPDATE ' . $thanks_table . '
-							SET ' . $db->sql_build_array('UPDATE', $sql_ary) .'
-							WHERE post_id = '. $sql_ary['post_id'];
-						$db->sql_query($sql);
-					}
+					$update_post_ids[] = (int) $row['post_id'];
 				}
 				$db->sql_freeresult($result);
+
+				// Update in batches to keep the number of queries low.
+				foreach (array_chunk($update_post_ids, 200) as $post_ids_chunk)
+				{
+					$sql = 'SELECT post_id, forum_id, topic_id, poster_id
+						FROM ' . POSTS_TABLE . '
+						WHERE ' . $db->sql_in_set('post_id', $post_ids_chunk);
+					$result = $db->sql_query($sql);
+
+					$forum_cases = $topic_cases = $poster_cases = $chunk_ids = [];
+					while ($row = $db->sql_fetchrow($result))
+					{
+						$post_id = (int) $row['post_id'];
+						$chunk_ids[] = $post_id;
+						$forum_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['forum_id'];
+						$topic_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['topic_id'];
+						$poster_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['poster_id'];
+					}
+					$db->sql_freeresult($result);
+
+					if (!$chunk_ids)
+					{
+						continue;
+					}
+
+					$sql = 'UPDATE ' . $thanks_table . '
+						SET forum_id = CASE post_id ' . implode(' ', $forum_cases) . ' ELSE forum_id END,
+							topic_id = CASE post_id ' . implode(' ', $topic_cases) . ' ELSE topic_id END,
+							poster_id = CASE post_id ' . implode(' ', $poster_cases) . ' ELSE poster_id END
+						WHERE ' . $db->sql_in_set('post_id', $chunk_ids);
+					$db->sql_query($sql);
+				}
 
 				$end_thanks = $end_thanks - $del_uthanks;
 				$del_thanks = $del_thanks + $del_uthanks;
@@ -218,8 +231,8 @@ class acp_thanks_refresh_module
 
 					if (!empty($all_first_posts))
 					{
-						$sql = 'DELETE FROM ' . $thanks_table ."
-							WHERE " . $db->sql_in_set('post_id', $all_first_posts, true);
+						$sql = 'DELETE FROM ' . $thanks_table . '
+							WHERE ' . $db->sql_in_set('post_id', $all_first_posts, true);
 						$db->sql_query($sql);
 						$del_nofirst_thanks = $db->sql_affectedrows();
 						$end_thanks = $end_thanks - $del_nofirst_thanks;
@@ -242,8 +255,8 @@ class acp_thanks_refresh_module
 
 					if (!empty($all_global_posts))
 					{
-						$sql = 'DELETE FROM ' . $thanks_table ."
-							WHERE " . $db->sql_in_set('topic_id', $all_global_posts, false);
+						$sql = 'DELETE FROM ' . $thanks_table . '
+							WHERE ' . $db->sql_in_set('topic_id', $all_global_posts, false);
 						$db->sql_query($sql);
 						$del_global_thanks = $db->sql_affectedrows();
 						$end_thanks = $end_thanks - $del_global_thanks;

@@ -78,7 +78,6 @@ $lang = array_merge($lang, [
 
 	'RECEIVED'					=> 'Agradecimiento recebido',
 	'REMOVE_THANKS'				=> 'Eliminar o seu agradecimento: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Está seguro que deseja eliminar o seu agradecimento?',
 	'REMOVE_THANKS_SHORT'		=> 'Eliminar agradecimento',
 	'REPUT'						=> 'Classificação',
 	'REPUT_TOPLIST'				=> 'Agradecimentos Toplist — %d',
@@ -113,4 +112,14 @@ $lang = array_merge($lang, [
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'Retirar agradecimento',
 	'THANKS_USER'				=> 'Lista de agradecimentos',
 	'TOPLIST'					=> 'TOP lista mensagens',
+	'LOGIN_EXPLAIN_THANKS'		=> 'Para ver a lista de agradecimentos tem de estar registado e ter sessão iniciada.',
+	'THANKS_MODAL_TITLE'		=> 'Agradecimentos',
+	'THANKS_MODAL_VIEW'			=> 'Ver quem agradeceu',
+	'THANKS_VIEW_ALL'			=> 'Ver tudo',
+	'THANKS_MODAL_CLOSE'		=> 'Fechar',
+	'THANKS_MODAL_EMPTY'		=> 'Ainda ninguém agradeceu esta mensagem.',
+	'THANKS_MODAL_ERROR'		=> 'Não foi possível carregar a lista de agradecimentos.',
+	'THANKS_MODAL_LOADING'		=> 'A carregar…',
+	'THANKS_MODAL_SHOW_MORE'	=> 'Mostrar mais',
+	'THANKS_POST_NOT_FOUND'		=> 'A mensagem pedida não existe.',
 ]);

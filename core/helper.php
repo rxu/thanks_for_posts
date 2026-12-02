@@ -722,11 +722,16 @@ class helper
 		$from_id = $this->request->variable('from_id', 0);
 		$row = $this->get_post_info($post_id);
 
+		if (!$row)
+		{
+			return;
+		}
+
 		if ($this->user->data['user_type'] != USER_IGNORE && !empty($to_id))
 		{
 			$is_global = !empty($row['topic_type']) && $row['topic_type'] == POST_GLOBAL;
 
-			if ($row['poster_id'] != $user_id && $row['poster_id'] == $to_id && !$this->already_thanked($post_id, $user_id) && $this->auth->acl_get('f_thanks', $row['forum_id']) && (!$is_global || $this->config['thanks_global_post']) && $from_id == $user_id)
+			if ($row['poster_id'] != $user_id && $row['poster_id'] == $to_id && !$this->already_thanked($post_id, $user_id) && $this->auth->acl_get('f_thanks', $row['forum_id']) && (!$is_global || $this->config['thanks_global_post']) && $from_id == $user_id && check_link_hash($this->request->variable('hash', ''), 'thanks_for_posts'))
 			{
 				$thanks_data = [
 					'user_id'		=> (int) $this->user->data['user_id'],
@@ -761,7 +766,7 @@ class helper
 
 				if ($this->config['thanks_info_page'])
 				{
-					meta_refresh (1, append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id .'&amp;p=' . $post_id . '#p' . $post_id));
+					meta_refresh(1, append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id .'&amp;p=' . $post_id . '#p' . $post_id));
 					trigger_error($this->language->lang('THANKS_INFO_' . $lang_act) . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id .'&amp;p=' . $post_id . '#p' . $post_id) . '">', '</a>'));
 				}
 				else
@@ -787,7 +792,15 @@ class helper
 			trigger_error($this->language->lang('INCORRECT_THANKS'));
 		}
 
-		if (!$this->auth->acl_get('m_thanks'))
+		// Post lists belong to a single forum, user lists cover the whole board.
+		$forum_id = 0;
+		if ($mode === 'post')
+		{
+			$post = $this->get_post_info((int) $object_id);
+			$forum_id = isset($post['forum_id']) ? (int) $post['forum_id'] : 0;
+		}
+
+		if (!$this->auth->acl_get('m_thanks', $forum_id))
 		{
 			trigger_error($this->language->lang('NOT_AUTHORISED'));
 		}
@@ -823,7 +836,7 @@ class helper
 
 			if ($this->config['thanks_info_page'])
 			{
-				meta_refresh (1, $redirect_url);
+				meta_refresh(1, $redirect_url);
 				trigger_error($this->language->lang('CLEAR_LIST_THANKS_' . strtoupper($mode)) . '<br /><br />' . $this->language->lang('BACK_TO_PREV', '<a href="' . $redirect_url . '">', '</a>'));
 			}
 			else
@@ -843,6 +856,12 @@ class helper
 		$to_id = $this->request->variable('to_id', 0);
 		$forum_id = ((int) $forum_id) ?: $this->request->variable('f', 0);
 		$row = $this->get_post_info((int) $post_id);
+
+		if (!$row)
+		{
+			return;
+		}
+
 		$redirect_url = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", "f=$forum_id&amp;p=$post_id#p$post_id");
 
 		/**
@@ -859,6 +878,11 @@ class helper
 		if (!$this->config['remove_thanks'])
 		{
 			trigger_error($this->language->lang('DISABLE_REMOVE_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
+		}
+
+		if (!check_link_hash($this->request->variable('hash', ''), 'thanks_for_posts'))
+		{
+			trigger_error($this->language->lang('FORM_INVALID') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 		}
 
 		if ($this->user->data['user_type'] != USER_IGNORE && !empty($to_id) && $this->auth->acl_get('f_thanks', $forum_id))
@@ -907,12 +931,12 @@ class helper
 
 				if ($this->config['thanks_info_page'])
 				{
-					meta_refresh (1, $redirect_url);
+					meta_refresh(1, $redirect_url);
 					trigger_error($this->language->lang('THANKS_INFO_REMOVE') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 				}
 				else
 				{
-					redirect ($redirect_url);
+					redirect($redirect_url);
 				}
 			}
 			else
@@ -958,6 +982,12 @@ class helper
 
 	public function output_thanks_memberlist($user_id, $ex_fid_ary)
 	{
+		// The inline lists expose the same data as the modal, so apply the same permission.
+		if (!$this->auth->acl_get('u_viewthanks'))
+		{
+			return;
+		}
+
 		$user_thankers = $user_thanked = [];
 		$poster_limit = (int) $this->config['thanks_number'];
 
@@ -1042,17 +1072,17 @@ class helper
 
 			while ($row = $this->db->sql_fetchrow($result))
 			{
-				$user_thanked[] = array(
+				$user_thanked[] = [
 					'poster_id' 	=> $row['poster_id'],
 					'post_id' 		=> $row['post_id'],
 					'postername'	=> $row['username'],
 					'poster_colour'	=> $row['user_colour'],
-				);
+				];
 			}
 			$this->db->sql_freeresult($result);
 
 			$collim = ($poster_limit > $poster_give_count) ? ceil($poster_give_count/4) : ceil($poster_limit/4);
-			$thanks_row = array();
+			$thanks_row = [];
 			$i = $j = 0;
 			foreach ($user_thanked as $thanked)
 			{
@@ -1143,7 +1173,7 @@ class helper
 			$postrow = array_merge($postrow, $thanks_text, [
 				'THANKS'					=> $inline_list ? $this->get_thanks($row['post_id']) : false,
 				'THANK_MODE'				=> $thank_mode,
-				'THANKS_LINK'				=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;' . $thank_mode . '=' . $row['post_id'] . '&amp;to_id=' . $poster_id . '&amp;from_id=' . $this->user->data['user_id']),
+				'THANKS_LINK'				=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;' . $thank_mode . '=' . $row['post_id'] . '&amp;to_id=' . $poster_id . '&amp;from_id=' . $this->user->data['user_id'] . '&amp;hash=' . generate_link_hash('thanks_for_posts')),
 				'THANK_TEXT'				=> $this->language->lang('THANK_TEXT_1'),
 				'THANK_TEXT_2'				=> ($thanks_number != 1) ? $this->language->lang('THANK_TEXT_2PL', $thanks_number) : $this->language->lang('THANK_TEXT_2'),
 				'THANKS_FROM'				=> $this->language->lang('THANK_FROM'),
@@ -1177,7 +1207,7 @@ class helper
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
 				'S_GLOBAL_POST_THANKS'		=> ($topic_data['topic_type'] == POST_GLOBAL) ? (bool) !$this->config['thanks_global_post'] : false,
 				'U_CLEAR_LIST_THANKS_POST'	=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'f=' . $forum_id . '&amp;p=' . $row['post_id'] . '&amp;list_thanks=post'),
-				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks'),
+				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks', $forum_id),
 				'S_ONLY_TOPICSTART'         => $topic_data['topic_first_post_id'] == $row['post_id'],
 			], $this->get_reput_template_vars());
 		}
@@ -1283,7 +1313,7 @@ class helper
 						SUM(given_count) AS user_count
 					FROM ' . $this->thanks_stats_table . '
 					WHERE ' . $this->db->sql_in_set('user_id', $poster_list) . '
-						AND ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . '
+						AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)
 					GROUP BY user_id';
 				$result = $this->db->sql_query($sql);
 
@@ -1604,7 +1634,7 @@ class helper
 				'THANK_TEXT_2'				=> $post_thanks_number != 1 ? $this->language->lang('THANK_TEXT_2PL', $post_thanks_number) : $this->language->lang('THANK_TEXT_2'),
 
 				'S_IS_BOT'					=> !empty($this->user->data['is_bot']),
-				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks'),
+				'S_MOD_THANKS'				=> $this->auth->acl_get('m_thanks', $forum_id),
 				'S_POST_ANONYMOUS'			=> $post_anonymous,
 				'S_THANKS_COUNTERS_VIEW'	=> (bool) $this->config['thanks_counters_view'],
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
