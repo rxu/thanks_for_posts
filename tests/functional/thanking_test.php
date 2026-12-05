@@ -125,6 +125,50 @@ class thanking_test extends \phpbb_functional_test_case
 		}
 	}
 
+	public function test_classic_modal_without_count()
+	{
+		$this->get_db();
+
+		$old_style = $this->get_config_value('thanks_display_style');
+		$old_count = $this->get_config_value('thanks_show_count');
+		$old_modal = $this->get_config_value('thanks_list_modal');
+
+		$this->set_config_value('thanks_display_style', 'classic');
+		$this->set_config_value('thanks_show_count', 0);
+		$this->set_config_value('thanks_list_modal', 1);
+
+		try
+		{
+			$this->login('user1');
+
+			$sql = 'SELECT p.post_id, p.topic_id
+				FROM ' . POSTS_TABLE . ' p
+				WHERE p.forum_id = 2
+					AND EXISTS (
+						SELECT 1
+						FROM phpbb_thanks t
+						WHERE t.post_id = p.post_id
+					)
+				ORDER BY p.post_id DESC';
+			$result = $this->db->sql_query_limit($sql, 1);
+			$post = $this->db->sql_fetchrow($result);
+			$this->db->sql_freeresult($result);
+			$this->assertNotEmpty($post, 'A thanked post is required for the modal availability test.');
+
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&sid={$this->sid}");
+
+			// The modal stays available even though the thanks count is hidden.
+			$this->assertCount(1, $crawler->filter('#thanks-modal'));
+			$this->assertGreaterThan(0, $crawler->filter('#list_thanks' . $post['post_id'] . ' a[data-thanks-modal]')->count());
+		}
+		finally
+		{
+			$this->set_config_value('thanks_display_style', $old_style);
+			$this->set_config_value('thanks_show_count', $old_count);
+			$this->set_config_value('thanks_list_modal', $old_modal);
+		}
+	}
+
 	public function test_profile_inline_list_when_modal_disabled()
 	{
 		$this->get_db();
@@ -266,6 +310,10 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame((int) $post['poster_id'], (int) $data['to_id']);
 		$this->assertSame($user1_id, (int) $data['from_id']);
 		$this->assertSame($received_before + 1, (int) $data['received_count']);
+		$this->assertArrayHasKey('html_thanks', $data);
+		$this->assertArrayHasKey('html_reput', $data);
+		$this->assertStringContainsString('list_thanks' . $post['post_id'], $data['html_thanks']);
+		$this->assertStringContainsString('div_post_reput' . $post['post_id'], $data['html_reput']);
 
 		$poster_stats_after = $this->get_stats_row($post['poster_id'], $post['forum_id']);
 		$giver_stats_after = $this->get_stats_row($user1_id, $post['forum_id']);
@@ -385,7 +433,7 @@ class thanking_test extends \phpbb_functional_test_case
 		{
 			$this->login();
 			$topic = $this->create_topic(2, 'First post only ' . uniqid('', true), 'First post only body');
-			$this->create_post(2, $topic['topic_id'], 'Re: First post only', 'Reply body');
+			$reply = $this->create_post(2, $topic['topic_id'], 'Re: First post only', 'Reply body');
 
 			$this->logout();
 			$this->login('user1');
@@ -394,6 +442,18 @@ class thanking_test extends \phpbb_functional_test_case
 			$buttons = $crawler->filter('a[id^="lnk_thanks_post"]');
 			$this->assertCount(1, $buttons);
 			$this->assertSame('lnk_thanks_post' . $topic['post_id'], $buttons->attr('id'));
+
+			// The UI hides the button for replies, but the action must also be
+			// rejected server-side when requested directly.
+			$user1_id = $this->get_user_id('user1');
+			$admin_id = $this->get_user_id('admin');
+			$hash = $this->get_thanks_link_hash(2, $topic['topic_id']);
+			$this->assertNotSame('', $hash);
+
+			$thanks_url = "viewtopic.php?f=2&t={$topic['topic_id']}&p={$reply['post_id']}&thanks={$reply['post_id']}&to_id={$admin_id}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
+			self::request('GET', $thanks_url);
+
+			$this->assertSame(0, $this->get_thanks_count('post_id', $reply['post_id'], 2));
 		}
 		finally
 		{

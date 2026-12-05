@@ -8,7 +8,13 @@
 
 <fieldset>
 	<legend>{{ lang('THANKS_REFRESH') }}</legend>
-	{% if not S_REFRESH %}
+	{% if S_REBUILD_PROGRESS %}
+	<div class="errorbox">
+		<h3>{{ lang('WARNING') }}</h3>
+		<p>{{ lang('THANKS_REFRESH_MSG') }}</p>
+		<p><strong>{{ REBUILD_PERCENT }}%</strong> ({{ REBUILD_START }} / {{ REBUILD_MAX }})</p>
+	</div>
+	{% elseif not S_REFRESH %}
 	<div class="errorbox">
 		<h3>{{ lang('WARNING') }}</h3>
 		<p>{{ lang('THANKS_REFRESH_MSG') }}</p>
@@ -19,12 +25,25 @@
 		<p>{{ lang('THANKS_REFRESHED_MSG') }}</p>
 	</div>
 	{% endif %}
+	{% if not S_REBUILD_PROGRESS %}
 	<dl>
 		<dt>{{ lang('ACP_POSTS') }}{{ lang('COLON') }}<br /><br /><br />{{ lang('ACP_POSTSTHANKS') }}{{ lang('COLON') }}<br /><br />{{ lang('ACP_USERSTHANKS') }}{{ lang('COLON') }}<br /><br />{{ lang('ACP_ALLTHANKS') }}{{ lang('COLON') }}<br /><br /><br />{{ lang('ACP_UPDATETHANKS') }}{{ lang('COLON') }}<br /><br />{{ lang('ACP_DELTHANKS') }}{{ lang('COLON') }}<br /><br /><br />{{ lang('ACP_POSTSEND') }}{{ lang('COLON') }}<br /><br />{{ lang('ACP_USERSEND') }}{{ lang('COLON') }}<br /><br />{{ lang('ACP_THANKSEND') }}{{ lang('COLON') }}</dt>
 		<dd>{{ POSTS }}<br /><br /><br />{{ POSTSTHANKS }}<br /><br />{{ USERSTHANKS }}<br /><br />{{ ALLTHANKS }}<br /><br /><br /><span style="color:red">{{ UPDATETHANKS }}</span><br /><br /><span style="color:red">{{ DELTHANKS }}</span><br /><br /><br /><span style="color:green">{{ POSTSEND }}</span><br /><br /><span style="color:green">{{ USERSEND }}</span><br /><br /><span style="color:green">{{ THANKSEND }}</span></dd>
 	</dl>
+	{% endif %}
 </fieldset>
-{% if not S_REFRESH %}
+{% if S_REBUILD_PROGRESS %}
+<form id="acp_thanks_rebuild" method="post" action="{{ U_ACTION }}">
+	<fieldset class="submit-buttons">
+		<legend>{{ lang('SUBMIT') }}</legend>
+		<input type="hidden" name="rebuild_continue" value="1" />
+		<input type="hidden" name="rebuild_start" value="{{ REBUILD_START }}" />
+		<input type="hidden" name="rebuild_max" value="{{ REBUILD_MAX }}" />
+		<input class="button1" type="submit" id="rebuild_continue" value="{{ lang('SUBMIT') }}" />
+		{{ S_FORM_TOKEN }}
+	</fieldset>
+</form>
+{% elseif not S_REFRESH %}
 <form id="acp_thanks_refresh" method="post" action="{{ U_ACTION }}">
 	<fieldset class="submit-buttons">
 		<legend>{{ lang('SUBMIT') }}</legend>

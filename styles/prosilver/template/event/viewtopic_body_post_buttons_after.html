@@ -1,8 +1,8 @@
-﻿{% if postrow.S_THANKS_DISPLAY_CLASSIC and postrow.S_CAN_THANK %}
+{% if postrow.S_THANKS_DISPLAY_CLASSIC and postrow.S_CAN_THANK %}
 	<li>
 		<a id='lnk_thanks_post{{ postrow.POST_ID }}' {% if S_AJAX_ENABLED %}data-ajax="handle_thanks" {% endif %}href="{{ postrow.THANKS_LINK }}" title="{{ postrow.THANK_ALT }}{{ postrow.POST_AUTHOR }}" class="button button-icon-only thanks-classic-action{% if postrow.THANKED %} is-thanked{% endif %}{% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %} has-thanks-color{% endif %}"{% if postrow.THANKS_ICON_COLOR or postrow.THANKS_ICON_COLOR_THANKED %} style="{% if postrow.THANKS_ICON_COLOR %}--thanks-color: {{ postrow.THANKS_ICON_COLOR }}; {% endif %}{% if postrow.THANKS_ICON_COLOR_THANKED %}--thanks-color-thanked: {{ postrow.THANKS_ICON_COLOR_THANKED }};{% endif %}"{% endif %} data-icon-unthanked="{{ postrow.THANKS_ICON }}" data-icon-thanked="{{ postrow.THANKS_ICON_THANKED }}">
 			<i class="icon fa fa-fw thanks-icon {% if postrow.THANKED %}{{ postrow.THANKS_ICON_THANKED }}{% else %}{{ postrow.THANKS_ICON }}{% endif %}" aria-hidden="true"></i>
-			<span class="sr-only">{{ postrow.THANK_ALT_SHORT }}</span>
+			<span class="sr-only thanks-label">{{ postrow.THANK_ALT_SHORT }}</span>
 		</a>
 	</li>
 {% endif %}
