@@ -195,11 +195,12 @@ class listener implements EventSubscriberInterface
 	{
 		$post_list = $event['post_list'];
 		$forum_id = (int) $event['forum_id'];
+		$topic_id = (int) $event['topic_id'];
 		$this->helper->array_all_thanks($post_list, $forum_id);
 
 		if ($this->request->is_set('thanks') && !$this->request->is_set('rthanks'))
 		{
-			$this->helper->insert_thanks($this->request->variable('thanks', 0), $this->user->data['user_id'], $forum_id, $post_list);
+			$this->helper->insert_thanks($this->request->variable('thanks', 0), $this->user->data['user_id'], $forum_id, $post_list, $topic_id);
 		}
 
 		if ($this->request->is_set('rthanks') && !$this->request->is_set('thanks'))
@@ -275,7 +276,7 @@ class listener implements EventSubscriberInterface
 			'MINI_TOPLIST_IMG'		=> $this->user->img('icon_mini_toplist', $this->language->lang('TOPLIST')),
 			'THANKS_ICON'			=> $this->helper->get_thanks_icon(false),
 			'THANKS_ICON_COLOR'		=> $this->helper->get_thanks_icon_color(false),
-			'S_THANKS_MODAL_AVAILABLE'=> !empty($this->config['thanks_postlist_view']) && !empty($this->config['thanks_list_modal']) && !empty($this->config['thanks_show_count']) && $this->auth->acl_get('u_viewthanks'),
+			'S_THANKS_MODAL_AVAILABLE'=> !empty($this->config['thanks_postlist_view']) && !empty($this->config['thanks_list_modal']) && $this->auth->acl_get('u_viewthanks'),
 			'S_AJAX_ENABLED'		=> (bool) $this->config['thanks_ajax_enabled'],
 		]);
 	}

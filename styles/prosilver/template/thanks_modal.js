@@ -200,7 +200,7 @@
 	});
 
 	$(document).on('keydown.thanksModal', function (event) {
-		if ($modal.attr('hidden')) {
+		if ($modal.prop('hidden') || $modal.is('[hidden]')) {
 			return;
 		}
 

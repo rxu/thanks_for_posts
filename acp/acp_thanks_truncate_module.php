@@ -80,6 +80,8 @@ class acp_thanks_truncate_module
 				$cache->destroy('_thanks_max_post_thanks');
 				$cache->destroy('_thanks_max_topic_thanks');
 				$cache->destroy('_thanks_max_forum_thanks');
+				$cache->destroy('sql', $thanks_table);
+				$cache->destroy('sql', $thanks_stats_table);
 
 				$sql = 'SELECT COUNT(post_id) as total_match_count
 					FROM ' . $thanks_table;

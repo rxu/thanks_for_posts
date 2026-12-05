@@ -82,6 +82,15 @@ class acp_test extends \phpbb_functional_test_case
 
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);
+
+		// Large boards rebuild the counters in multiple requests.
+		$iterations = 0;
+		while ($crawler->filter('input[name="rebuild_continue"]')->count() && $iterations++ < 100)
+		{
+			$form = $crawler->selectButton($this->lang('SUBMIT'))->form();
+			$crawler = self::submit($form);
+		}
+
 		$this->assertStringContainsString($this->lang('NOTIFY'), $crawler->filter('div[class="successbox"] > h3')->text());
 		$this->assertStringContainsString($this->lang('THANKS_REFRESHED_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
 	}

@@ -120,9 +120,26 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 		$.notify(l_thanks_info_remove, "warn");
 	}
 
-	// Handle posts thanker lists and ratings
-	thanksList.remove();
-	$(postReputId).replaceWith(res.html);
+	// Handle posts thanker lists and ratings. The list and the rating block
+	// live in different containers in the pill layout, so replace them
+	// separately to keep both in place.
+	if (typeof res.html_thanks !== 'undefined')
+	{
+		thanksList.replaceWith(res.html_thanks);
+	}
+	else
+	{
+		thanksList.remove();
+	}
+
+	if (typeof res.html_reput !== 'undefined')
+	{
+		$(postReputId).replaceWith(res.html_reput);
+	}
+	else
+	{
+		$(postReputId).replaceWith(res.html);
+	}
 
 	// Refresh existing post ratings on the page if leader post rating changes
 	if (!$.isEmptyObject(res.post_reput_html)) {
