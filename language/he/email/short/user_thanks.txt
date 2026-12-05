@@ -1,0 +1,10 @@
+Subject: {THANKS_SUBG} — "{POST_SUBJECT}"
+
+שלום {POSTER_NAME},
+
+אתה מקבל התראה זו מכיוון ש־{USERNAME} {POST_THANKS} "{POST_SUBJECT}" באתר "{SITENAME}".
+
+אם ברצונך לצפות בהודעה, לחץ על הקישור הבא:
+{U_POST_THANKS}
+
+{EMAIL_SIG}

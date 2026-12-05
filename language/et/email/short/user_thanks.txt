@@ -1,0 +1,10 @@
+Subject: {THANKS_SUBG} — "{POST_SUBJECT}"
+
+Tere {POSTER_NAME},
+
+Saad selle teate, sest {USERNAME} {POST_THANKS} "{POST_SUBJECT}" saidil "{SITENAME}".
+
+Postituse vaatamiseks klõpsa järgmisel lingil:
+{U_POST_THANKS}
+
+{EMAIL_SIG}
