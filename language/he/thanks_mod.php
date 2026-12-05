@@ -1,12 +1,14 @@
 <?php
 /**
-*
-* Thanks For Posts extension for the phpBB Forum Software package.
-*
-* @copyright (c) 2013 phpBB Limited <https://www.phpbb.com>
-* @license GNU General Public License, version 2 (GPL-2.0)
-*
-*/
+ *
+ * Thanks For Posts.
+ * Adds the ability to thank the author and to use per posts/topics/forum rating system based on the count of thanks.
+ * An extension for the phpBB Forum Software package.
+ *
+ * @copyright (c) 2020, rxu, https://www.phpbbguru.net
+ * @license GNU General Public License, version 2 (GPL-2.0)
+ *
+ */
 
 /**
 * DO NOT CHANGE
@@ -18,7 +20,7 @@ if (!defined('IN_PHPBB'))
 
 if (empty($lang) || !is_array($lang))
 {
-	$lang = array();
+	$lang = [];
 }
 
 // DEVELOPERS PLEASE NOTE
@@ -37,52 +39,52 @@ if (empty($lang) || !is_array($lang))
 // ’ » “ ” …
 //
 
-$lang = array_merge($lang, array(
-	'CLEAR_LIST_THANKS'			=> 'Clear Thanks List',
-	'CLEAR_LIST_THANKS_CONFIRM'	=> 'Do you really want to clear the user`s Thanks List?',
-	'CLEAR_LIST_THANKS_GIVE'	=> 'List of thanks issued by the user was cleared.',
-	'CLEAR_LIST_THANKS_POST'	=> 'List of thanks in the message was cleared.',
-	'CLEAR_LIST_THANKS_RECEIVE'	=> 'List of thanks obtained by the user was cleared.',
+$lang = array_merge($lang, [
+	'CLEAR_LIST_THANKS'			=> 'נקה את רשימת התודות',
+	'CLEAR_LIST_THANKS_CONFIRM'	=> 'האם אתה בטוח שברצונך לנקות את רשימת התודות של המשתמש?',
+	'CLEAR_LIST_THANKS_GIVE'	=> 'רשימת התודות שהמשתמש נתן נוקתה.',
+	'CLEAR_LIST_THANKS_POST'	=> 'רשימת התודות בהודעה נוקתה.',
+	'CLEAR_LIST_THANKS_RECEIVE'	=> 'רשימת התודות שהמשתמש קיבל נוקתה.',
 
-	'DISABLE_REMOVE_THANKS'		=> 'Deleting thanks has been disabled by the administrator',
+	'DISABLE_REMOVE_THANKS'		=> 'הסרת תודות הושבתה על ידי מנהל המערכת',
 
 	'GIVEN'						=> 'נתן&nbsp;תודה',
-	'GLOBAL_INCORRECT_THANKS'	=> 'You cannot give thanks for a Global Announcement that has no reference to a particular forum.',
-	'GRATITUDES'				=> 'רשימת תודה',
+	'GLOBAL_INCORRECT_THANKS'	=> 'לא ניתן לתת תודה על הודעה גלובלית שאינה משויכת לפורום מסוים.',
+	'GRATITUDES'				=> 'רשימת תודות',
 
-	'INCORRECT_THANKS'			=> 'Invalid thank',
+	'INCORRECT_THANKS'			=> 'תודה לא תקינה',
 
 	'JUMP_TO_FORUM'				=> 'עבור לפורום',
 	'JUMP_TO_TOPIC'				=> 'עבור לנושא',
 
-	'FOR_MESSAGE'				=> 'עבור להודעה',
-	'FURTHER_THANKS'     	    => array(
+	'FOR_MESSAGE'				=> ' עבור ההודעה',
+	'FURTHER_THANKS'     	    => [
 		1 => ' ועוד משתמש אחד',
 		2 => ' ועוד %d משתמשים',
-	),
+	],
 
-	'NO_VIEW_USERS_THANKS'		=> 'You are not authorised to view the Thanks List.',
+	'NO_VIEW_USERS_THANKS'		=> 'אין לך הרשאה לצפות ברשימת התודות.',
 
-	'NOTIFICATION_THANKS_GIVE'	=> array(
-		1 => '<strong>קיבל תודה</strong> מאת %1$s עבור ההודעה:',
-		2 => '<strong>קיבלת תודות</strong> מאת %1$s עבור ההודעה:',
-	),
-	'NOTIFICATION_THANKS_REMOVE'=> array(
+	'NOTIFICATION_THANKS_GIVE'	=> [
+		1 => '%1$s <strong>הודה לך</strong> על ההודעה:',
+		2 => '%1$s <strong>הודו לך</strong> על ההודעה:',
+	],
+	'NOTIFICATION_THANKS_REMOVE'=> [
 		1 => '<strong>הוסרה תודה</strong> מאת %1$s עבור ההודעה:',
 		2 => '<strong>הוסרו תודות</strong> מאת %1$s עבור ההודעה:',
-	),
-	'NOTIFICATION_TYPE_THANKS_GIVE'		=> 'Someone thanks you for a post',
-	'NOTIFICATION_TYPE_THANKS_REMOVE'	=> 'Someone removed thanks for your post',
+	],
+	'NOTIFICATION_TYPE_THANKS_GIVE'		=> 'מישהו מודה לך על הודעה',
+	'NOTIFICATION_TYPE_THANKS_REMOVE'	=> 'מישהו הסיר תודה על ההודעה שלך',
 
 	'RECEIVED'					=> 'קיבל&nbsp;תודה',
 	'REMOVE_THANKS'				=> 'הסר את התודה שלך: ',
 	'REMOVE_THANKS_CONFIRM'		=> 'האם אתה בטוח שברצונך להסיר את התודה שלך?',
 	'REMOVE_THANKS_SHORT'		=> 'הסר תודה',
 	'REPUT'						=> 'דירוג',
-	'REPUT_TOPLIST'				=> 'רשימת %d התודות המומלצות ביותר',
-	'RATING_LOGIN_EXPLAIN'		=> 'You are not authorised to view the toplist.',
-	'RATING_NO_VIEW_TOPLIST'	=> 'You are not authorised to view the toplist.',
-	'RATING_VIEW_TOPLIST_NO'	=> 'Toplist is empty or disabled by administrator',
+	'REPUT_TOPLIST'				=> 'רשימת התודות המובילות — %d',
+	'RATING_LOGIN_EXPLAIN'		=> 'אין לך הרשאה לצפות ברשימת הדירוג המובילים.',
+	'RATING_NO_VIEW_TOPLIST'	=> 'אין לך הרשאה לצפות ברשימת הדירוג המובילים.',
+	'RATING_VIEW_TOPLIST_NO'	=> 'רשימת הדירוג המובילים ריקה או הושבתה על ידי מנהל המערכת',
 	'RATING_FORUM'				=> 'פורום',
 	'RATING_POST'				=> 'הודעה',
 	'RATING_TOP_FORUM'			=> 'דירוג פורומים',
@@ -94,21 +96,21 @@ $lang = array_merge($lang, array(
 	'THANK_FROM'				=> 'מאת',
 	'THANK_TEXT_1'				=> 'משתמשים אלו מודים למחבר ',
 	'THANK_TEXT_2'				=> ' עבור ההודעה: ',
-	'THANK_TEXT_2PL'			=> ' for the post (total %d):',
+	'THANK_TEXT_2PL'			=> ' עבור ההודעה (סה"כ %d):',
 	'THANK_POST'				=> 'תגיד תודה למחבר של ההודעה: ',
-	'THANK_POST_SHORT'			=> 'Thanks',
-	'THANKS'					=> array(
-		1	=> 'פעם %d בלבד',
-		2	=> 'ב- %d פעמים',
-	),
+	'THANK_POST_SHORT'			=> 'תודה',
+	'THANKS'					=> [
+		1	=> '%d פעם',
+		2	=> '%d פעמים',
+	],
 	'THANKS_BACK'				=> 'חזור',
-	'THANKS_INFO_GIVE'			=> 'יש לך רק להודות על ההודעה.',
-	'THANKS_INFO_REMOVE'		=> 'יש לך רק הסרה של התודה שלך.',
+	'THANKS_INFO_GIVE'			=> 'זה עתה הודית על ההודעה.',
+	'THANKS_INFO_REMOVE'		=> 'זה עתה הסרת את התודה שלך.',
 	'THANKS_LIST'				=> 'הצג/סגור רשימה',
-	'THANKS_PM_MES_GIVE'		=> 'has thanked you for the post',
-	'THANKS_PM_MES_REMOVE'		=> 'has removed thank for the post',
+	'THANKS_PM_MES_GIVE'		=> 'הודה לך על ההודעה',
+	'THANKS_PM_MES_REMOVE'		=> 'הסיר תודה על ההודעה',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'תודה על ההודעה',
 	'THANKS_PM_SUBJECT_REMOVE'	=> 'הוסרה תודה מההודעה',
-	'THANKS_USER'				=> 'רשימת תודה',
-	'TOPLIST'					=> 'רשימת הודעות מומלצות',
-));
+	'THANKS_USER'				=> 'רשימת תודות',
+	'TOPLIST'					=> 'רשימת ההודעות המובילות',
+]);

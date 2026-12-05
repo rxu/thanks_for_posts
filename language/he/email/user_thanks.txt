@@ -1,10 +1,10 @@
-נושא: {THANKS_SUBG} — "{POST_SUBJECT}"
+Subject: {THANKS_SUBG} — "{POST_SUBJECT}"
 
 שלום {POSTER_NAME},
 
-אתה מקבל הודעה זו מכיוון ש-  {USERNAME} {POST_THANKS} "{POST_SUBJECT}" at "{SITENAME}".
+אתה מקבל התראה זו מכיוון ש־{USERNAME} {POST_THANKS} "{POST_SUBJECT}" באתר "{SITENAME}".
 
-אם ברצונך לראות את ההודעה, לחץ על הקישור הבא:
+אם ברצונך לצפות בהודעה, לחץ על הקישור הבא:
 {U_POST_THANKS}
 
 {EMAIL_SIG}
