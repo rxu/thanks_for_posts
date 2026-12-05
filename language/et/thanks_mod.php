@@ -1,12 +1,14 @@
 <?php
 /**
-*
-* Thanks For Posts extension for the phpBB Forum Software package.
-*
-* @copyright (c) 2013 phpBB Limited <https://www.phpbb.com>
-* @license GNU General Public License, version 2 (GPL-2.0)
-*
-*/
+ *
+ * Thanks For Posts.
+ * Adds the ability to thank the author and to use per posts/topics/forum rating system based on the count of thanks.
+ * An extension for the phpBB Forum Software package.
+ *
+ * @copyright (c) 2020, rxu, https://www.phpbbguru.net
+ * @license GNU General Public License, version 2 (GPL-2.0)
+ *
+ */
 
 /**
 * DO NOT CHANGE
@@ -18,7 +20,7 @@ if (!defined('IN_PHPBB'))
 
 if (empty($lang) || !is_array($lang))
 {
-	$lang = array();
+	$lang = [];
 }
 
 // DEVELOPERS PLEASE NOTE
@@ -37,83 +39,78 @@ if (empty($lang) || !is_array($lang))
 // ’ » “ ” …
 //
 
-$lang = array_merge($lang, array(
-	'CLEAR_LIST_THANKS'			=> 'Tühejenda tänude loeteleu',
-	'CLEAR_LIST_THANKS_CONFIRM'	=> 'Kas sa tõesti tahad kõik tänuavaldused kustudtad? ',
-	'CLEAR_LIST_THANKS_GIVE'	=> 'Nimekiri tühejadatud.',
-	'CLEAR_LIST_THANKS_POST'	=> 'List of thanks in the message was cleared.',
-	'CLEAR_LIST_THANKS_RECEIVE'	=> 'List of thanks obtained by the user was cleared.',
+$lang = array_merge($lang, [
+	'CLEAR_LIST_THANKS'			=> 'Tühjenda tänude nimekiri',
+	'CLEAR_LIST_THANKS_CONFIRM'	=> 'Kas oled kindel, et soovid kasutaja tänude nimekirja tühjendada?',
+	'CLEAR_LIST_THANKS_GIVE'	=> 'Kasutaja antud tänude nimekiri on tühjendatud.',
+	'CLEAR_LIST_THANKS_POST'	=> 'Postituse tänude nimekiri on tühjendatud.',
+	'CLEAR_LIST_THANKS_RECEIVE'	=> 'Kasutaja saadud tänude nimekiri on tühjendatud.',
 
-	'DISABLE_REMOVE_THANKS'		=> 'See protseduur on administraatori poolt keelatud',
+	'DISABLE_REMOVE_THANKS'		=> 'Tänude eemaldamine on administraatori poolt keelatud',
 
 	'GIVEN'						=> 'Tänanud',
-	'GLOBAL_INCORRECT_THANKS'	=> 'You cannot give thanks for a Global Announcement that has no reference to a particular forum.',
-	'GRATITUDES'				=> 'Tänunimekiri',
+	'GLOBAL_INCORRECT_THANKS'	=> 'Sa ei saa tänada globaalse teadaande eest, mis ei ole seotud ühegi foorumiga.',
+	'GRATITUDES'				=> 'Tänude nimekiri',
 
-	'INCORRECT_THANKS'			=> 'Vigane',
+	'INCORRECT_THANKS'			=> 'Vigane tänu',
 
-	'JUMP_TO_FORUM'				=> 'Hüppa foorumisse',
-	'JUMP_TO_TOPIC'				=> 'Hüppa teemasse',
+	'JUMP_TO_FORUM'				=> 'Mine foorumisse',
+	'JUMP_TO_TOPIC'				=> 'Mine teemasse',
 
-	'FOR_MESSAGE'				=> ' postitus',
-	'FURTHER_THANKS'     	    => ' and one more user',
-	'FURTHER_THANKS_PL'         => ' and %d more users',
+	'FOR_MESSAGE'				=> ' postituse eest',
+	'FURTHER_THANKS'     	    => [
+		1 => ' ja veel üks kasutaja',
+		2 => ' ja veel %d kasutajat',
+	],
 
-	'NO_VIEW_USERS_THANKS'		=> 'You are not authorised to view the Thanks List.',
+	'NO_VIEW_USERS_THANKS'		=> 'Sul puudub õigus tänude nimekirja vaadata.',
 
-	'NOTIFICATION_THANKS_GIVE'	=> array(
-		1 => '<strong>Received thank</strong> from %1$s for the post:',
-		2 => '<strong>Received thanks</strong> from %1$s for the post:',
-	),
-	'NOTIFICATION_THANKS_REMOVE'=> array(
-		1 => '<strong>Removed thank</strong> from %1$s for the post:',
-		2 => '<strong>Removed thanks</strong> from %1$s for the post:',
-	),
-	'NOTIFICATION_TYPE_THANKS_GIVE'		=> 'Someone thanks you for a post',
-	'NOTIFICATION_TYPE_THANKS_REMOVE'	=> 'Someone removed thanks for your post',
+	'NOTIFICATION_THANKS_GIVE'	=> [
+		1 => '%1$s <strong>tänas</strong> sind selle postituse eest:',
+		2 => '%1$s <strong>tänasid</strong> sind selle postituse eest:',
+	],
+	'NOTIFICATION_THANKS_REMOVE'=> [
+		1 => '%1$s <strong>eemaldas tänu</strong> postituse eest:',
+		2 => '%1$s <strong>eemaldasid tänud</strong> postituse eest:',
+	],
+	'NOTIFICATION_TYPE_THANKS_GIVE'		=> 'Keegi tänab sind postituse eest',
+	'NOTIFICATION_TYPE_THANKS_REMOVE'	=> 'Keegi eemaldas tänu sinu postituse eest',
 
 	'RECEIVED'					=> 'Tänatud',
-	'REMOVE_THANKS'				=> 'Võta tänuavaldus tagasi: ',
-	'REMOVE_THANKS_CONFIRM'		=> 'Päriselt ka või?! Mitte eriti cool! Oled sa ikka 1000% kindel? ',
-	'REMOVE_THANKS_SHORT'		=> 'Võta poolehoiuavaldus tagasi',
-	'REPUT'						=> 'Skoor',
-	'REPUT_TOPLIST'				=> 'Enimtänatud kasutajad — TOP %d',
-	'RETING_LOGIN_EXPLAIN'		=> 'Sul puudub selleks tegevuseks volitus.',
-	'RATING_NO_VIEW_TOPLIST'	=> 'Sul puudub vaatamiseks volitus.',
-	'RATING_VIEW_TOPLIST_NO'	=> 'Nimekiri on tühi või administraatori poolt välja lülitaud.',
+	'REMOVE_THANKS'				=> 'Võta oma tänu tagasi: ',
+	'REMOVE_THANKS_CONFIRM'		=> 'Kas oled kindel, et soovid oma tänu tagasi võtta?',
+	'REMOVE_THANKS_SHORT'		=> 'Võta tänu tagasi',
+	'REPUT'						=> 'Reiting',
+	'REPUT_TOPLIST'				=> 'Tänude edetabel — %d',
+	'RATING_LOGIN_EXPLAIN'		=> 'Sul puudub õigus edetabelit vaadata.',
+	'RATING_NO_VIEW_TOPLIST'	=> 'Sul puudub õigus edetabelit vaadata.',
+	'RATING_VIEW_TOPLIST_NO'	=> 'Edetabel on tühi või administraatori poolt välja lülitatud',
 	'RATING_FORUM'				=> 'Foorum',
-	'RATING_POST'				=> 'Post',
-	'RATING_TOP_FORUM'			=> 'Rating forums',
-	'RATING_TOP_POST'			=> 'Rating posts',
-	'RATING_TOP_TOPIC'			=> 'Teema reiting.',
+	'RATING_POST'				=> 'Postitus',
+	'RATING_TOP_FORUM'			=> 'Foorumite reiting',
+	'RATING_TOP_POST'			=> 'Postituste reiting',
+	'RATING_TOP_TOPIC'			=> 'Teemade reiting',
 	'RATING_TOPIC'				=> 'Teema',
-//	'RETURN_POST'				=> 'Tagasi',
 
-	'THANK'						=> 'aeg',
-	'THANK_FROM'				=> 'from',
-	'THANK_TEXT_1'				=> '<b>⚡ Lahe! </b>',
-	'THANK_TEXT_2'				=> ', lase samas vaimus edasi 👍 →',
-	'THANK_TEXT_2PL'			=> ', lase samas vaimus edasi (%dx 👍) →',
-	'THANK_POST'				=> 'Ütle "Aitäh": ',
-	'THANK_POST_SHORT'			=> 'Tänud',
-	'THANKS'					=> array(
+	'THANK'						=> 'kord',
+	'THANK_FROM'				=> 'alates',
+	'THANK_TEXT_1'				=> 'Postituse autorile ',
+	'THANK_TEXT_2'				=> ' avaldasid tänu:',
+	'THANK_TEXT_2PL'			=> ' avaldasid tänu (kokku %d):',
+	'THANK_POST'				=> 'Täna postituse autorit: ',
+	'THANK_POST_SHORT'			=> 'Tänan',
+	'THANKS'					=> [
 		1	=> '%d kord',
 		2	=> '%d korda',
-	),
+	],
 	'THANKS_BACK'				=> 'Tagasi',
-	'THANKS_INFO_GIVE'			=> 'Sa just avaldasid oma poolehoidu.',
-	'THANKS_INFO_REMOVE'		=> 'Sinu poolehoiauavaldus on eemaldatud.',
+	'THANKS_INFO_GIVE'			=> 'Sa just tänasid postituse eest.',
+	'THANKS_INFO_REMOVE'		=> 'Sa just võtsid oma tänu tagasi.',
 	'THANKS_LIST'				=> 'Kuva/peida nimekiri',
-	'THANKS_PM_MES_GIVE'		=> 'has thanked you for the post',
-	'THANKS_PM_MES_REMOVE'		=> 'has removed thank for the post',
-	'THANKS_PM_SUBJECT_GIVE'	=> 'Thank for the post',
-	'THANKS_PM_SUBJECT_REMOVE'	=> 'Removed thank for the post',
-	'THANKS_USER'				=> 'Tänamiste nimekiri',
-
-	'THANKS_INSTALLED'			=> 'Thanks for the post',
-	'THANKS_INSTALLED_EXPLAIN'  => '<strong>CAUTION!<br />You are strongly advised to only run this installation after following the instruction on code changes to the files (or perform the installation using AutoMod)! <br />It is also strongly recommended to select Yes to Display Full Results (below)!</strong>',
-	'THANKS_CUSTOM0_FUNCTION'	=> 'Update values for the _thanks table',
-	'THANKS_CUSTOM1_FUNCTION'	=> 'Check remove module',
-	'THANKS_CUSTOM2_FUNCTION'	=> 'Check refrech cache',
-	'TOPLIST'					=> 'Tänuga postituste toplist',
-));
+	'THANKS_PM_MES_GIVE'		=> 'tänas sind postituse eest',
+	'THANKS_PM_MES_REMOVE'		=> 'eemaldas tänu postituse eest',
+	'THANKS_PM_SUBJECT_GIVE'	=> 'Tänu postituse eest',
+	'THANKS_PM_SUBJECT_REMOVE'	=> 'Tänu postituse eest on eemaldatud',
+	'THANKS_USER'				=> 'Tänude nimekiri',
+	'TOPLIST'					=> 'Postituste edetabel',
+]);
