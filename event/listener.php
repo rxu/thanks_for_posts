@@ -260,6 +260,10 @@ class listener implements EventSubscriberInterface
 			'ext_name' => 'gfksx/thanksforposts',
 			'lang_set' => 'thanks_mod',
 		];
+		$lang_set_ext[] = [
+			'ext_name' => 'gfksx/thanksforposts',
+			'lang_set' => 'thanks_stats',
+		];
 		$event['lang_set_ext'] = $lang_set_ext;
 	}
 
@@ -267,11 +271,14 @@ class listener implements EventSubscriberInterface
 	{
 		$u_thankslist = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller');
 		$u_toplist = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller');
+		$u_thanks_stats = $this->controller_helper->route('gfksx_thanksforposts_stats_controller');
 		$this->template->assign_vars([
 			'U_THANKS_LIST'			=> $u_thankslist,
 			'U_REPUT_TOPLIST'		=> $u_toplist,
+			'U_THANKS_STATS'		=> $u_thanks_stats,
 			'S_DISPLAY_THANKSLIST'	=> $this->auth->acl_get('u_viewthanks'),
 			'S_DISPLAY_TOPLIST'		=> $this->auth->acl_get('u_viewtoplist') && ($this->config['thanks_post_reput_view'] || $this->config['thanks_topic_reput_view'] || $this->config['thanks_forum_reput_view']),
+			'S_DISPLAY_THANKS_STATS'=> !empty($this->config['thanks_stats_enable']) && $this->auth->acl_get('u_viewthanksstats'),
 			'MINI_THANKS_IMG'		=> $this->user->img('icon_mini_thanks', $this->language->lang('GRATITUDES')),
 			'MINI_TOPLIST_IMG'		=> $this->user->img('icon_mini_toplist', $this->language->lang('TOPLIST')),
 			'THANKS_ICON'			=> $this->helper->get_thanks_icon(false),
@@ -323,6 +330,7 @@ class listener implements EventSubscriberInterface
 			'm_thanks'		=> ['lang' => 'ACL_M_THANKS', 'cat' => 'misc'],
 			'u_viewthanks'	=> ['lang' => 'ACL_U_VIEWTHANKS', 'cat' => 'misc'],
 			'u_viewtoplist'	=> ['lang' => 'ACL_U_VIEWTOPLIST', 'cat' => 'misc'],
+			'u_viewthanksstats'	=> ['lang' => 'ACL_U_VIEWTHANKSSTATS', 'cat' => 'misc'],
 		]);
 		$event['permissions'] = $permissions;
 	}

@@ -85,6 +85,31 @@ services:
             - '%tables.thanks%'
             - '%tables.users%'
             - '%tables.posts%'
+    gfksx.thanksforposts.core.statistics:
+        class: gfksx\thanksforposts\core\statistics
+        arguments:
+            - '@config'
+            - '@dbal.conn'
+            - '%tables.thanks%'
+            - '%tables.thanks_stats%'
+            - '%tables.users%'
+            - '%tables.posts%'
+            - '%tables.topics%'
+            - '%tables.forums%'
+    gfksx.thanksforposts.controller.statistics:
+        class: gfksx\thanksforposts\controller\statistics
+        arguments:
+            - '@config'
+            - '@auth'
+            - '@template'
+            - '@user'
+            - '@language'
+            - '@request'
+            - '@controller.helper'
+            - '@user_loader'
+            - '@gfksx.thanksforposts.core.statistics'
+            - '%core.root_path%'
+            - '%core.php_ext%'
     gfksx.thanksforposts.notification.type.thanks:
         class: gfksx\thanksforposts\notification\thanks
         shared: false

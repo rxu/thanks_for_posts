@@ -1,0 +1,413 @@
+{% INCLUDE 'overall_header.html' %}
+
+<h2 class="solo">{{ lang('THANKS_STATS') }}</h2>
+<p class="thanks-stats-intro">{{ lang('THANKS_STATS_EXPLAIN') }}</p>
+
+<div class="thanks-stats-period">
+	<span class="thanks-stats-period-label">{{ lang('THANKS_STATS_PERIOD') }}{{ lang('COLON') }}</span>
+	<a href="{{ U_PERIOD_7 }}" class="button{% if S_PERIOD_7 %} button1{% endif %}">{{ lang('THANKS_STATS_PERIOD_7') }}</a>
+	<a href="{{ U_PERIOD_30 }}" class="button{% if S_PERIOD_30 %} button1{% endif %}">{{ lang('THANKS_STATS_PERIOD_30') }}</a>
+	<a href="{{ U_PERIOD_90 }}" class="button{% if S_PERIOD_90 %} button1{% endif %}">{{ lang('THANKS_STATS_PERIOD_90') }}</a>
+	<a href="{{ U_PERIOD_365 }}" class="button{% if S_PERIOD_365 %} button1{% endif %}">{{ lang('THANKS_STATS_PERIOD_365') }}</a>
+	<a href="{{ U_PERIOD_ALL }}" class="button{% if S_PERIOD_ALL %} button1{% endif %}">{{ lang('THANKS_STATS_PERIOD_ALL') }}</a>
+</div>
+
+{% if S_THANKS_STATS_BASIC %}
+<div class="notice thanks-stats-notice">
+	{% if S_IS_LOGGED_IN %}
+		{{ lang('THANKS_STATS_BASIC_NOTICE_LOGGED') }}
+	{% else %}
+		{{ lang('THANKS_STATS_BASIC_NOTICE') }} <a href="{{ U_LOGIN }}">{{ lang('LOGIN') }}</a>
+	{% endif %}
+</div>
+{% endif %}
+
+{% if S_HAS_DATA %}
+<div class="thanks-stats-kpi">
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ PERIOD_THANKS }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_TOTAL') }}</div>
+		{% if S_HAS_GROWTH %}
+		<div class="thanks-stats-growth{% if S_GROWTH_UP %} is-up{% elseif S_GROWTH_DOWN %} is-down{% endif %}">{{ GROWTH }} <span>{{ lang('THANKS_STATS_GROWTH') }}</span></div>
+		{% endif %}
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ PERIOD_GIVERS }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_GIVERS') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ PERIOD_RECEIVERS }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_RECEIVERS') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ PERIOD_PER_DAY }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_PER_DAY') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ TOTAL_THANKS }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_TOTAL_ALL') }}</div>
+	</div>
+</div>
+
+{% if S_HAS_UNKNOWN_TIME %}
+<p class="thanks-stats-note">{{ lang('THANKS_STATS_UNKNOWN_TIME', UNKNOWN_TIME) }}</p>
+{% endif %}
+
+{% if S_HAS_PERIOD_DATA %}
+<h3 class="solo">{{ lang('THANKS_STATS_RHYTHM') }}</h3>
+<div class="thanks-stats-chart">
+	{% for row in loops.stats_series %}
+	<div class="thanks-stats-chart-col" title="{{ row.TITLE }}" aria-label="{{ row.TITLE }}">
+		<div class="thanks-stats-chart-bar-wrap">
+			<div class="thanks-stats-chart-bar" style="height: {{ row.HEIGHT }}%;"></div>
+		</div>
+		{% if row.S_SHOW_LABEL %}<span class="thanks-stats-chart-label">{{ row.LABEL }}</span>{% endif %}
+	</div>
+	{% endfor %}
+</div>
+
+<div class="thanks-stats-weekday">
+	{% for row in loops.stats_weekday %}
+	<div class="thanks-stats-weekday-row">
+		<span class="thanks-stats-weekday-label">{{ row.LABEL }}</span>
+		<span class="thanks-stats-weekday-bar"><span style="width: {{ row.HEIGHT }}%;"></span></span>
+		<span class="thanks-stats-weekday-count">{{ row.COUNT }}</span>
+	</div>
+	{% endfor %}
+</div>
+{% else %}
+<div class="notice">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</div>
+{% endif %}
+
+<div class="thanks-stats-columns">
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_TOP_RECEIVERS') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('RANK') }}</th>
+							<th class="name">{{ lang('USERNAME') }}</th>
+							<th class="posts">{{ lang('RECEIVED') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_UNIQUE_THANKERS') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_top_receivers %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td>{{ row.RANK }}</td>
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.COUNT }}</td>
+							<td class="posts">{{ row.UNIQUE }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="4">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_TOP_GIVERS') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('RANK') }}</th>
+							<th class="name">{{ lang('USERNAME') }}</th>
+							<th class="posts">{{ lang('GIVEN') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_UNIQUE_AUTHORS') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_top_givers %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td>{{ row.RANK }}</td>
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.COUNT }}</td>
+							<td class="posts">{{ row.UNIQUE }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="4">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+{% if S_FULL_STATS %}
+<div class="thanks-stats-columns">
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_MUTUAL') }}</h3>
+		<p class="thanks-stats-summary">
+			{{ lang('THANKS_STATS_MUTUAL_RATE') }}{{ lang('COLON') }} <strong>{{ MUTUAL_RATE }}</strong>
+			<span class="thanks-stats-muted">({{ MUTUAL_PAIRS }} / {{ MUTUAL_TOTAL }})</span>
+		</p>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('USERNAME') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_MUTUAL_PARTNERS') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_mutual_users %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.PARTNERS }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="2">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_RETURNING') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('AUTHOR') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_RETURNING_COUNT') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_RETURNING_RATE') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_returning %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.RETURNING }} / {{ row.TOTAL }}</td>
+							<td class="posts">{{ row.RATE }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="3">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="thanks-stats-columns">
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_RISING') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('USERNAME') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_GROWTH_CURRENT') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_GROWTH_PREVIOUS') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_GROWTH_DELTA') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_rising %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.CURRENT }}</td>
+							<td class="posts">{{ row.PREVIOUS }}</td>
+							<td class="posts{% if row.S_UP %} thanks-stats-up{% elseif row.S_DOWN %} thanks-stats-down{% endif %}">{{ row.DELTA }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="4">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_NEWCOMERS') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('USERNAME') }}</th>
+							<th class="posts">{{ lang('RECEIVED') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_newcomers %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td><a href="{{ row.U_PROFILE }}">{{ row.USERNAME_FULL }}</a></td>
+							<td class="posts">{{ row.COUNT }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="2">{{ lang('THANKS_STATS_NO_PERIOD_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+{% endif %}
+
+<h3 class="solo">{{ lang('THANKS_STATS_DISTRIBUTION') }}</h3>
+<div class="thanks-stats-distribution">
+	{% for row in loops.stats_distribution %}
+	<div class="thanks-stats-distribution-row">
+		<span class="thanks-stats-distribution-label">{{ row.LABEL }}</span>
+		<span class="thanks-stats-distribution-bar"><span style="width: {{ row.HEIGHT }}%;"></span></span>
+		<span class="thanks-stats-distribution-count">{{ row.COUNT }}</span>
+		<span class="thanks-stats-distribution-percent">{{ row.PERCENT }}</span>
+	</div>
+	{% endfor %}
+</div>
+
+<div class="thanks-stats-stats">
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MEDIAN }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MEDIAN') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ P90 }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_P90') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ TOP10_SHARE }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_TOP10') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ AVERAGE }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_AVERAGE') }}</div>
+	</div>
+</div>
+
+<div class="thanks-stats-clubs">
+	{% for row in loops.stats_clubs %}
+	<div class="thanks-stats-club">
+		<span class="thanks-stats-club-label">{{ row.LABEL }}</span>
+		<span class="thanks-stats-club-count">{{ row.COUNT }}</span>
+	</div>
+	{% endfor %}
+</div>
+
+<div class="thanks-stats-columns">
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_RECORDS') }}</h3>
+		<ul class="thanks-stats-records">
+			{% if S_HAS_BEST_DAY %}
+			<li><span>{{ lang('THANKS_STATS_BEST_DAY') }}</span><strong>{{ BEST_DAY_DATE }} ({{ BEST_DAY_COUNT }})</strong></li>
+			{% endif %}
+			{% if S_HAS_BEST_HOUR %}
+			<li><span>{{ lang('THANKS_STATS_BEST_HOUR') }}</span><strong>{{ BEST_HOUR }} ({{ BEST_HOUR_COUNT }})</strong></li>
+			{% endif %}
+			{% if S_HAS_BEST_POST %}
+			<li><span>{{ lang('THANKS_STATS_BEST_POST') }}</span><strong><a href="{{ U_BEST_POST }}">{{ BEST_POST_SUBJECT }}</a> ({{ BEST_POST_COUNT }})</strong></li>
+			{% endif %}
+			{% if S_HAS_BEST_TOPIC %}
+			<li><span>{{ lang('THANKS_STATS_BEST_TOPIC') }}</span><strong><a href="{{ U_BEST_TOPIC }}">{{ BEST_TOPIC_TITLE }}</a> ({{ BEST_TOPIC_COUNT }})</strong></li>
+			{% endif %}
+			{% if S_HAS_FIRST_THANKS %}
+			<li><span>{{ lang('THANKS_STATS_FIRST_THANKS') }}</span><strong>{{ FIRST_THANKS_DATE }}</strong></li>
+			{% endif %}
+			{% if S_HAS_LAST_THANKS %}
+			<li><span>{{ lang('THANKS_STATS_LAST_THANKS') }}</span><strong>{{ LAST_THANKS_DATE }}</strong></li>
+			{% endif %}
+		</ul>
+	</div>
+
+	<div class="thanks-stats-panel">
+		<h3 class="solo">{{ lang('THANKS_STATS_FORUMS') }}</h3>
+		<div class="forumbg">
+			<div class="inner">
+				<table class="table1">
+					<thead>
+						<tr>
+							<th class="name">{{ lang('FORUM') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_FORUM_COUNT') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_GIVERS_SHORT') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_RECEIVERS_SHORT') }}</th>
+							<th class="posts">{{ lang('THANKS_STATS_FORUM_SHARE') }}</th>
+						</tr>
+					</thead>
+					<tbody>
+					{% for row in loops.stats_forums %}
+						<tr class="{% if row.S_ROW_COUNT is even %}bg1{% else %}bg2{% endif %}">
+							<td>{% if row.S_HAS_LINK %}<a href="{{ row.U_VIEW_FORUM }}">{{ row.FORUM_NAME }}</a>{% else %}{{ row.FORUM_NAME }}{% endif %}</td>
+							<td class="posts">{{ row.COUNT }}</td>
+							<td class="posts">{{ row.GIVERS }}</td>
+							<td class="posts">{{ row.RECEIVERS }}</td>
+							<td class="posts">{{ row.PERCENT }}</td>
+						</tr>
+					{% else %}
+						<tr class="bg1"><td colspan="5">{{ lang('THANKS_STATS_NO_DATA') }}</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+</div>
+
+{% if S_HAS_PERSONAL %}
+<h3 class="solo">{{ lang('THANKS_STATS_PERSONAL') }}</h3>
+<div class="thanks-stats-personal">
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_PERIOD_RECEIVED }} / {{ MY_PERIOD_GIVEN }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_PERIOD') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_RECEIVED }} / {{ MY_GIVEN }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_TOTAL') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_RANK }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_RANK') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_PERCENTILE }}%</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_PERCENTILE') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_MUTUAL }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_MUTUAL') }}</div>
+	</div>
+	<div class="thanks-stats-card">
+		<div class="thanks-stats-value">{{ MY_BEST_STREAK }}</div>
+		<div class="thanks-stats-label">{{ lang('THANKS_STATS_MY_STREAK') }}</div>
+	</div>
+</div>
+
+<ul class="thanks-stats-records">
+	{% if S_HAS_MY_TOP_POST %}
+	<li><span>{{ lang('THANKS_STATS_MY_TOP_POST') }}</span><strong><a href="{{ U_MY_TOP_POST }}">{{ MY_TOP_POST_SUBJECT }}</a> ({{ MY_TOP_POST_COUNT }})</strong></li>
+	{% endif %}
+	{% if S_HAS_MY_TOP_FORUM %}
+	<li><span>{{ lang('THANKS_STATS_MY_TOP_FORUM') }}</span><strong>{% if U_MY_TOP_FORUM %}<a href="{{ U_MY_TOP_FORUM }}">{{ MY_TOP_FORUM_NAME }}</a>{% else %}{{ MY_TOP_FORUM_NAME }}{% endif %} ({{ MY_TOP_FORUM_COUNT }})</strong></li>
+	{% endif %}
+	{% if S_HAS_MY_TOP_GIVER %}
+	<li><span>{{ lang('THANKS_STATS_MY_TOP_GIVER') }}</span><strong><a href="{{ U_MY_TOP_GIVER }}">{{ MY_TOP_GIVER_FULL }}</a> ({{ MY_TOP_GIVER_COUNT }})</strong></li>
+	{% endif %}
+	{% if S_HAS_MY_TOP_AUTHOR %}
+	<li><span>{{ lang('THANKS_STATS_MY_TOP_AUTHOR') }}</span><strong><a href="{{ U_MY_TOP_AUTHOR }}">{{ MY_TOP_AUTHOR_FULL }}</a> ({{ MY_TOP_AUTHOR_COUNT }})</strong></li>
+	{% endif %}
+</ul>
+{% endif %}
+
+{% else %}
+<div class="notice">{{ lang('THANKS_STATS_NO_DATA') }}</div>
+{% endif %}
+
+{% INCLUDE 'jumpbox.html' %}
+
+{% INCLUDE 'overall_footer.html' %}

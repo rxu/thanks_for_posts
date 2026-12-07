@@ -2,6 +2,10 @@
 
 <h2 class="solo">{{ lang('TOPLIST') }}</h2>
 
+{% if S_DISPLAY_THANKS_STATS %}
+<p class="thanks-stats-link"><a class="button" href="{{ U_THANKS_STATS }}">{{ lang('THANKS_STATS') }}</a></p>
+{% endif %}
+
 {% if loops.pagination|length %}
 <div class="action-bar bar-top">
 	<div class="pagination">

@@ -49,3 +49,7 @@ gfksx_thanksforposts_toplist_controller:
         start: \d+
         topic_id: \d+
         return_chars: \d+
+
+gfksx_thanksforposts_stats_controller:
+    path: /thanksstats
+    defaults: { _controller: gfksx.thanksforposts.controller.statistics:main }

@@ -40,4 +40,5 @@ $lang = array_merge($lang, [
 	'ACL_M_THANKS' 						=> 'Saab tänude nimekirja tühjendada',
 	'ACL_U_VIEWTHANKS' 					=> 'Saab vaadata kõiki tänusid',
 	'ACL_U_VIEWTOPLIST'					=> 'Saab vaadata edetabelit',
+	'ACL_U_VIEWTHANKSSTATS'				=> 'Saab vaadata tänude statistikat',
 ]);

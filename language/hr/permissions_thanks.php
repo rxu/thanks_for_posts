@@ -39,4 +39,5 @@ $lang = array_merge($lang, [
 	'ACL_M_THANKS' 						=> 'Možeš obrisati listu zahvala',
 	'ACL_U_VIEWTHANKS' 					=> 'Možeš vidjeti listu svih zahvala',
 	'ACL_U_VIEWTOPLIST'					=> 'Možeš vidjeti toplistu',
+	'ACL_U_VIEWTHANKSSTATS'				=> 'Može vidjeti statistiku zahvala',
 ]);

@@ -672,3 +672,297 @@ body.thanks-modal-open {
 	}
 }
 
+
+/* Thanks statistics page */
+
+.thanks-stats-intro {
+	margin-bottom: 15px;
+	color: #666666;
+}
+
+.thanks-stats-period {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 15px;
+}
+
+.thanks-stats-period-label {
+	margin-right: 4px;
+}
+
+.thanks-stats-kpi,
+.thanks-stats-stats,
+.thanks-stats-personal {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+	margin: 15px 0;
+}
+
+.thanks-stats-card {
+	padding: 12px;
+	border: 1px solid #d9d9d9;
+	border-radius: 5px;
+	background: #ffffff;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+	text-align: center;
+}
+
+.thanks-stats-value {
+	color: #105289;
+	font-size: 1.6em;
+	font-weight: bold;
+	line-height: 1.1;
+}
+
+.thanks-stats-label {
+	margin-top: 4px;
+	color: #666666;
+	font-size: 0.9em;
+}
+
+.thanks-stats-growth {
+	margin-top: 6px;
+	font-size: 0.85em;
+}
+
+.thanks-stats-growth.is-up {
+	color: #2e7d32;
+}
+
+.thanks-stats-growth.is-down {
+	color: #c0392b;
+}
+
+.thanks-stats-growth span {
+	color: #666666;
+	font-weight: normal;
+}
+
+.thanks-stats-note {
+	color: #777777;
+	font-size: 0.9em;
+}
+
+.thanks-stats-chart {
+	display: flex;
+	align-items: flex-end;
+	gap: 2px;
+	height: 180px;
+	padding: 10px 5px 0;
+	border-bottom: 1px solid #cccccc;
+	overflow-x: auto;
+}
+
+.thanks-stats-chart-col {
+	display: flex;
+	flex: 1 0 8px;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 8px;
+	height: 100%;
+}
+
+.thanks-stats-chart-bar-wrap {
+	display: flex;
+	align-items: flex-end;
+	width: 100%;
+	height: 100%;
+}
+
+.thanks-stats-chart-bar {
+	width: 100%;
+	min-height: 1px;
+	border-radius: 2px 2px 0 0;
+	background: linear-gradient(#4a9bd1, #105289);
+}
+
+.thanks-stats-chart-label {
+	margin-top: 2px;
+	color: #777777;
+	font-size: 9px;
+	white-space: nowrap;
+	transform: rotate(-45deg);
+	transform-origin: top left;
+}
+
+.thanks-stats-weekday {
+	margin: 15px 0;
+}
+
+.thanks-stats-weekday-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 3px 0;
+}
+
+.thanks-stats-weekday-label {
+	flex: 0 0 110px;
+}
+
+.thanks-stats-weekday-bar {
+	flex: 1;
+	height: 12px;
+	border-radius: 999px;
+	background: #e9e9e9;
+	overflow: hidden;
+}
+
+.thanks-stats-weekday-bar span {
+	display: block;
+	height: 100%;
+	background: #4a9bd1;
+}
+
+.thanks-stats-weekday-count {
+	flex: 0 0 50px;
+	color: #666666;
+	text-align: right;
+}
+
+.thanks-stats-columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 15px;
+	margin: 15px 0;
+}
+
+.thanks-stats-panel {
+	min-width: 0;
+}
+
+.thanks-stats-panel .forumbg {
+	margin-top: 0;
+}
+
+.thanks-stats-summary {
+	margin: 0 0 8px;
+}
+
+.thanks-stats-muted {
+	color: #777777;
+}
+
+.thanks-stats-distribution {
+	margin: 10px 0 15px;
+}
+
+.thanks-stats-distribution-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 4px 0;
+}
+
+.thanks-stats-distribution-label {
+	flex: 0 0 70px;
+	text-align: right;
+}
+
+.thanks-stats-distribution-bar {
+	flex: 1;
+	height: 14px;
+	border-radius: 999px;
+	background: #e9e9e9;
+	overflow: hidden;
+}
+
+.thanks-stats-distribution-bar span {
+	display: block;
+	height: 100%;
+	background: #4a9bd1;
+}
+
+.thanks-stats-distribution-count {
+	flex: 0 0 60px;
+	text-align: right;
+}
+
+.thanks-stats-distribution-percent {
+	flex: 0 0 55px;
+	color: #777777;
+	text-align: right;
+}
+
+.thanks-stats-clubs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 10px 0 15px;
+}
+
+.thanks-stats-club {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border: 1px solid #d9d9d9;
+	border-radius: 999px;
+	background: #ffffff;
+}
+
+.thanks-stats-club-count {
+	color: #105289;
+	font-weight: bold;
+}
+
+.thanks-stats-records {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.thanks-stats-records li {
+	display: flex;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 6px 0;
+	border-bottom: 1px solid #eeeeee;
+}
+
+.thanks-stats-records li:last-child {
+	border-bottom: 0;
+}
+
+.thanks-stats-records span {
+	color: #666666;
+}
+
+.thanks-stats-records strong {
+	text-align: right;
+}
+
+.thanks-stats-up {
+	color: #2e7d32;
+}
+
+.thanks-stats-down {
+	color: #c0392b;
+}
+
+.thanks-stats-notice {
+	margin-bottom: 15px;
+}
+
+@media (max-width: 700px) {
+	.thanks-stats-weekday-label {
+		flex-basis: 80px;
+	}
+
+	.thanks-stats-distribution-label {
+		flex-basis: 55px;
+		font-size: 0.9em;
+	}
+
+	.thanks-stats-chart {
+		height: 140px;
+	}
+}
+
+.thanks-stats-link {
+	margin-bottom: 10px;
+}

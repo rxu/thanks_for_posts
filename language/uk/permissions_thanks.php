@@ -40,4 +40,5 @@ $lang = array_merge($lang, [
 	'ACL_M_THANKS' 						=> 'Може очищати список подяк',
 	'ACL_U_VIEWTHANKS' 					=> 'Може переглядати лист всіх подяк',
 	'ACL_U_VIEWTOPLIST'					=> 'Може переглядати топ лист',
+	'ACL_U_VIEWTHANKSSTATS'				=> 'Може переглядати статистику подяк',
 ]);

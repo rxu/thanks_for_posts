@@ -41,4 +41,5 @@ $lang = array_merge($lang, [
 	'ACL_M_THANKS' 						=> 'Kan nulstille syntes godt om listen',
 	'ACL_U_VIEWTHANKS' 					=> 'Kan se listen med alle syntes godt om',
 	'ACL_U_VIEWTOPLIST'					=> 'Kan se topscore listen',
+	'ACL_U_VIEWTHANKSSTATS'				=> 'Kan se takstatistik',
 ]);

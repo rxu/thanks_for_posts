@@ -2,6 +2,10 @@
 
 <h2 class="solo">{{ PAGE_TITLE }}</h2>
 
+{% if S_DISPLAY_THANKS_STATS %}
+<p class="thanks-stats-link"><a class="button" href="{{ U_THANKS_STATS }}">{{ lang('THANKS_STATS') }}</a></p>
+{% endif %}
+
 {% if loops.pagination|length or TOTAL_USERS > 0 %}
 	<div class="action-bar bar-top">
 		<div class="pagination">

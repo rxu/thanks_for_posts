@@ -40,4 +40,5 @@ $lang = array_merge($lang, [
 	'ACL_M_THANKS' 						=> 'Pode eliminar os agradecimentos da lista',
 	'ACL_U_VIEWTHANKS' 					=> 'Pode ver a lista de todos os agradecimentos',
 	'ACL_U_VIEWTOPLIST'					=> 'Pode ver a Toplist',
+	'ACL_U_VIEWTHANKSSTATS'				=> 'Pode ver as estatísticas de agradecimentos',
 ]);
