@@ -1443,6 +1443,167 @@ class helper
 		$this->invalidate_thanks_cache();
 	}
 
+	/**
+	 * Update thanks data when topics are moved to another forum.
+	 *
+	 * The thanks table is added to the core update list so all thanks rows of
+	 * the moved topics get the new forum_id together with the topics and posts.
+	 * Counters are transferred before that bulk update runs.
+	 *
+	 * @param array $topic_ids Moved topic IDs
+	 * @param int   $forum_id  Target forum ID
+	 * @param array $table_ary Tables updated by move_topics()
+	 * @return array
+	 */
+	public function move_topic_thanks($topic_ids, $forum_id, $table_ary)
+	{
+		$topic_ids = array_values(array_filter(array_map('intval', (array) $topic_ids)));
+		$forum_id = (int) $forum_id;
+
+		if (!count($topic_ids) || !$forum_id)
+		{
+			return $table_ary;
+		}
+
+		if (!in_array($this->thanks_table, $table_ary, true))
+		{
+			$table_ary[] = $this->thanks_table;
+		}
+
+		$this->transfer_thanks_stats($this->db->sql_in_set('topic_id', $topic_ids), $forum_id);
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->cache->destroy('sql', $this->thanks_stats_table);
+		$this->invalidate_thanks_cache();
+
+		return $table_ary;
+	}
+
+	/**
+	 * Update thanks data when posts are moved to another topic/forum.
+	 *
+	 * @param array $post_ids Moved post IDs
+	 * @param int   $topic_id Target topic ID
+	 * @param int   $forum_id Target forum ID
+	 * @return void
+	 */
+	public function move_post_thanks($post_ids, $topic_id, $forum_id)
+	{
+		$post_ids = array_values(array_filter(array_map('intval', (array) $post_ids)));
+		$topic_id = (int) $topic_id;
+		$forum_id = (int) $forum_id;
+
+		if (!count($post_ids) || !$topic_id || !$forum_id)
+		{
+			return;
+		}
+
+		$where_sql = $this->db->sql_in_set('post_id', $post_ids);
+
+		$this->db->sql_transaction('begin');
+		$this->transfer_thanks_stats($where_sql, $forum_id);
+
+		$sql = 'UPDATE ' . $this->thanks_table . '
+			SET forum_id = ' . $forum_id . ', topic_id = ' . $topic_id . '
+			WHERE ' . $where_sql;
+		$this->db->sql_query($sql);
+
+		$this->db->sql_transaction('commit');
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->cache->destroy('sql', $this->thanks_stats_table);
+		$this->invalidate_thanks_cache();
+	}
+
+	/**
+	 * Remove thanks rows and stats of deleted users and adjust other counters.
+	 *
+	 * @param array $user_ids Deleted user IDs
+	 * @return void
+	 */
+	public function delete_user_thanks($user_ids)
+	{
+		$user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+
+		if (!count($user_ids))
+		{
+			return;
+		}
+
+		$poster_in_sql = $this->db->sql_in_set('poster_id', $user_ids);
+		$user_in_sql = $this->db->sql_in_set('user_id', $user_ids);
+
+		$this->db->sql_transaction('begin');
+		$this->delete_thanks_with_stats('(' . $poster_in_sql . ' OR ' . $user_in_sql . ')');
+
+		$sql = 'DELETE FROM ' . $this->thanks_stats_table . '
+			WHERE ' . $user_in_sql;
+		$this->db->sql_query($sql);
+
+		$this->db->sql_transaction('commit');
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->cache->destroy('sql', $this->thanks_stats_table);
+		$this->invalidate_thanks_cache();
+	}
+
+	/**
+	 * Transfer received/given counters to the target forum for matching rows.
+	 *
+	 * Rows already pointing to the target forum (e.g. posts merged within the
+	 * same forum) do not change counters.
+	 *
+	 * @param string $where_sql    Condition selecting thanks rows to inspect
+	 * @param int    $new_forum_id Target forum ID
+	 * @return void
+	 */
+	protected function transfer_thanks_stats($where_sql, $new_forum_id)
+	{
+		$new_forum_id = (int) $new_forum_id;
+
+		$sql = 'SELECT poster_id, user_id, forum_id, COUNT(*) AS thanks_count
+			FROM ' . $this->thanks_table . '
+			WHERE ' . $where_sql . '
+			GROUP BY poster_id, user_id, forum_id';
+		$result = $this->db->sql_query($sql);
+
+		$received_changes = $given_changes = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$old_forum_id = (int) $row['forum_id'];
+			if ($old_forum_id === $new_forum_id)
+			{
+				continue;
+			}
+
+			$thanks_count = (int) $row['thanks_count'];
+			$poster_id = (int) $row['poster_id'];
+			$user_id = (int) $row['user_id'];
+
+			$received_changes[$poster_id][$old_forum_id] = ($received_changes[$poster_id][$old_forum_id] ?? 0) + $thanks_count;
+			$given_changes[$user_id][$old_forum_id] = ($given_changes[$user_id][$old_forum_id] ?? 0) + $thanks_count;
+		}
+		$this->db->sql_freeresult($result);
+
+		foreach ($received_changes as $user_id => $forums)
+		{
+			foreach ($forums as $old_forum_id => $thanks_count)
+			{
+				$this->adjust_thanks_stats($user_id, $old_forum_id, -$thanks_count, 0);
+				$this->adjust_thanks_stats($user_id, $new_forum_id, $thanks_count, 0);
+			}
+		}
+
+		foreach ($given_changes as $user_id => $forums)
+		{
+			foreach ($forums as $old_forum_id => $thanks_count)
+			{
+				$this->adjust_thanks_stats($user_id, $old_forum_id, 0, -$thanks_count);
+				$this->adjust_thanks_stats($user_id, $new_forum_id, 0, $thanks_count);
+			}
+		}
+	}
+
 	// Create an array of all thanks info
 	public function array_all_thanks($post_list, $forum_id)
 	{
