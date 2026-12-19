@@ -111,6 +111,9 @@ class listener implements EventSubscriberInterface
 			'core.index_modify_page_title'				=> 'get_thanks_list',
 			'core.memberlist_view_profile'				=> 'memberlist_viewprofile',
 			'core.delete_posts_in_transaction'			=> 'delete_post_thanks',
+			'core.move_topics_before_query'				=> 'move_topics_before_query',
+			'core.move_posts_after'						=> 'move_posts_after',
+			'core.delete_user_after'					=> 'delete_user_after',
 			'core.viewforum_modify_topicrow'			=> 'viewforum_output_topics_reput',
 			'core.viewforum_modify_topics_data'			=> 'viewforum_get_topics_reput',
 			// Set lower priority for the case another ext want to change $post_list first
@@ -163,6 +166,22 @@ class listener implements EventSubscriberInterface
 	{
 		$post_ids = $event['post_ids'];
 		$this->helper->delete_post_thanks($post_ids);
+	}
+
+	public function move_topics_before_query($event)
+	{
+		$event['table_ary'] = $this->helper->move_topic_thanks($event['topic_ids'], (int) $event['forum_id'], $event['table_ary']);
+	}
+
+	public function move_posts_after($event)
+	{
+		$forum_id = isset($event['forum_row']['forum_id']) ? (int) $event['forum_row']['forum_id'] : 0;
+		$this->helper->move_post_thanks($event['post_ids'], (int) $event['topic_id'], $forum_id);
+	}
+
+	public function delete_user_after($event)
+	{
+		$this->helper->delete_user_thanks($event['user_ids']);
 	}
 
 	public function viewforum_get_topics_reput($event)
