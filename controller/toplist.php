@@ -143,8 +143,6 @@ class toplist
 		$topic_id = $this->request->variable('t', 0);
 		$return_chars = $this->request->variable('ch', ($topic_id) ? -1 : 300);
 		$rowset = $user_list = [];
-		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true));
-		$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : false;
 		$pagination_url = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller', ['mode' => $mode]);
 
 		if (!$this->auth->acl_gets('u_viewtoplist'))
@@ -156,6 +154,7 @@ class toplist
 			login_box('', $this->language->lang('RATING_LOGIN_EXPLAIN'));
 		}
 
+		$ex_fid_ary = $this->gfksx_helper->get_excluded_forum_ids();
 		$notoplist = true;
 		$start	= $this->request->variable('start', 0);
 		$max_post_thanks = $this->config['thanks_post_reput_view'] ? $this->gfksx_helper->get_max_post_thanks() : 1;
@@ -165,9 +164,10 @@ class toplist
 		switch ($mode)
 		{
 				case 'post':
-					$sql = 'SELECT COUNT(DISTINCT post_id) as total_post_count
-						FROM ' . $this->thanks_table .'
-						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+					$sql = 'SELECT COUNT(DISTINCT p.post_id) AS total_post_count
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.');
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
 					$this->db->sql_freeresult($result);
@@ -177,9 +177,10 @@ class toplist
 				break;
 
 				case 'topic':
-					$sql = 'SELECT COUNT(DISTINCT topic_id) as total_topic_count
-						FROM ' . $this->thanks_table .'
-						WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+					$sql = 'SELECT COUNT(DISTINCT tt.topic_id) AS total_topic_count
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+						WHERE ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_topic_count');
 					$this->db->sql_freeresult($result);
@@ -189,9 +190,11 @@ class toplist
 				break;
 
 				case 'forum':
-					$sql = 'SELECT COUNT(DISTINCT forum_id) as total_forum_count
-						FROM ' . $this->thanks_table .'
-						WHERE forum_id <> 0 AND ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true);
+					$sql = 'SELECT COUNT(DISTINCT t.forum_id) AS total_forum_count
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->forums_table . ' f ON f.forum_id = t.forum_id
+						WHERE t.forum_id <> 0
+							AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true);
 					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_forum_count');
 					$this->db->sql_freeresult($result);
@@ -212,13 +215,11 @@ class toplist
 		{
 			$end = ($full_post_rating) ?  $this->config['topics_per_page'] : $this->config['thanks_number_row_reput'];
 
-			// Aggregate thanks per post first. Joining posts and users before the
-			// GROUP BY would make the database sort the whole thanks table; the
-			// post and author data is fetched for the current page below instead.
+			// Aggregate thanks per post over existing, visible posts.
 			$sql_p_array = [
 				'SELECT'	=> 't.post_id, COUNT(*) AS post_thanks',
-				'FROM'		=> [$this->thanks_table => 't'],
-				'WHERE'		=> '(' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
+				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
+				'WHERE'		=> 't.post_id = p.post_id AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.'),
 				'GROUP_BY'	=> 't.post_id',
 				'ORDER_BY'	=> 'post_thanks DESC',
 			];
@@ -303,6 +304,11 @@ class toplist
 
 				foreach ($rowset as $row)
 				{
+					if (!array_key_exists('forum_id', $row))
+					{
+						continue;
+					}
+
 					$this->template->assign_block_vars('toppostrow', array_merge([
 						'MESSAGE'					=> $this->auth->acl_get('f_read', $row['forum_id']) ? $row['post_text'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 						'POST_DATE'					=> !empty($row['post_time']) ? $this->user->format_date($row['post_time']) : '',
@@ -323,13 +329,12 @@ class toplist
 		{
 			$end = ($full_topic_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
-			// Aggregate thanks per topic, without joining topics or users first:
-			// neither join filters rows, and the topic data is loaded below.
+			// Aggregate thanks per topic over existing, visible topics.
 			$sql_t_array = [
-				'SELECT'	=> 'f.topic_id, COUNT(*) AS topic_thanks',
-				'FROM'		=> [$this->thanks_table => 'f'],
-				'WHERE'		=> '(' . $this->db->sql_in_set('f.forum_id', $ex_fid_ary, true) . ' OR f.forum_id = 0)',
-				'GROUP_BY'	=> 'f.topic_id',
+				'SELECT'	=> 'tt.topic_id, COUNT(*) AS topic_thanks',
+				'FROM'		=> [$this->thanks_table => 't', TOPICS_TABLE => 'tt'],
+				'WHERE'		=> 't.topic_id = tt.topic_id AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
+				'GROUP_BY'	=> 'tt.topic_id',
 				'ORDER_BY'	=> 'topic_thanks DESC',
 			];
 
@@ -377,6 +382,11 @@ class toplist
 
 				foreach ($rowset as $row)
 				{
+					if (!array_key_exists('forum_id', $row))
+					{
+						continue;
+					}
+
 					// Get folder img, topic status/type related information
 					$folder_img = $folder_alt = $topic_type = '';
 					if (!function_exists('topic_status'))
@@ -409,16 +419,11 @@ class toplist
 			$end = ($full_forum_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
 			$sql_f_array = [
-				'SELECT'	=> 'f.forum_name, f.forum_id, t.forum_id, COUNT(*) AS forum_thanks',
-				'FROM'		=> [$this->thanks_table => 't'],
-				'LEFT_JOIN' => [
-					[
-						'FROM'	=> [$this->forums_table => 'f'],
-						'ON'	=> 't.forum_id = f.forum_id',
-					],
-				],
-				'WHERE'		=> 't.forum_id <> 0 AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true),
-				'GROUP_BY'	=> 't.forum_id, f.forum_name, f.forum_id',
+				'SELECT'	=> 'f.forum_name, f.forum_id, COUNT(*) AS forum_thanks',
+				'FROM'		=> [$this->thanks_table => 't', $this->forums_table => 'f'],
+				'WHERE'		=> 't.forum_id = f.forum_id AND t.forum_id <> 0
+					AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true),
+				'GROUP_BY'	=> 'f.forum_id, f.forum_name',
 				'ORDER_BY'	=> 'forum_thanks DESC',
 			];
 

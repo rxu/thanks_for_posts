@@ -132,11 +132,9 @@ class listener implements EventSubscriberInterface
 	{
 		// Generate thankslist if required
 		$thanks_list = [];
-		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true));
-		$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : [0];
 		if ($this->config['thanks_top_number'])
 		{
-			$thanks_list = $this->helper->get_toplist_index($ex_fid_ary);
+			$thanks_list = $this->helper->get_toplist_index($this->helper->get_excluded_forum_ids());
 		}
 		$this->template->assign_vars([
 			'S_THANKS_LIST'		=> $this->config['thanks_top_number'] && !empty($thanks_list),
@@ -151,16 +149,13 @@ class listener implements EventSubscriberInterface
 		$member = $event['member'];
 		$user_id = (int) $member['user_id'];
 
-		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true));
-		$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : false;
-
 		if ($this->request->is_set('list_thanks'))
 		{
 			$this->helper->clear_list_thanks($user_id, $this->request->variable('list_thanks', ''));
 		}
 		if ($this->config['thanks_profilelist_view'])
 		{
-			$this->helper->output_thanks_memberlist($user_id, $ex_fid_ary);
+			$this->helper->output_thanks_memberlist($user_id, $this->helper->get_excluded_forum_ids());
 		}
 	}
 

@@ -172,12 +172,13 @@ class thankslist
 
 		$post_id = (int) $post_id;
 		$post = $this->helper->get_post_info($post_id);
-		$forum_id = isset($post['forum_id']) ? (int) $post['forum_id'] : 0;
 
-		if (!$post || !$this->auth->acl_get('f_read', $forum_id))
+		if (!$post || !$this->helper->can_view_post($post))
 		{
 			trigger_error($this->language->lang('THANKS_POST_NOT_FOUND'));
 		}
+
+		$forum_id = (int) $post['forum_id'];
 
 		$per_page = max(1, (int) $this->config['thanks_modal_per_page']);
 		$start = max(0, $this->request->variable('start', 0));
@@ -326,22 +327,21 @@ class thankslist
 			trigger_error($this->language->lang('NO_USER'));
 		}
 
-		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true)) ?: false;
-
 		// For "given" lists we display the users the profile owner thanked,
 		// for "received" lists the users who thanked the profile owner.
 		$listed_field = $give ? 'poster_id' : 'user_id';
 		$owner_field = $give ? 'user_id' : 'poster_id';
-		$forum_where = '(' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)';
+		$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
 
 		$per_page = max(1, (int) $this->config['thanks_modal_per_page']);
 		$start = max(0, $this->request->variable('start', 0));
 
 		$sql = 'SELECT COUNT(*) AS total_thanks
 			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
 			WHERE t.' . $owner_field . ' = ' . $user_id . '
-				AND ' . $forum_where;
+				AND ' . $visibility_sql;
 		$result = $this->db->sql_query($sql);
 		$total = (int) $this->db->sql_fetchfield('total_thanks');
 		$this->db->sql_freeresult($result);
@@ -350,9 +350,10 @@ class thankslist
 
 		$sql = 'SELECT t.' . $listed_field . ' AS listed_id, t.post_id, t.thanks_time
 			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
 			WHERE t.' . $owner_field . ' = ' . $user_id . '
-				AND ' . $forum_where . '
+				AND ' . $visibility_sql . '
 			ORDER BY t.thanks_time DESC, t.post_id DESC';
 		$result = $this->db->sql_query_limit($sql, $per_page, $start);
 
@@ -454,7 +455,6 @@ class thankslist
 		$row_number	= $total_users = 0;
 		$rows = $user_ids = $cp_row = [];
 		$sthanks = false;
-		$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true)) ?: false;
 
 		if (!$this->auth->acl_gets('u_viewthanks'))
 		{
@@ -465,6 +465,7 @@ class thankslist
 			login_box('', $this->language->lang('LOGIN_EXPLAIN_THANKS'));
 		}
 
+		$ex_fid_ary = $this->helper->get_excluded_forum_ids();
 		$top = $this->request->variable('top', 0);
 		$start = $this->request->variable('start', 0);
 		$default_key = 'e';
@@ -484,15 +485,18 @@ class thankslist
 				$per_page = $this->config['posts_per_page'];
 				$page_title = $this->language->lang('SEARCH');
 				$template_html = '@gfksx_thanksforposts/thanks_results.html';
+				$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
 
 				switch ($give)
 				{
 					case 'true':
 						$u_search = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $author_id, 'give' => 'true']);
 
-						$sql = 'SELECT COUNT(user_id) AS total_match_count
-							FROM ' . $this->thanks_table . '
-							WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0) AND user_id = ' . (int) $author_id;
+						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
+							FROM ' . $this->thanks_table . ' t
+							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							WHERE t.user_id = ' . (int) $author_id . '
+								AND ' . $visibility_sql;
 						$where = 'user_id';
 					break;
 
@@ -500,9 +504,11 @@ class thankslist
 					default:
 						$u_search = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller_user', ['mode' => 'givens', 'author_id' => $author_id, 'give' => 'false']);
 
-						$sql = 'SELECT COUNT(DISTINCT post_id) as total_match_count
-							FROM ' . $this->thanks_table . '
-							WHERE (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0) AND poster_id = ' . (int) $author_id;
+						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
+							FROM ' . $this->thanks_table . ' t
+							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							WHERE t.poster_id = ' . (int) $author_id . '
+								AND ' . $visibility_sql;
 						$where = 'poster_id';
 					break;
 				}
@@ -519,18 +525,14 @@ class thankslist
 
 					$sql_array = [
 						'SELECT'	=> 'u.username, u.user_colour, p.poster_id, p.post_id, p.topic_id, p.forum_id, p.post_time, p.post_subject, p.post_username, p.bbcode_bitfield, p.bbcode_uid, p.post_attachment, p.enable_bbcode, p.enable_smilies, p.enable_magic_url',
-						'FROM'		=> [$this->thanks_table => 't'],
+						'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
 						'LEFT_JOIN' => [
 							[
 								'FROM'	=> [$this->users_table => 'u'],
 								'ON'	=> 't.poster_id = u.user_id',
 							],
-							[
-								'FROM'	=> [$this->posts_table => 'p'],
-								'ON'	=> 't.post_id = p.post_id',
-							],
 						],
-						'WHERE'		=> '(' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0) AND t.' . $where . ' = ' . (int) $author_id,
+						'WHERE'		=> 't.post_id = p.post_id AND t.' . $where . ' = ' . (int) $author_id . ' AND ' . $visibility_sql,
 					];
 					$sql = $this->db->sql_build_query('SELECT_DISTINCT', $sql_array);
 					$result = $this->db->sql_query_limit($sql, $per_page, $start);
@@ -644,7 +646,7 @@ class thankslist
 				$page_title = $this->language->lang('THANKS_USER');
 				$template_html = 'thankslist_body.html';
 
-				$sql_forum_id_in = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+				$sql_forum_id_in = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
 				$sql = 'SELECT COUNT(DISTINCT user_id) AS total_users
 					FROM ' . $this->thanks_stats_table . '
 					WHERE ' . $sql_forum_id_in . '
@@ -696,7 +698,7 @@ class thankslist
 					$primary_received = ($sortparam == 'poster_id');
 					$stats_field = $primary_received ? 'received_count' : 'given_count';
 					$stats_field_negated = $primary_received ? 'given_count' : 'received_count';
-					$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+					$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
 
 					// Grab relevant data thanks from the materialized counters
 					$sql = 'SELECT user_id AS ' . $sortparam . ', SUM(' . $stats_field . ') AS tally

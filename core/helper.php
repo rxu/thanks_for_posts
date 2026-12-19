@@ -80,6 +80,12 @@ class helper
 	/** @var \phpbb\user_loader */
 	protected $user_loader;
 
+	/** @var \phpbb\content_visibility */
+	protected $content_visibility;
+
+	/** @var array|null Forum IDs excluded for the current request */
+	protected $excluded_forum_ids;
+
 	/** @var string phpbb_root_path */
 	protected $phpbb_root_path;
 
@@ -116,6 +122,7 @@ class helper
 	 * @param \phpbb\event\dispatcher_interface		$phpbb_dispatcher		Event dispatcher object
 	 * @param \phpbb\language\language				$language				Language object
 	 * @param \phpbb\user_loader					$user_loader			User loader object
+	 * @param \phpbb\content_visibility				$content_visibility		Content visibility object
 	 * @param string								$phpbb_root_path		phpbb_root_path
 	 * @param string								$php_ext				phpEx
 	 * @param string								$thanks_table			THANKS_TABLE
@@ -138,6 +145,7 @@ class helper
 		\phpbb\event\dispatcher_interface $phpbb_dispatcher,
 		\phpbb\language\language $language,
 		\phpbb\user_loader $user_loader,
+		\phpbb\content_visibility $content_visibility,
 		$phpbb_root_path, $php_ext, $thanks_table, $thanks_stats_table, $users_table, $posts_table, $notifications_table
 	)
 	{
@@ -153,6 +161,7 @@ class helper
 		$this->phpbb_dispatcher = $phpbb_dispatcher;
 		$this->language = $language;
 		$this->user_loader = $user_loader;
+		$this->content_visibility = $content_visibility;
 		$this->phpbb_root_path = $phpbb_root_path;
 		$this->php_ext = $php_ext;
 		$this->thanks_table = $thanks_table;
@@ -160,6 +169,83 @@ class helper
 		$this->users_table = $users_table;
 		$this->posts_table = $posts_table;
 		$this->notifications_table = $notifications_table;
+	}
+
+	/**
+	 * Return forum IDs the current user cannot read.
+	 *
+	 * Includes forums without the f_read permission and password protected
+	 * forums which have not been unlocked for the current user session.
+	 * Password checks depend on the session, so the result is cached only
+	 * for the lifetime of the current request.
+	 *
+	 * @return int[]
+	 */
+	public function get_excluded_forum_ids()
+	{
+		if ($this->excluded_forum_ids !== null)
+		{
+			return $this->excluded_forum_ids;
+		}
+
+		$excluded = array_map('intval', array_keys($this->auth->acl_getf('!f_read', true)));
+
+		$sql = 'SELECT f.forum_id, fa.forum_id AS access_forum_id
+			FROM ' . FORUMS_TABLE . ' f
+			LEFT JOIN ' . FORUMS_ACCESS_TABLE . " fa
+				ON (fa.forum_id = f.forum_id
+					AND fa.user_id = " . (int) $this->user->data['user_id'] . "
+					AND fa.session_id = '" . $this->db->sql_escape($this->user->session_id) . "')
+			WHERE f.forum_password <> ''";
+		$result = $this->db->sql_query($sql);
+
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			if (empty($row['access_forum_id']))
+			{
+				$excluded[] = (int) $row['forum_id'];
+			}
+		}
+		$this->db->sql_freeresult($result);
+
+		$this->excluded_forum_ids = array_values(array_unique($excluded));
+
+		return $this->excluded_forum_ids;
+	}
+
+	/**
+	 * Build the SQL condition limiting posts/topics to visible ones.
+	 *
+	 * @param string $mode  Either "topic" or "post"
+	 * @param string $alias Table alias to prefix columns with
+	 * @return string
+	 */
+	public function get_visibility_sql($mode, $alias = '')
+	{
+		return $this->content_visibility->get_global_visibility_sql($mode, $this->get_excluded_forum_ids(), $alias);
+	}
+
+	/**
+	 * Check whether the current user may view a post.
+	 *
+	 * @param array $post Post data containing forum_id, poster_id and post_visibility
+	 * @return bool
+	 */
+	public function can_view_post($post)
+	{
+		if (empty($post) || !isset($post['forum_id'], $post['post_visibility']))
+		{
+			return false;
+		}
+
+		$forum_id = (int) $post['forum_id'];
+
+		if (in_array($forum_id, $this->get_excluded_forum_ids(), true))
+		{
+			return false;
+		}
+
+		return $this->content_visibility->is_visible('post', $forum_id, $post);
 	}
 
 	/**
@@ -1114,6 +1200,7 @@ class helper
 			return;
 		}
 
+		$ex_fid_ary = array_map('intval', (array) $ex_fid_ary);
 		$user_thankers = $user_thanked = [];
 		$poster_limit = (int) $this->config['thanks_number'];
 
@@ -1122,7 +1209,7 @@ class helper
 				SUM(given_count) AS poster_give_count
 			FROM ' . $this->thanks_stats_table . '
 			WHERE user_id = ' . (int) $user_id . '
-				AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)';
+				AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
 		$result = $this->db->sql_query($sql);
 		$counts = $this->db->sql_fetchrow($result) ?: [];
 		$poster_receive_count = !empty($counts['poster_receive_count']) ? (int) $counts['poster_receive_count'] : 0;
@@ -1139,10 +1226,11 @@ class helper
 
 		if (!$profile_modal)
 		{
+			$visibility_sql = $this->get_visibility_sql('post', 'p.');
 			$sql_array = [
 				'SELECT'	=> 't.user_id, t.post_id, u.username, u.user_colour',
-				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
-				'WHERE' 	=> 't.poster_id =' . (int) $user_id .' AND u.user_id = t.user_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p'],
+				'WHERE' 	=> 't.poster_id =' . (int) $user_id . ' AND u.user_id = t.user_id AND p.post_id = t.post_id AND ' . $visibility_sql,
 				'ORDER_BY'	=> 't.post_id DESC, t.user_id ASC',
 			];
 			$sql = $this->db->sql_build_query('SELECT', $sql_array);
@@ -1189,9 +1277,9 @@ class helper
 
 			$sql_array = [
 				'SELECT'	=> 't.poster_id, t.post_id, u.username, u.user_colour',
-				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
-				'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND (' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true) . ' OR t.forum_id = 0)',
-				'ORDER_BY'	=> 't.post_id DESC, t.poster_id ASC' ,
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p'],
+				'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND p.post_id = t.post_id AND ' . $visibility_sql,
+				'ORDER_BY'	=> 't.post_id DESC, t.poster_id ASC',
 			];
 			$sql = $this->db->sql_build_query('SELECT', $sql_array);
 			$result = $this->db->sql_query_limit($sql, $poster_limit, 0);
@@ -1429,8 +1517,7 @@ class helper
 			}
 			$this->db->sql_freeresult($result);
 
-			$ex_fid_ary = array_keys($this->auth->acl_getf('!f_read', true));
-			$ex_fid_ary = (count($ex_fid_ary)) ? $ex_fid_ary : false;
+			$ex_fid_ary = $this->get_excluded_forum_ids();
 
 			if (count($poster_list))
 			{
@@ -1439,7 +1526,7 @@ class helper
 						SUM(given_count) AS user_count
 					FROM ' . $this->thanks_stats_table . '
 					WHERE ' . $this->db->sql_in_set('user_id', $poster_list) . '
-						AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0)
+						AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)
 					GROUP BY user_id';
 				$result = $this->db->sql_query($sql);
 
@@ -1561,7 +1648,7 @@ class helper
 	{
 		$sql = 'SELECT user_id AS poster_id, SUM(received_count) AS tally
 			FROM ' . $this->thanks_stats_table . '
-			WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true) . ' OR forum_id = 0
+			WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0
 			GROUP BY user_id
 			HAVING SUM(received_count) > 0
 			ORDER BY tally DESC';
@@ -1699,7 +1786,7 @@ class helper
 		}
 
 		$sql_array = [
-			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_subject, p.post_username, u.username, u.user_colour, t.topic_type, t.topic_first_post_id',
+			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_visibility, p.post_subject, p.post_username, u.username, u.user_colour, t.topic_type, t.topic_first_post_id',
 			'FROM'		=> [$this->posts_table => 'p'],
 			'LEFT_JOIN' => [
 				[
