@@ -477,7 +477,7 @@ class thankslist
 		$sort_dir = $this->request->variable('sd', 'd');
 		$topic_id = $this->request->variable('t', 0);
 		$return_chars = $this->request->variable('ch', ($topic_id) ? -1 : 300);
-		$order_by = $sortparam = '';
+		$order_by = '';
 
 		switch ($mode)
 		{
@@ -533,6 +533,7 @@ class thankslist
 							],
 						],
 						'WHERE'		=> 't.post_id = p.post_id AND t.' . $where . ' = ' . (int) $author_id . ' AND ' . $visibility_sql,
+						'ORDER_BY'	=> 'p.post_time DESC, p.post_id DESC',
 					];
 					$sql = $this->db->sql_build_query('SELECT_DISTINCT', $sql_array);
 					$result = $this->db->sql_query_limit($sql, $per_page, $start);
@@ -646,10 +647,10 @@ class thankslist
 				$page_title = $this->language->lang('THANKS_USER');
 				$template_html = 'thankslist_body.html';
 
-				$sql_forum_id_in = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
+				$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
 				$sql = 'SELECT COUNT(DISTINCT user_id) AS total_users
 					FROM ' . $this->thanks_stats_table . '
-					WHERE ' . $sql_forum_id_in . '
+					WHERE ' . $forum_where . '
 						AND (received_count > 0 OR given_count > 0)';
 				$this->db->sql_query($sql, 86400);
 				$total_users = (int) $this->db->sql_fetchfield('total_users') ?: 0;
@@ -666,25 +667,11 @@ class thankslist
 				];
 				$pagination_url = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller', $params);
 
-				if ($sort_key == 'f')
-				{
-					$sortparam = 'user_id';
-					$sortparam_negated = 'poster_id';
-					$type = 'givens';
-					$type_negated = 'received';
-				}
-				else if ($sort_key == 'e')
-				{
-					$sortparam = 'poster_id';
-					$sortparam_negated = 'user_id';
-					$type = 'received';
-					$type_negated = 'givens';
-				}
-
 				if ($top)
 				{
 					$limit = $top;
 					$start = 0;
+					$total_users = min($total_users, $top);
 					$page_title = $this->language->lang('REPUT_TOPLIST', $top);
 				}
 				else
@@ -692,68 +679,30 @@ class thankslist
 					$limit = (int) $this->config['topics_per_page'];
 				}
 
-				if ($sortparam)
+				$start = $this->pagination->validate_start($start, $limit, $total_users);
+
+				$stats_field = ($sort_key == 'f') ? 'givens' : 'received';
+				$sort_dir_sql = ($sort_dir == 'a') ? 'ASC' : 'DESC';
+
+				// Grab relevant data thanks from the materialized counters
+				$sql = 'SELECT user_id, SUM(received_count) AS received, SUM(given_count) AS givens
+					FROM ' . $this->thanks_stats_table . '
+					WHERE ' . $forum_where . '
+					GROUP BY user_id
+					HAVING SUM(received_count) > 0 OR SUM(given_count) > 0
+					ORDER BY ' . $stats_field . ' ' . $sort_dir_sql . ', user_id ASC';
+				$result = $this->db->sql_query_limit($sql, $limit, $start, self::TALLY_CACHE_TTL);
+
+				while ($row = $this->db->sql_fetchrow($result))
 				{
-					$sort_dir_sql = ($sort_dir == 'a') ? ' ASC' : ' DESC';
-					$primary_received = ($sortparam == 'poster_id');
-					$stats_field = $primary_received ? 'received_count' : 'given_count';
-					$stats_field_negated = $primary_received ? 'given_count' : 'received_count';
-					$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
-
-					// Grab relevant data thanks from the materialized counters
-					$sql = 'SELECT user_id AS ' . $sortparam . ', SUM(' . $stats_field . ') AS tally
-						FROM ' . $this->thanks_stats_table . '
-						WHERE ' . $forum_where . '
-						GROUP BY user_id
-						HAVING SUM(' . $stats_field . ') > 0
-						ORDER BY tally' . $sort_dir_sql . ', user_id';
-					$result = $this->db->sql_query_limit($sql, $limit, $start, self::TALLY_CACHE_TTL);
-
-					while ($row = $this->db->sql_fetchrow($result))
-					{
-						$rows[$row[$sortparam]][$type] = $row['tally'];
-						$rows[$row[$sortparam]][$type_negated] = 0;
-					}
-					$this->db->sql_freeresult($result);
-
-					$neg_in = $this->db->sql_in_set('user_id', array_keys($rows));
-					if (count($rows) < $limit)
-					{
-						$neg_in .= ' OR ' . $this->db->sql_in_set('user_id', array_keys($rows), true);
-					}
-
-					$sql = 'SELECT user_id AS ' . $sortparam_negated . ', SUM(' . $stats_field_negated . ') AS tally
-						FROM ' . $this->thanks_stats_table . '
-						WHERE ' . $forum_where . '
-							AND (' . $neg_in . ')
-						GROUP BY user_id
-						HAVING SUM(' . $stats_field_negated . ') > 0
-						ORDER BY tally' . $sort_dir_sql;
-					$result = $this->db->sql_query($sql, self::TALLY_CACHE_TTL);
-
-					while ($row = $this->db->sql_fetchrow($result))
-					{
-						$tmp = [];
-						$tmp[$row[$sortparam_negated]][$type] = $rows[$row[$sortparam_negated]][$type] ?? 0;
-						$tmp[$row[$sortparam_negated]][$type_negated] = $row['tally'];
-						if ($tmp[$row[$sortparam_negated]][$type] == 0 && $sort_dir == 'a')
-						{
-							$rows = $tmp + $rows;
-						}
-						else
-						{
-							$rows[$row[$sortparam_negated]] = $tmp[$row[$sortparam_negated]];
-						}
-					}
-					$this->db->sql_freeresult($result);
+					$rows[(int) $row['user_id']] = [
+						'received'	=> (int) $row['received'],
+						'givens'	=> (int) $row['givens'],
+					];
 				}
+				$this->db->sql_freeresult($result);
 
 				$user_ids = array_keys($rows);
-
-				if ($top)
-				{
-					$total_users = $total_users < $top ? $total_users : $top;
-				}
 
 				$sql = 'SELECT session_user_id, MAX(session_time) AS session_time
 					FROM ' . $this->sessions_table . '
@@ -839,9 +788,9 @@ class thankslist
 					}
 					$row_number++;
 				}
-				$this->pagination->generate_template_pagination($pagination_url, 'pagination', 'start', $total_users, $this->config['topics_per_page'], $start);
+				$this->pagination->generate_template_pagination($pagination_url, 'pagination', 'start', $total_users, $limit, $start);
 				$this->template->assign_vars([
-					'PAGE_NUMBER'		=> $this->pagination->on_page($total_users, $this->config['topics_per_page'], $start),
+					'PAGE_NUMBER'		=> $this->pagination->on_page($total_users, $limit, $start),
 					'U_SORT_THANKS_R'	=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller', ['mode' => $mode, 'sk' => 'e', 'sd' => (($sort_key == 'e' && $sort_dir == 'd') ? 'a' : 'd')]),
 					'U_SORT_THANKS_G'	=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller', ['mode' => $mode, 'sk' => 'f', 'sd' => (($sort_key == 'f' && $sort_dir == 'd') ? 'a' : 'd')]),
 					'S_VIEWONLINE'		=> $this->auth->acl_get('u_viewonline'),

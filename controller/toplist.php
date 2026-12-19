@@ -221,7 +221,7 @@ class toplist
 				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
 				'WHERE'		=> 't.post_id = p.post_id AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.'),
 				'GROUP_BY'	=> 't.post_id',
-				'ORDER_BY'	=> 'post_thanks DESC',
+				'ORDER_BY'	=> 'post_thanks DESC, t.post_id ASC',
 			];
 
 			$sql = $this->db->sql_build_query('SELECT',$sql_p_array);
@@ -335,7 +335,7 @@ class toplist
 				'FROM'		=> [$this->thanks_table => 't', TOPICS_TABLE => 'tt'],
 				'WHERE'		=> 't.topic_id = tt.topic_id AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
 				'GROUP_BY'	=> 'tt.topic_id',
-				'ORDER_BY'	=> 'topic_thanks DESC',
+				'ORDER_BY'	=> 'topic_thanks DESC, tt.topic_id ASC',
 			];
 
 			$sql = $this->db->sql_build_query('SELECT',$sql_t_array);
@@ -424,7 +424,7 @@ class toplist
 				'WHERE'		=> 't.forum_id = f.forum_id AND t.forum_id <> 0
 					AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true),
 				'GROUP_BY'	=> 'f.forum_id, f.forum_name',
-				'ORDER_BY'	=> 'forum_thanks DESC',
+				'ORDER_BY'	=> 'forum_thanks DESC, f.forum_id ASC',
 			];
 
 			$sql = $this->db->sql_build_query('SELECT',$sql_f_array);
