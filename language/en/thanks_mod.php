@@ -116,6 +116,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'You have just thanked for the post.',
 	'THANKS_INFO_REMOVE'		=> 'You have just removed your thank.',
 	'THANKS_LIST'				=> 'View/Close list',
+	'THANKS_LIST_EMPTY'		=> 'No thanks to display.',
 	'THANKS_PM_MES_GIVE'		=> 'has thanked you for the post',
 	'THANKS_PM_MES_REMOVE'		=> 'has removed thank for the post',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Thank for the post',

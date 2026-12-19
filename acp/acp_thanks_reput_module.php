@@ -20,6 +20,8 @@ class acp_thanks_reput_module
 	use \gfksx\thanksforposts\includes\acp_fields;
 
 	var $u_action;
+	public $tpl_name;
+	public $page_title;
 	var $new_config = [];
 	var $language;
 

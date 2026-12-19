@@ -107,6 +107,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Du har lige syntes godt om indlæget.',
 	'THANKS_INFO_REMOVE'		=> 'Du har lige fjernet dit syntes godt om.',
 	'THANKS_LIST'				=> 'Se/luk listen',
+	'THANKS_LIST_EMPTY'		=> 'Ingen tak at vise endnu.',
 	'THANKS_PM_MES_GIVE'		=> 'syntes godt om dit indlæg',
 	'THANKS_PM_MES_REMOVE'		=> 'har fjernet sit syntes godt om fra indlæget',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Syntes godt om indlæget',

@@ -116,6 +116,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'זה עתה הודית על ההודעה.',
 	'THANKS_INFO_REMOVE'		=> 'זה עתה הסרת את התודה שלך.',
 	'THANKS_LIST'				=> 'הצג/סגור רשימה',
+	'THANKS_LIST_EMPTY'		=> 'אין עדיין תודות להצגה.',
 	'THANKS_PM_MES_GIVE'		=> 'הודה לך על ההודעה',
 	'THANKS_PM_MES_REMOVE'		=> 'הסיר תודה על ההודעה',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'תודה על ההודעה',

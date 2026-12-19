@@ -99,6 +99,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Upravo si zahvalio na postu.',
 	'THANKS_INFO_REMOVE'		=> 'upravo si uklonio zahvalu.',
 	'THANKS_LIST'				=> 'Pogledaj/Zatvori listu',
+	'THANKS_LIST_EMPTY'		=> 'Još nema zahvala za prikaz.',
 	'THANKS_PM_MES_GIVE'		=> 'zahvaljeno je na tvom postu',
 	'THANKS_PM_MES_REMOVE'		=> 'uklonjena je zahvala tvom postu',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Zahvali na postu',

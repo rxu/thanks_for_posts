@@ -99,11 +99,11 @@ class v_1_2_8 extends \phpbb\db\migration\migration
 		{
 			$sql = 'UPDATE '. $thanks_table . '
 				SET
-					forum_id = (SELECT p.forum_id FROM ' . POSTS_TABLE . ' p WHERE p.post_id = ' . $thanks_table . '.post_id),
-					topic_id = (SELECT p.topic_id FROM ' . POSTS_TABLE . ' p WHERE p.post_id = ' . $thanks_table . '.post_id)
-				WHERE EXISTS (SELECT p.post_id FROM ' . POSTS_TABLE . ' p WHERE p.post_id = ' . $thanks_table . '.post_id)';
+					forum_id = (SELECT p.forum_id FROM ' . POSTS_TABLE . ' p, ' . $thanks_table . ' t WHERE t.post_id = p.post_id),
+					topic_id = (SELECT p.topic_id FROM ' . POSTS_TABLE . ' p, ' . $thanks_table . ' t WHERE t.post_id = p.post_id)
+				WHERE EXISTS (SELECT p.* FROM ' . POSTS_TABLE . ' p, ' . $thanks_table . ' t WHERE t.post_id = p.post_id)';
 		}
-		else if ($this->db->get_sql_layer() == 'mssql' || $this->db->get_sql_layer() == 'mssqlnative' || $this->db->get_sql_layer() == 'mssql_odbc')
+		else if ($this->db->get_sql_layer() == 'mssql' || $this->db->get_sql_layer() == 'mssqlnative')
 		{
 			$sql = 'UPDATE t
 				SET t.forum_id = p.forum_id, t.topic_id = p.topic_id

@@ -106,6 +106,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Mesaja teşekkür ettin.',
 	'THANKS_INFO_REMOVE'		=> 'Mesajdan teşekkürü kaldırdın.',
 	'THANKS_LIST'				=> 'Listeyi Görüntüle/ Kapat',
+	'THANKS_LIST_EMPTY'		=> 'Henüz görüntülenecek teşekkür yok.',
 	'THANKS_PM_MES_GIVE'		=> 'mesajınız için teşekkür etti',
 	'THANKS_PM_MES_REMOVE'		=> 'mesajınızdan teşekkürü kaldırdı',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Mesaj için teşekkür',

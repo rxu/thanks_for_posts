@@ -95,6 +95,31 @@ class acp_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString($this->lang('THANKS_REFRESHED_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
 	}
 
+	public function test_all_acp_module_pages_render_without_deprecations()
+	{
+		$this->login();
+		$this->admin_login();
+
+		$modules = [
+			'acp_thanks_module',
+			'acp_thanks_refresh_module',
+			'acp_thanks_reput_module',
+			'acp_thanks_truncate_module',
+		];
+
+		foreach ($modules as $module)
+		{
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-{$module}&mode=thanks");
+			$html = $crawler->filter('html')->text();
+
+			$this->assertSame(200, self::$client->getResponse()->getStatus(), $module . ' should return HTTP 200');
+			$this->assertGreaterThan(0, $crawler->filter('form')->count(), $module . ' should render a form');
+			$this->assertStringNotContainsString('Deprecated:', $html, $module . ' should not emit deprecation notices');
+			$this->assertStringNotContainsString('Warning:', $html, $module . ' should not emit warnings');
+			$this->assertStringNotContainsString('Fatal error:', $html, $module . ' should not emit fatal errors');
+		}
+	}
+
 	public function test_clear_list_of_thanks_module()
 	{
 		$this->login();

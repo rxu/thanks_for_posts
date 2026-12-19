@@ -322,7 +322,7 @@ class thankslist
 		$this->user_loader->load_users([$user_id]);
 		$member = $this->user_loader->get_user($user_id);
 
-		if (empty($member) || $user_id == ANONYMOUS)
+		if (empty($member) || $user_id == ANONYMOUS || (int) $member['user_id'] !== $user_id)
 		{
 			trigger_error($this->language->lang('NO_USER'));
 		}
@@ -387,7 +387,7 @@ class thankslist
 		$next_start = $has_more ? ($start + $per_page) : $total;
 		$title = html_entity_decode($this->language->lang($give ? 'GIVEN' : 'RECEIVED'), ENT_QUOTES);
 		$total_label = $this->language->lang('THANKS', $total);
-		$empty_label = $this->language->lang('NO_USER');
+		$empty_label = $this->language->lang('THANKS_LIST_EMPTY');
 		$can_clear = $this->auth->acl_get('m_thanks');
 		$clear_url = append_sid("{$this->phpbb_root_path}memberlist.{$this->php_ext}", 'mode=viewprofile&amp;u=' . $user_id . '&amp;list_thanks=' . ($give ? 'give' : 'receive'));
 		$u_profile = append_sid("{$this->phpbb_root_path}memberlist.{$this->php_ext}", 'mode=viewprofile&amp;u=' . $user_id);
@@ -657,7 +657,7 @@ class thankslist
 
 				if (!$total_users)
 				{
-					trigger_error('NO_USER');
+					trigger_error($this->language->lang('THANKS_LIST_EMPTY'));
 				}
 
 				// Build a relevant pagination_url
