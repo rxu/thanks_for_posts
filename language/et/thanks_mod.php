@@ -116,6 +116,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Sa just tänasid postituse eest.',
 	'THANKS_INFO_REMOVE'		=> 'Sa just võtsid oma tänu tagasi.',
 	'THANKS_LIST'				=> 'Kuva/peida nimekiri',
+	'THANKS_LIST_EMPTY'		=> 'Näitamiseks pole veel tänusid.',
 	'THANKS_PM_MES_GIVE'		=> 'tänas sind postituse eest',
 	'THANKS_PM_MES_REMOVE'		=> 'eemaldas tänu postituse eest',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Tänu postituse eest',

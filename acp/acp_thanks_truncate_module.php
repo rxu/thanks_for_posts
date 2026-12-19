@@ -18,6 +18,8 @@ namespace gfksx\thanksforposts\acp;
 class acp_thanks_truncate_module
 {
 	var $u_action;
+	public $tpl_name;
+	public $page_title;
 
 	function main($id, $mode)
 	{

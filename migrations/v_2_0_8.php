@@ -23,7 +23,8 @@ class v_2_0_8 extends \phpbb\db\migration\migration
 	{
 		return [
 			'drop_keys' => [
-				$this->table_prefix . 'thanks' => ['poster_id', 'user_id'],
+				$this->table_prefix . 'thanks' => ['poster_id'],
+				$this->table_prefix . 'thanks' => ['user_id'],
 			],
 			'add_index' => [
 				$this->table_prefix . 'thanks' => [
@@ -38,12 +39,13 @@ class v_2_0_8 extends \phpbb\db\migration\migration
 	{
 		return [
 			'drop_keys' => [
-				$this->table_prefix . 'thanks' => ['poster_id', 'user_id'],
+				$this->table_prefix . 'thanks' => ['poster_id'],
+				$this->table_prefix . 'thanks' => ['user_id'],
 			],
 			'add_index' => [
 				$this->table_prefix . 'thanks' => [
 					'poster_id'	=> ['poster_id'],
-					'user_id'	=> ['user_id'],
+					'user_id'	=> ['poster_id'],
 				],
 			],
 		];

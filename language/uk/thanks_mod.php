@@ -107,6 +107,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Ви подякували автора повідомлення',
 	'THANKS_INFO_REMOVE'		=> 'Ви скасували подяку автору',
 	'THANKS_LIST'				=> 'Показати/Приховати список',
+	'THANKS_LIST_EMPTY'		=> 'Поки немає подяк для показу.',
 	'THANKS_PM_MES_GIVE'		=> 'Дякую за повідомлення',
 	'THANKS_PM_MES_REMOVE'		=> 'Відміняю подяку за повідомлення',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Подяка за повідомлення',

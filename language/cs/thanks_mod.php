@@ -106,6 +106,7 @@ $lang = array_merge($lang, [
 	'THANKS_INFO_GIVE'			=> 'Poděkoval jste za tuto zprávu.',
 	'THANKS_INFO_REMOVE'		=> 'Odebral jste poděkování.',
 	'THANKS_LIST'				=> 'Zobraz/zavři přehled',
+	'THANKS_LIST_EMPTY'		=> 'Zatím nejsou k dispozici žádná poděkování.',
 	'THANKS_PM_MES_GIVE'		=> 'vám poděkoval za příspěvek',
 	'THANKS_PM_MES_REMOVE'		=> 'odebral poděkování za příspěvek',
 	'THANKS_PM_SUBJECT_GIVE'	=> 'Poděkování za příspěvek',
