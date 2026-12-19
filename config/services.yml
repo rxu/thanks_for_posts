@@ -34,6 +34,7 @@ services:
             - '@dispatcher'
             - '@language'
             - '@user_loader'
+            - '@content.visibility'
             - '%core.root_path%'
             - '%core.php_ext%'
             - '%tables.thanks%'
