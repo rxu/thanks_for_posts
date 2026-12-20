@@ -41,4 +41,27 @@ class acp_modules_test extends \phpbb_test_case
 			}
 		}
 	}
+
+	public function test_acp_module_versions_match_extension_version()
+	{
+		$composer = json_decode(file_get_contents(__DIR__ . '/../composer.json'), true);
+		$this->assertIsArray($composer);
+		$this->assertArrayHasKey('version', $composer);
+
+		$modules = [
+			'acp_thanks_info',
+			'acp_thanks_refresh_info',
+			'acp_thanks_reput_info',
+			'acp_thanks_truncate_info',
+		];
+
+		foreach ($modules as $module)
+		{
+			$class = '\\gfksx\\thanksforposts\\acp\\' . $module;
+			$this->assertTrue(class_exists($class), 'ACP module info class not found: ' . $class);
+
+			$module_data = (new $class())->module();
+			$this->assertSame($composer['version'], $module_data['version'], $class . ' version must match composer.json');
+		}
+	}
 }

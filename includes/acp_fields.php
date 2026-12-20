@@ -225,6 +225,6 @@ trait acp_fields
 	 */
 	protected function escape($value)
 	{
-		return htmlspecialchars((string) $value, ENT_COMPAT, 'UTF-8');
+		return utf8_htmlspecialchars((string) $value);
 	}
 }
