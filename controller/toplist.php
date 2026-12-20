@@ -14,9 +14,6 @@ namespace gfksx\thanksforposts\controller;
 
 class toplist
 {
-	/** Cache lifetime (in seconds) for the rating counters. */
-	const RATING_COUNT_CACHE_TTL = 300;
-
 	/** @var \phpbb\config\config */
 	protected $config;
 
@@ -168,7 +165,7 @@ class toplist
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
 						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.');
-					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
+					$result = $this->db->sql_query($sql);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
 					$this->db->sql_freeresult($result);
 
@@ -179,9 +176,12 @@ class toplist
 				case 'topic':
 					$sql = 'SELECT COUNT(DISTINCT tt.topic_id) AS total_topic_count
 						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p
+							ON p.post_id = t.post_id AND p.topic_id = t.topic_id
 						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
-						WHERE ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
-					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
+						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+							AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
+					$result = $this->db->sql_query($sql);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_topic_count');
 					$this->db->sql_freeresult($result);
 
@@ -190,12 +190,18 @@ class toplist
 				break;
 
 				case 'forum':
-					$sql = 'SELECT COUNT(DISTINCT t.forum_id) AS total_forum_count
+					$sql = 'SELECT COUNT(DISTINCT f.forum_id) AS total_forum_count
 						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p
+							ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt
+							ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
 						INNER JOIN ' . $this->forums_table . ' f ON f.forum_id = t.forum_id
 						WHERE t.forum_id <> 0
-							AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true);
-					$result = $this->db->sql_query($sql, self::RATING_COUNT_CACHE_TTL);
+							AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true) . '
+							AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+							AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
+					$result = $this->db->sql_query($sql);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_forum_count');
 					$this->db->sql_freeresult($result);
 
@@ -329,11 +335,13 @@ class toplist
 		{
 			$end = ($full_topic_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
-			// Aggregate thanks per topic over existing, visible topics.
+			// Aggregate thanks per topic over existing, visible posts and topics.
 			$sql_t_array = [
 				'SELECT'	=> 'tt.topic_id, COUNT(*) AS topic_thanks',
-				'FROM'		=> [$this->thanks_table => 't', TOPICS_TABLE => 'tt'],
-				'WHERE'		=> 't.topic_id = tt.topic_id AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
+				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
+				'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND tt.topic_id = t.topic_id
+					AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
 				'GROUP_BY'	=> 'tt.topic_id',
 				'ORDER_BY'	=> 'topic_thanks DESC, tt.topic_id ASC',
 			];
@@ -420,9 +428,13 @@ class toplist
 
 			$sql_f_array = [
 				'SELECT'	=> 'f.forum_name, f.forum_id, COUNT(*) AS forum_thanks',
-				'FROM'		=> [$this->thanks_table => 't', $this->forums_table => 'f'],
-				'WHERE'		=> 't.forum_id = f.forum_id AND t.forum_id <> 0
-					AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true),
+				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt', $this->forums_table => 'f'],
+				'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+					AND tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+					AND f.forum_id = t.forum_id AND t.forum_id <> 0
+					AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true) . '
+					AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
 				'GROUP_BY'	=> 'f.forum_id, f.forum_name',
 				'ORDER_BY'	=> 'forum_thanks DESC, f.forum_id ASC',
 			];

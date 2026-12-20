@@ -158,9 +158,7 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->assertStringNotContainsString('vis_hidden', $received->text());
 
 			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $hidden_giver_id);
-			$given = $crawler->filter('#show_thanks');
-			$this->assertCount(1, $given);
-			$this->assertStringNotContainsString('vis_author', $given->text());
+			$this->assertCount(0, $crawler->filter('#show_thanks'));
 
 			$this->set_config_value('thanks_list_modal', $old_modal);
 			$this->set_config_value('thanks_profilelist_view', $old_profile_view);
@@ -389,6 +387,451 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $orphan_post_id);
 			$this->purge_cache();
 		}
+	}
+
+	public function test_hidden_and_orphan_thanks_do_not_affect_ratings_and_maxima()
+	{
+		$this->get_db();
+
+		$prefix = 'vr' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$visible_giver_name = $prefix . 'vg';
+		$reader_name = $prefix . 'r';
+		$title = 'Visible rating topic ' . uniqid('', true);
+		$hidden_topic_title = 'Hidden rating topic ' . uniqid('', true);
+
+		$author_id = $this->create_registered_user($author_name);
+		$visible_giver_id = $this->create_registered_user($visible_giver_name);
+		$hidden_giver_ids = [];
+		for ($i = 0; $i < 8; $i++)
+		{
+			$hidden_giver_ids[] = $this->create_registered_user($prefix . 'hg' . $i);
+		}
+		$this->create_registered_user($reader_name);
+
+		$topic_id = 0;
+		$hidden_topic_id = 0;
+		$post_ids = [];
+		$topic_ids = [];
+		$hidden_reply_ids = [];
+		$orphan_post_ids = [];
+		$rating_config = $this->save_rating_config();
+		$old_topics_per_page = $this->get_config_value('topics_per_page');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Visible rating body');
+			$topic_id = (int) $topic['topic_id'];
+			$visible_post_id = (int) $topic['post_id'];
+			$topic_ids[] = $topic_id;
+			$post_ids[] = $visible_post_id;
+
+			for ($i = 0; $i < 3; $i++)
+			{
+				$reply = $this->create_post(2, $topic_id, 'Re: ' . $title . ' ' . $i, 'Hidden rating body ' . $i);
+				$hidden_reply_ids[] = (int) $reply['post_id'];
+				$post_ids[] = (int) $reply['post_id'];
+			}
+
+			$hidden_topic = $this->create_topic(2, $hidden_topic_title, 'Hidden topic rating body');
+			$hidden_topic_id = (int) $hidden_topic['topic_id'];
+			$hidden_topic_post_id = (int) $hidden_topic['post_id'];
+			$topic_ids[] = $hidden_topic_id;
+			$post_ids[] = $hidden_topic_post_id;
+			$this->logout();
+
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_DELETED . '
+				WHERE ' . $this->db->sql_in_set('post_id', [$hidden_reply_ids[0], $hidden_reply_ids[1]]));
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_UNAPPROVED . '
+				WHERE post_id = ' . (int) $hidden_reply_ids[2]);
+			$this->db->sql_query('UPDATE ' . TOPICS_TABLE . ' SET topic_visibility = ' . ITEM_DELETED . '
+				WHERE topic_id = ' . (int) $hidden_topic_id);
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_DELETED . '
+				WHERE post_id = ' . (int) $hidden_topic_post_id);
+			$this->purge_cache();
+
+			$this->insert_thanks($visible_post_id, $topic_id, 2, $author_id, $visible_giver_id);
+
+			$this->set_config_value('topics_per_page', 100);
+			$this->enable_ratings();
+			$this->purge_cache();
+			$this->login($reader_name);
+
+			$forum_name = $this->get_forum_name(2);
+			$titles_before = [];
+			foreach (['post', 'topic', 'forum'] as $mode)
+			{
+				$titles_before[$mode] = $this->get_toplist_title($mode);
+			}
+
+			$before = [
+				'post'			=> $this->get_toplists_row('post', $title),
+				'topic'			=> $this->get_toplists_row('topic', $title),
+				'forum'			=> $this->get_toplists_row('forum', $forum_name),
+				'viewforum'		=> $this->get_viewforum_topic_rating($title),
+				'index_forum'	=> $this->get_index_forum_rating($forum_name),
+			];
+			$this->assertNotNull($before['post']);
+			$this->assertNotNull($before['topic']);
+			$this->assertNotNull($before['forum']);
+			$this->assertSame(1, $before['post']['count']);
+			$this->assertSame(1, $before['topic']['count']);
+			$this->assertNotNull($before['viewforum']);
+			$this->assertNotNull($before['index_forum']);
+
+			foreach ($hidden_reply_ids as $hidden_reply_id)
+			{
+				foreach ($hidden_giver_ids as $hidden_giver_id)
+				{
+					$this->insert_thanks($hidden_reply_id, $topic_id, 2, $author_id, $hidden_giver_id);
+				}
+			}
+			foreach ($hidden_giver_ids as $hidden_giver_id)
+			{
+				$this->insert_thanks($hidden_topic_post_id, $hidden_topic_id, 2, $author_id, $hidden_giver_id);
+			}
+
+			$orphan_post_id = (int) $this->get_max_id(POSTS_TABLE, 'post_id') + 100000;
+			$orphan_topic_id = (int) $this->get_max_id(TOPICS_TABLE, 'topic_id') + 100000;
+			$orphan_post_ids[] = $orphan_post_id;
+			$orphan_post_ids[] = $orphan_post_id + 1;
+			$this->insert_thanks($orphan_post_id, $orphan_topic_id, 2, $author_id, $hidden_giver_ids[0]);
+			$this->insert_thanks($orphan_post_id + 1, $topic_id, 2, $author_id, $hidden_giver_ids[0]);
+			$this->purge_cache();
+
+			foreach (['post', 'topic', 'forum'] as $mode)
+			{
+				$this->assertSame($titles_before[$mode], $this->get_toplist_title($mode));
+			}
+
+			$after = [
+				'post'			=> $this->get_toplists_row('post', $title),
+				'topic'			=> $this->get_toplists_row('topic', $title),
+				'forum'			=> $this->get_toplists_row('forum', $forum_name),
+				'viewforum'		=> $this->get_viewforum_topic_rating($title),
+				'index_forum'	=> $this->get_index_forum_rating($forum_name),
+			];
+			$this->assertSame($before['post'], $after['post']);
+			$this->assertSame($before['topic'], $after['topic']);
+			$this->assertSame($before['forum'], $after['forum']);
+			$this->assertSame($before['viewforum'], $after['viewforum']);
+			$this->assertSame($before['index_forum'], $after['index_forum']);
+
+			foreach (['post', 'topic', 'forum'] as $mode)
+			{
+				$html = self::request('GET', 'app.php/toplist?mode=' . $mode)->filter('html')->text();
+				$this->assertStringNotContainsString($hidden_topic_title, $html);
+			}
+
+			// A moderator who can see hidden content gets consistent ratings
+			// from a separate visibility-aware cache entry.
+			$this->logout();
+			$this->login();
+			$admin_topic = $this->get_toplists_row('topic', $title);
+			$this->assertNotNull($admin_topic);
+			$this->assertSame(25, $admin_topic['count']);
+			$admin_hidden_topic = $this->get_toplists_row('topic', $hidden_topic_title);
+			$this->assertNotNull($admin_hidden_topic);
+			$this->assertSame(8, $admin_hidden_topic['count']);
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('topics_per_page', $old_topics_per_page);
+			$this->restore_rating_config($rating_config);
+			$cleanup_post_ids = array_merge($post_ids, $orphan_post_ids);
+			if (count($cleanup_post_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks
+					WHERE ' . $this->db->sql_in_set('post_id', $cleanup_post_ids));
+			}
+			if (count($topic_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks
+					WHERE ' . $this->db->sql_in_set('topic_id', $topic_ids));
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . '
+					WHERE ' . $this->db->sql_in_set('topic_id', $topic_ids));
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . '
+					WHERE ' . $this->db->sql_in_set('topic_id', $topic_ids));
+			}
+			$this->purge_cache();
+		}
+	}
+
+	public function test_hidden_thanks_do_not_affect_user_counters_and_lists()
+	{
+		$this->get_db();
+
+		$prefix = 'vs' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$reader_name = $prefix . 'r';
+		$title = 'Visible stats topic ' . uniqid('', true);
+
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$this->create_registered_user($reader_name);
+
+		$topic_id = 0;
+		$post_ids = [];
+		$saved_config = [];
+		$config_names = [
+			'thanks_post_reput_view',
+			'thanks_topic_reput_view',
+			'thanks_forum_reput_view',
+			'thanks_counters_view',
+			'thanks_profilelist_view',
+			'thanks_list_modal',
+			'thanks_top_number',
+		];
+		$old_flood_interval = $this->get_config_value('flood_interval');
+
+		try
+		{
+			foreach ($config_names as $config_name)
+			{
+				$saved_config[$config_name] = $this->get_config_value($config_name);
+			}
+			$this->set_config_value('flood_interval', 0);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Visible stats body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+
+			$author_reply = $this->create_post(2, $topic_id, 'Re: ' . $title . ' author', 'Author reply body');
+			$author_reply_id = (int) $author_reply['post_id'];
+			$post_ids[] = $author_reply_id;
+			$this->logout();
+
+			$this->login($giver_name);
+			$giver_reply = $this->create_post(2, $topic_id, 'Re: ' . $title . ' giver', 'Giver reply body');
+			$giver_reply_id = (int) $giver_reply['post_id'];
+			$post_ids[] = $giver_reply_id;
+			$this->logout();
+
+			$this->insert_thanks($author_reply_id, $topic_id, 2, $author_id, $giver_id);
+			$this->insert_stats($author_id, 2, 1, 0);
+			$this->insert_stats($giver_id, 2, 0, 1);
+
+			$this->set_config_value('thanks_post_reput_view', 1);
+			$this->set_config_value('thanks_topic_reput_view', 1);
+			$this->set_config_value('thanks_forum_reput_view', 1);
+			$this->set_config_value('thanks_counters_view', 1);
+			$this->set_config_value('thanks_profilelist_view', 1);
+			$this->set_config_value('thanks_list_modal', 1);
+			$this->set_config_value('thanks_top_number', 100);
+			$this->purge_cache();
+			$this->login($reader_name);
+
+			$this->assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, true);
+
+			// Soft-delete the thanked reply.
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_DELETED . '
+				WHERE post_id = ' . (int) $author_reply_id);
+			$this->purge_cache();
+
+			$this->assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, false);
+
+			// Restoring the post restores the counters.
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_APPROVED . '
+				WHERE post_id = ' . (int) $author_reply_id);
+			$this->purge_cache();
+
+			$this->assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, true);
+
+			// Hiding the whole topic also hides its thanks for regular users.
+			$this->db->sql_query('UPDATE ' . TOPICS_TABLE . ' SET topic_visibility = ' . ITEM_DELETED . '
+				WHERE topic_id = ' . (int) $topic_id);
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_DELETED . '
+				WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			$this->purge_cache();
+
+			$this->assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, false, false);
+
+			// Restoring the topic and its posts restores the counters again.
+			$this->db->sql_query('UPDATE ' . TOPICS_TABLE . ' SET topic_visibility = ' . ITEM_APPROVED . '
+				WHERE topic_id = ' . (int) $topic_id);
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_APPROVED . '
+				WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			$this->purge_cache();
+
+			$this->assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, true);
+		}
+		finally
+		{
+			foreach ($saved_config as $config_name => $config_value)
+			{
+				$this->set_config_value($config_name, $config_value);
+			}
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			if (count($post_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks
+					WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE topic_id = ' . (int) $topic_id);
+			}
+			$user_ids = [$author_id, $giver_id];
+			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
+				WHERE ' . $this->db->sql_in_set('user_id', $user_ids));
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
+	private function assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, $visible, $topic_visible = true)
+	{
+		$author_data = $this->request_profile_data($author_id, false);
+		$giver_data = $this->request_profile_data($giver_id, true);
+		$this->assertSame($visible ? 1 : 0, (int) $author_data['total']);
+		$this->assertSame($visible ? 1 : 0, (int) $giver_data['total']);
+		$this->assertSame($visible, strpos($author_data['html'], $giver_name) !== false);
+		$this->assertSame($visible, strpos($giver_data['html'], $author_name) !== false);
+
+		$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . (int) $author_id);
+		$this->assertCount($visible ? 1 : 0, $crawler->filter('dd.thanks-profile-stats'));
+
+		$this->set_config_value('thanks_list_modal', 0);
+		$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . (int) $author_id);
+		$this->assertCount($visible ? 1 : 0, $crawler->filter('#show_thanked'));
+		$this->assertSame($visible, strpos($crawler->filter('#show_thanked')->count() ? $crawler->filter('#show_thanked')->text() : '', $giver_name) !== false);
+
+		$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . (int) $giver_id);
+		$this->assertCount($visible ? 1 : 0, $crawler->filter('#show_thanks'));
+		$this->assertSame($visible, strpos($crawler->filter('#show_thanks')->count() ? $crawler->filter('#show_thanks')->text() : '', $author_name) !== false);
+		$this->set_config_value('thanks_list_modal', 1);
+
+		$crawler = self::request('GET', 'app.php/thankslist');
+		$body_text = $crawler->filter('table.table1 tbody')->count() ? $crawler->filter('table.table1 tbody')->text() : '';
+		$this->assertSame($visible, strpos($body_text, $author_name) !== false);
+		$this->assertSame($visible, strpos($body_text, $giver_name) !== false);
+
+		$crawler = self::request('GET', 'index.php');
+		$toplist_text = $crawler->filter('.stat-block.thanks-list')->count() ? $crawler->filter('.stat-block.thanks-list')->text() : '';
+		$this->assertSame($visible, strpos($toplist_text, $author_name . ' (1)') !== false);
+
+		if ($topic_visible)
+		{
+			$crawler = self::request('GET', 'viewtopic.php?f=2&t=' . (int) $topic_id);
+			$this->assertSame($visible, $crawler->filter('dd[data-user-receive-id="' . (int) $author_id . '"] a')->count() > 0);
+			$this->assertSame($visible, $crawler->filter('dd[data-user-give-id="' . (int) $giver_id . '"] a')->count() > 0);
+		}
+
+		$rating = $this->get_viewforum_topic_rating($title);
+		$this->assertSame($visible, $rating !== null);
+	}
+
+	private function get_forum_name($forum_id)
+	{
+		$sql = 'SELECT forum_name
+			FROM ' . FORUMS_TABLE . '
+			WHERE forum_id = ' . (int) $forum_id;
+		$result = $this->db->sql_query($sql);
+		$forum_name = (string) $this->db->sql_fetchfield('forum_name');
+		$this->db->sql_freeresult($result);
+
+		return $forum_name;
+	}
+
+	private function get_toplists_row($mode, $title)
+	{
+		$crawler = self::request('GET', 'app.php/toplist?mode=' . $mode);
+		$rows = $crawler->filter('li.row');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			if (strpos($row->text(), $title) === false)
+			{
+				continue;
+			}
+
+			$thanks_count = 0;
+			if (preg_match('/^\s*(\d+)/', $row->filter('dd.posts')->text(), $matches))
+			{
+				$thanks_count = (int) $matches[1];
+			}
+
+			$percent = null;
+			if (preg_match('/(\d+(?:\.\d+)?)\s*%/', $row->filter('dd.lastpost')->text(), $matches))
+			{
+				$percent = $matches[1];
+			}
+
+			return [
+				'count'		=> $thanks_count,
+				'percent'	=> $percent,
+			];
+		}
+
+		return null;
+	}
+
+	private function get_viewforum_topic_rating($title)
+	{
+		$crawler = self::request('GET', 'viewforum.php?f=2');
+		$rows = $crawler->filter('li.row');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			if (strpos($row->text(), $title) === false)
+			{
+				continue;
+			}
+
+			$rating = $row->filter('.thanks-reput-line');
+			if (!$rating->count())
+			{
+				return null;
+			}
+
+			if (preg_match('/(\d+(?:\.\d+)?)\s*%/', $rating->text(), $matches))
+			{
+				return $matches[1];
+			}
+
+			return null;
+		}
+
+		return null;
+	}
+
+	private function get_index_forum_rating($forum_name)
+	{
+		$crawler = self::request('GET', 'index.php');
+		$rows = $crawler->filter('li.row');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			if (strpos($row->text(), $forum_name) === false)
+			{
+				continue;
+			}
+
+			$rating = $row->filter('.thanks-reput-forum-row');
+			if (!$rating->count())
+			{
+				return null;
+			}
+
+			if (preg_match('/(\d+(?:\.\d+)?)\s*%/', $rating->text(), $matches))
+			{
+				return $matches[1];
+			}
+
+			return null;
+		}
+
+		return null;
 	}
 
 	private function get_toplist_title($mode)

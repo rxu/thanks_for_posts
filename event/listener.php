@@ -137,7 +137,7 @@ class listener implements EventSubscriberInterface
 		$thanks_list = [];
 		if ($this->config['thanks_top_number'])
 		{
-			$thanks_list = $this->helper->get_toplist_index($this->helper->get_excluded_forum_ids());
+			$thanks_list = $this->helper->get_toplist_index();
 		}
 		$this->template->assign_vars([
 			'S_THANKS_LIST'		=> $this->config['thanks_top_number'] && !empty($thanks_list),
@@ -158,7 +158,7 @@ class listener implements EventSubscriberInterface
 		}
 		if ($this->config['thanks_profilelist_view'])
 		{
-			$this->helper->output_thanks_memberlist($user_id, $this->helper->get_excluded_forum_ids());
+			$this->helper->output_thanks_memberlist($user_id);
 		}
 	}
 

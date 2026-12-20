@@ -14,9 +14,6 @@ namespace gfksx\thanksforposts\controller;
 
 class thankslist
 {
-	/** Cache lifetime (in seconds) for the aggregated thanks tallies. */
-	const TALLY_CACHE_TTL = 300;
-
 	/** @var \phpbb\config\config */
 	protected $config;
 
@@ -65,9 +62,6 @@ class thankslist
 	/** @var string THANKS_TABLE */
 	protected $thanks_table;
 
-	/** @var string THANKS_STATS_TABLE */
-	protected $thanks_stats_table;
-
 	/** @var string USERS_TABLE */
 	protected $users_table;
 
@@ -96,7 +90,6 @@ class thankslist
 	 * @param string								$posts_table			POSTS_TABLE
 	 * @param string								$sessions_table			SESSIONS_TABLE
 	 * @param string								$thanks_table			THANKS_TABLE
-	 * @param string								$thanks_stats_table		THANKS_STATS_TABLE
 	 * @param string								$users_table			USERS_TABLE
 	 * @param string								$phpbb_root_path		phpbb_root_path
 	 * @param string								$php_ext				phpEx
@@ -116,7 +109,7 @@ class thankslist
 		\phpbb\controller\helper $controller_helper,
 		\phpbb\user_loader $user_loader,
 		\gfksx\thanksforposts\core\helper $helper,
-		$posts_table, $thanks_table, $thanks_stats_table, $sessions_table, $users_table, $phpbb_root_path, $php_ext
+		$posts_table, $thanks_table, $sessions_table, $users_table, $phpbb_root_path, $php_ext
 	)
 	{
 		$this->config = $config;
@@ -134,7 +127,6 @@ class thankslist
 		$this->helper = $helper;
 		$this->sessions_table = $sessions_table;
 		$this->thanks_table = $thanks_table;
-		$this->thanks_stats_table = $thanks_stats_table;
 		$this->users_table = $users_table;
 		$this->posts_table = $posts_table;
 		$this->phpbb_root_path = $phpbb_root_path;
@@ -465,7 +457,6 @@ class thankslist
 			login_box('', $this->language->lang('LOGIN_EXPLAIN_THANKS'));
 		}
 
-		$ex_fid_ary = $this->helper->get_excluded_forum_ids();
 		$top = $this->request->variable('top', 0);
 		$start = $this->request->variable('start', 0);
 		$default_key = 'e';
@@ -646,14 +637,23 @@ class thankslist
 			default:
 				$page_title = $this->language->lang('THANKS_USER');
 				$template_html = 'thankslist_body.html';
+				$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
 
-				$forum_where = '(' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
-				$sql = 'SELECT COUNT(DISTINCT user_id) AS total_users
-					FROM ' . $this->thanks_stats_table . '
-					WHERE ' . $forum_where . '
-						AND (received_count > 0 OR given_count > 0)';
-				$this->db->sql_query($sql, 86400);
+				$sql = 'SELECT COUNT(*) AS total_users
+					FROM (
+						SELECT t.poster_id AS user_id
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						WHERE ' . $visibility_sql . '
+						UNION
+						SELECT t.user_id
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						WHERE ' . $visibility_sql . '
+					) thanks_users';
+				$result = $this->db->sql_query($sql);
 				$total_users = (int) $this->db->sql_fetchfield('total_users') ?: 0;
+				$this->db->sql_freeresult($result);
 
 				if (!$total_users)
 				{
@@ -684,14 +684,25 @@ class thankslist
 				$stats_field = ($sort_key == 'f') ? 'givens' : 'received';
 				$sort_dir_sql = ($sort_dir == 'a') ? 'ASC' : 'DESC';
 
-				// Grab relevant data thanks from the materialized counters
+				// Aggregate thanks on visible posts per user
 				$sql = 'SELECT user_id, SUM(received_count) AS received, SUM(given_count) AS givens
-					FROM ' . $this->thanks_stats_table . '
-					WHERE ' . $forum_where . '
+					FROM (
+						SELECT t.poster_id AS user_id, COUNT(*) AS received_count, 0 AS given_count
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						WHERE ' . $visibility_sql . '
+						GROUP BY t.poster_id
+						UNION ALL
+						SELECT t.user_id, 0 AS received_count, COUNT(*) AS given_count
+						FROM ' . $this->thanks_table . ' t
+						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						WHERE ' . $visibility_sql . '
+						GROUP BY t.user_id
+					) thanks_stats_data
 					GROUP BY user_id
 					HAVING SUM(received_count) > 0 OR SUM(given_count) > 0
 					ORDER BY ' . $stats_field . ' ' . $sort_dir_sql . ', user_id ASC';
-				$result = $this->db->sql_query_limit($sql, $limit, $start, self::TALLY_CACHE_TTL);
+				$result = $this->db->sql_query_limit($sql, $limit, $start);
 
 				while ($row = $this->db->sql_fetchrow($result))
 				{

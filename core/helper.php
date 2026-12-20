@@ -41,6 +41,9 @@ class helper
 	/** @var int max_forum_thanks */
 	protected $max_forum_thanks = 0;
 
+	/** @var string|null Visibility fingerprint for cached maxima */
+	protected $thanks_max_visibility_key;
+
 	/** @var int poster_list_count */
 	protected $poster_list_count;
 
@@ -369,6 +372,39 @@ class helper
 	}
 
 	/**
+	 * Return the current cache epoch for visibility-aware "max thanks" values.
+	 *
+	 * Visibility depends on the viewer and the current session, so each
+	 * visibility group has its own cache key. The epoch allows bulk changes to
+	 * invalidate all groups without enumerating their keys.
+	 *
+	 * @return int
+	 */
+	protected function get_thanks_max_cache_epoch()
+	{
+		return (int) $this->cache->get('_thanks_max_epoch');
+	}
+
+	/**
+	 * Build a visibility-aware cache key for one of the "max thanks" values.
+	 *
+	 * @param string $name Base cache key
+	 * @return string
+	 */
+	protected function get_thanks_max_cache_key($name)
+	{
+		if ($this->thanks_max_visibility_key === null)
+		{
+			$this->thanks_max_visibility_key = md5(
+				$this->get_visibility_sql('post', 'p.') . '|' .
+				$this->get_visibility_sql('topic', 'tt.')
+			);
+		}
+
+		return $name . '_' . $this->get_thanks_max_cache_epoch() . '_' . $this->thanks_max_visibility_key;
+	}
+
+	/**
 	 * Invalidate the cached "max thanks" aggregate values.
 	 *
 	 * This is used after bulk changes (clearing lists, deleting posts, rebuilding
@@ -379,18 +415,16 @@ class helper
 	 */
 	protected function invalidate_thanks_cache()
 	{
-		$this->cache->destroy('_thanks_max_post_thanks');
-		$this->cache->destroy('_thanks_max_topic_thanks');
-		$this->cache->destroy('_thanks_max_forum_thanks');
+		$this->cache->put('_thanks_max_epoch', $this->get_thanks_max_cache_epoch() + 1, 300);
 	}
 
 	/**
 	 * Raise the cached "max thanks" values after a single thanks was added.
 	 *
-	 * The maxima are global aggregates over the thanks table, so dropping their
-	 * cache on every thanks forces a full table scan on the next page view. A new
-	 * thanks can only increase a maximum, so the cached value is replaced only
-	 * when the affected post/topic/forum now has more thanks than the cached one.
+	 * A new thanks can only increase a maximum, so the cached value for the
+	 * current visibility group is replaced only when the affected post, topic or
+	 * forum now has more visible thanks than the cached one. Other visibility
+	 * groups keep their cached value until its short TTL expires.
 	 *
 	 * Deletions intentionally do not invalidate the maxima here: the short cache
 	 * lifetime lets them expire, avoiding a full aggregate for every removal.
@@ -404,17 +438,17 @@ class helper
 	{
 		if ($this->config['thanks_post_reput_view'])
 		{
-			$this->bump_thanks_max_if_cached('_thanks_max_post_thanks', 'post_id', $post_id);
+			$this->bump_thanks_max_if_cached($this->get_thanks_max_cache_key('_thanks_max_post_thanks'), 'post_id', $post_id);
 		}
 
 		if ($this->config['thanks_topic_reput_view'])
 		{
-			$this->bump_thanks_max_if_cached('_thanks_max_topic_thanks', 'topic_id', $topic_id);
+			$this->bump_thanks_max_if_cached($this->get_thanks_max_cache_key('_thanks_max_topic_thanks'), 'topic_id', $topic_id);
 		}
 
 		if ($this->config['thanks_forum_reput_view'] && (int) $forum_id)
 		{
-			$this->bump_thanks_max_if_cached('_thanks_max_forum_thanks', 'forum_id', $forum_id);
+			$this->bump_thanks_max_if_cached($this->get_thanks_max_cache_key('_thanks_max_forum_thanks'), 'forum_id', $forum_id);
 		}
 	}
 
@@ -447,7 +481,7 @@ class helper
 	}
 
 	/**
-	 * Count thanks rows matching a single indexed column.
+	 * Count visible thanks rows matching a single indexed column.
 	 *
 	 * @param string $column One of post_id, topic_id or forum_id
 	 * @param int $value
@@ -460,9 +494,41 @@ class helper
 			return 0;
 		}
 
-		$sql = 'SELECT COUNT(*) AS thanks_count
-			FROM ' . $this->thanks_table . '
-			WHERE ' . $column . ' = ' . (int) $value;
+		$value = (int) $value;
+		$post_visibility_sql = $this->get_visibility_sql('post', 'p.');
+		$post_join = ' INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id';
+
+		if ($column === 'post_id')
+		{
+			$sql = 'SELECT COUNT(*) AS thanks_count
+				FROM ' . $this->thanks_table . ' t' . $post_join . '
+				WHERE t.post_id = ' . $value . '
+					AND ' . $post_visibility_sql;
+		}
+		else if ($column === 'topic_id')
+		{
+			$sql = 'SELECT COUNT(*) AS thanks_count
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id AND p.topic_id = t.topic_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+				WHERE t.topic_id = ' . $value . '
+					AND ' . $post_visibility_sql . '
+					AND ' . $this->get_visibility_sql('topic', 'tt.');
+		}
+		else
+		{
+			$sql = 'SELECT COUNT(*) AS thanks_count
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p
+					ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt
+					ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+				WHERE t.forum_id = ' . $value . '
+					AND t.forum_id <> 0
+					AND ' . $post_visibility_sql . '
+					AND ' . $this->get_visibility_sql('topic', 'tt.');
+		}
+
 		$result = $this->db->sql_query($sql);
 		$count = (int) $this->db->sql_fetchfield('thanks_count');
 		$this->db->sql_freeresult($result);
@@ -1192,7 +1258,62 @@ class helper
 		return false;
 	}
 
-	public function output_thanks_memberlist($user_id, $ex_fid_ary)
+	/**
+	 * Count received and given thanks on visible posts for the given users.
+	 *
+	 * @param array $user_ids User IDs to count
+	 * @return array User ID => ['received' => int, 'given' => int]
+	 */
+	protected function get_visible_thanks_counts($user_ids)
+	{
+		$user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+		$counts = [];
+
+		foreach ($user_ids as $user_id)
+		{
+			$counts[$user_id] = [
+				'received'	=> 0,
+				'given'		=> 0,
+			];
+		}
+
+		if (!count($user_ids))
+		{
+			return $counts;
+		}
+
+		$visibility_sql = $this->get_visibility_sql('post', 'p.');
+
+		$sql = 'SELECT t.poster_id AS user_id, COUNT(*) AS received_count
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			WHERE ' . $this->db->sql_in_set('t.poster_id', $user_ids) . '
+				AND ' . $visibility_sql . '
+			GROUP BY t.poster_id';
+		$result = $this->db->sql_query($sql);
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$counts[(int) $row['user_id']]['received'] = (int) $row['received_count'];
+		}
+		$this->db->sql_freeresult($result);
+
+		$sql = 'SELECT t.user_id, COUNT(*) AS given_count
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			WHERE ' . $this->db->sql_in_set('t.user_id', $user_ids) . '
+				AND ' . $visibility_sql . '
+			GROUP BY t.user_id';
+		$result = $this->db->sql_query($sql);
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$counts[(int) $row['user_id']]['given'] = (int) $row['given_count'];
+		}
+		$this->db->sql_freeresult($result);
+
+		return $counts;
+	}
+
+	public function output_thanks_memberlist($user_id)
 	{
 		// The inline lists expose the same data as the modal, so apply the same permission.
 		if (!$this->auth->acl_get('u_viewthanks'))
@@ -1200,21 +1321,14 @@ class helper
 			return;
 		}
 
-		$ex_fid_ary = array_map('intval', (array) $ex_fid_ary);
+		$user_id = (int) $user_id;
 		$user_thankers = $user_thanked = [];
 		$poster_limit = (int) $this->config['thanks_number'];
 
-		// Get all user's received and given thanks counts
-		$sql = 'SELECT SUM(received_count) AS poster_receive_count,
-				SUM(given_count) AS poster_give_count
-			FROM ' . $this->thanks_stats_table . '
-			WHERE user_id = ' . (int) $user_id . '
-				AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)';
-		$result = $this->db->sql_query($sql);
-		$counts = $this->db->sql_fetchrow($result) ?: [];
-		$poster_receive_count = !empty($counts['poster_receive_count']) ? (int) $counts['poster_receive_count'] : 0;
-		$poster_give_count = !empty($counts['poster_give_count']) ? (int) $counts['poster_give_count'] : 0;
-		$this->db->sql_freeresult($result);
+		// Get all user's received and given thanks counts on visible posts.
+		$counts = $this->get_visible_thanks_counts([$user_id]);
+		$poster_receive_count = $counts[$user_id]['received'];
+		$poster_give_count = $counts[$user_id]['given'];
 
 		// When the modal is available, the profile lists are loaded on demand,
 		// so skip building the limited inline lists.
@@ -1678,25 +1792,11 @@ class helper
 			}
 			$this->db->sql_freeresult($result);
 
-			$ex_fid_ary = $this->get_excluded_forum_ids();
-
-			if (count($poster_list))
+			$counts = $this->get_visible_thanks_counts($poster_list);
+			foreach ($counts as $poster_id => $poster_counts)
 			{
-				$sql = 'SELECT user_id,
-						SUM(received_count) AS poster_count,
-						SUM(given_count) AS user_count
-					FROM ' . $this->thanks_stats_table . '
-					WHERE ' . $this->db->sql_in_set('user_id', $poster_list) . '
-						AND (' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0)
-					GROUP BY user_id';
-				$result = $this->db->sql_query($sql);
-
-				while ($row = $this->db->sql_fetchrow($result))
-				{
-					$this->poster_list_count[$row['user_id']]['R'] = (int) $row['poster_count'];
-					$this->poster_list_count[$row['user_id']]['G'] = (int) $row['user_count'];
-				}
-				$this->db->sql_freeresult($result);
+				$this->poster_list_count[$poster_id]['R'] = $poster_counts['received'];
+				$this->poster_list_count[$poster_id]['G'] = $poster_counts['given'];
 			}
 		}
 	}
@@ -1714,10 +1814,15 @@ class helper
 		$topic_thanks = [];
 		if ($this->config['thanks_topic_reput_view'])
 		{
-			$sql = 'SELECT topic_id, COUNT(*) AS topic_thanks
-				FROM ' . $this->thanks_table . '
-				WHERE ' . $this->db->sql_in_set('topic_id', $topic_list) . '
-				GROUP BY topic_id';
+			$sql = 'SELECT t.topic_id, COUNT(*) AS topic_thanks
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p
+					ON p.post_id = t.post_id AND p.topic_id = t.topic_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+				WHERE ' . $this->db->sql_in_set('t.topic_id', $topic_list) . '
+					AND ' . $this->get_visibility_sql('post', 'p.') . '
+					AND ' . $this->get_visibility_sql('topic', 'tt.') . '
+				GROUP BY t.topic_id';
 			$result = $this->db->sql_query($sql);
 
 			while ($row = $this->db->sql_fetchrow($result))
@@ -1734,11 +1839,12 @@ class helper
 	{
 		if ($this->config['thanks_topic_reput_view'])
 		{
-			$max_topic_thanks = $this->cache->get('_thanks_max_topic_thanks');
+			$cache_key = $this->get_thanks_max_cache_key('_thanks_max_topic_thanks');
+			$max_topic_thanks = $this->cache->get($cache_key);
 			if ($max_topic_thanks === false)
 			{
 				$max_topic_thanks = $this->query_max_topic_thanks();
-				$this->cache->put('_thanks_max_topic_thanks', $max_topic_thanks, 300);
+				$this->cache->put($cache_key, $max_topic_thanks, 300);
 			}
 			$this->max_topic_thanks = (int) $max_topic_thanks;
 		}
@@ -1750,11 +1856,12 @@ class helper
 	{
 		if ($this->config['thanks_post_reput_view'])
 		{
-			$max_post_thanks = $this->cache->get('_thanks_max_post_thanks');
+			$cache_key = $this->get_thanks_max_cache_key('_thanks_max_post_thanks');
+			$max_post_thanks = $this->cache->get($cache_key);
 			if ($max_post_thanks === false)
 			{
 				$max_post_thanks = $this->query_max_post_thanks();
-				$this->cache->put('_thanks_max_post_thanks', $max_post_thanks, 300);
+				$this->cache->put($cache_key, $max_post_thanks, 300);
 			}
 			$this->max_post_thanks = (int) $max_post_thanks;
 		}
@@ -1763,7 +1870,7 @@ class helper
 	}
 
 	/**
-	 * Query the highest number of thanks on a single topic.
+	 * Query the highest number of visible thanks on a single topic.
 	 *
 	 * @return int
 	 */
@@ -1771,7 +1878,10 @@ class helper
 	{
 		$sql_ary = [
 			'SELECT'	=> 'COUNT(t.topic_id) AS max_topic_thanks',
-			'FROM'		=> [$this->thanks_table => 't'],
+			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
+			'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND tt.topic_id = t.topic_id
+				AND ' . $this->get_visibility_sql('post', 'p.') . '
+				AND ' . $this->get_visibility_sql('topic', 'tt.'),
 			'GROUP_BY'	=> 't.topic_id',
 			'ORDER_BY'	=> 'max_topic_thanks DESC',
 		];
@@ -1784,7 +1894,7 @@ class helper
 	}
 
 	/**
-	 * Query the highest number of thanks on a single post.
+	 * Query the highest number of visible thanks on a single post.
 	 *
 	 * @return int
 	 */
@@ -1792,7 +1902,8 @@ class helper
 	{
 		$sql_ary = [
 			'SELECT'	=> 'COUNT(t.post_id) AS max_post_thanks',
-			'FROM'		=> [$this->thanks_table => 't'],
+			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
+			'WHERE'		=> 't.post_id = p.post_id AND ' . $this->get_visibility_sql('post', 'p.'),
 			'GROUP_BY'	=> 't.post_id',
 			'ORDER_BY'	=> 'max_post_thanks DESC',
 		];
@@ -1805,17 +1916,17 @@ class helper
 	}
 
 	// Generate thankslist if required
-	public function get_toplist_index($ex_fid_ary)
+	public function get_toplist_index()
 	{
-		$sql = 'SELECT user_id AS poster_id, SUM(received_count) AS tally
-			FROM ' . $this->thanks_stats_table . '
-			WHERE ' . $this->db->sql_in_set('forum_id', $ex_fid_ary, true, true) . ' OR forum_id = 0
-			GROUP BY user_id
-			HAVING SUM(received_count) > 0
+		$sql = 'SELECT t.poster_id AS poster_id, COUNT(*) AS tally
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			WHERE ' . $this->get_visibility_sql('post', 'p.') . '
+			GROUP BY t.poster_id
+			HAVING COUNT(*) > 0
 			ORDER BY tally DESC';
 
-		$cache_ttl = 86400; // Cache thanks toplist on index for 24 hours
-		$result = $this->db->sql_query_limit($sql, (int) $this->config['thanks_top_number'], 0, $cache_ttl);
+		$result = $this->db->sql_query_limit($sql, (int) $this->config['thanks_top_number'], 0);
 
 		$user_list = $thanks_list = [];
 		while ($row = $this->db->sql_fetchrow($result))
@@ -1852,10 +1963,17 @@ class helper
 		{
 			if ($forum_thanks_rating = $this->cache->get('_forum_thanks_rating'))
 			{
-				$sql = 'SELECT forum_id, COUNT(*) AS forum_thanks
-					FROM ' . $this->thanks_table . '
-					WHERE ' . $this->db->sql_in_set('forum_id', $forum_thanks_rating) . '
-					GROUP BY forum_id';
+				$sql = 'SELECT t.forum_id, COUNT(*) AS forum_thanks
+					FROM ' . $this->thanks_table . ' t
+					INNER JOIN ' . $this->posts_table . ' p
+						ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+					INNER JOIN ' . TOPICS_TABLE . ' tt
+						ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+					WHERE ' . $this->db->sql_in_set('t.forum_id', $forum_thanks_rating) . '
+						AND t.forum_id <> 0
+						AND ' . $this->get_visibility_sql('post', 'p.') . '
+						AND ' . $this->get_visibility_sql('topic', 'tt.') . '
+					GROUP BY t.forum_id';
 				$result = $this->db->sql_query($sql);
 
 				while ($row = $this->db->sql_fetchrow($result))
@@ -1872,11 +1990,12 @@ class helper
 	{
 		if ($this->config['thanks_forum_reput_view'])
 		{
-			$max_forum_thanks = $this->cache->get('_thanks_max_forum_thanks');
+			$cache_key = $this->get_thanks_max_cache_key('_thanks_max_forum_thanks');
+			$max_forum_thanks = $this->cache->get($cache_key);
 			if ($max_forum_thanks === false)
 			{
 				$max_forum_thanks = $this->query_max_forum_thanks();
-				$this->cache->put('_thanks_max_forum_thanks', $max_forum_thanks, 300);
+				$this->cache->put($cache_key, $max_forum_thanks, 300);
 			}
 			$this->max_forum_thanks = (int) $max_forum_thanks;
 		}
@@ -1884,7 +2003,7 @@ class helper
 	}
 
 	/**
-	 * Query the highest number of thanks in a single forum.
+	 * Query the highest number of visible thanks in a single forum.
 	 *
 	 * @return int
 	 */
@@ -1892,8 +2011,12 @@ class helper
 	{
 		$sql_ary = [
 			'SELECT'	=> 'COUNT(t.forum_id) AS max_forum_thanks',
-			'FROM'		=> [$this->thanks_table => 't'],
-			'WHERE'		=> 't.forum_id <> 0',
+			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt', FORUMS_TABLE => 'f'],
+			'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+				AND tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+				AND f.forum_id = t.forum_id AND t.forum_id <> 0
+				AND ' . $this->get_visibility_sql('post', 'p.') . '
+				AND ' . $this->get_visibility_sql('topic', 'tt.'),
 			'GROUP_BY'	=> 't.forum_id',
 			'ORDER_BY'	=> 'max_forum_thanks DESC',
 		];
