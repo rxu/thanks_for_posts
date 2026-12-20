@@ -35,12 +35,13 @@ class helper_max_thanks_test extends thanksforposts_test_case
 	 *
 	 * Only the dependencies used by the maximum-cache methods are injected.
 	 *
-	 * @param array $config Rating config values
-	 * @param array $counts Counts keyed by "column:value"
-	 * @param array $cache_data Initial cache contents
+	 * @param array  $config Rating config values
+	 * @param array  $counts Counts keyed by "column:value"
+	 * @param array  $cache_data Initial cache contents
+	 * @param string $visibility_sql Visibility SQL returned by the mock
 	 * @return helper
 	 */
-	protected function get_helper(array $config, array $counts, array $cache_data)
+	protected function get_helper(array $config, array $counts, array $cache_data, $visibility_sql = 'p.post_visibility = 1')
 	{
 		$this->counts = $counts;
 		$this->cache_data = $cache_data;
@@ -56,12 +57,30 @@ class helper_max_thanks_test extends thanksforposts_test_case
 		$db->method('sql_fetchfield')->willReturnCallback([$this, 'db_fetchfield']);
 		$db->method('sql_freeresult')->willReturn(true);
 
+		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
+		$content_visibility->method('get_global_visibility_sql')
+			->willReturn($visibility_sql);
+
 		$helper = $this->create_helper($config);
 		$this->set_helper_property($helper, 'db', $db);
 		$this->set_helper_property($helper, 'cache', $cache);
+		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
+		$this->set_helper_property($helper, 'excluded_forum_ids', []);
 		$this->set_helper_property($helper, 'thanks_table', 'phpbb_thanks');
+		$this->set_helper_property($helper, 'posts_table', 'phpbb_posts');
 
 		return $helper;
+	}
+
+	/**
+	 * @param string $name
+	 * @param int    $epoch
+	 * @param string $visibility_sql
+	 * @return string
+	 */
+	protected function max_cache_key($name, $epoch = 0, $visibility_sql = 'p.post_visibility = 1')
+	{
+		return $name . '_' . $epoch . '_' . md5($visibility_sql . '|' . $visibility_sql);
 	}
 
 	/**
@@ -126,7 +145,7 @@ class helper_max_thanks_test extends thanksforposts_test_case
 	 */
 	public function db_query($sql)
 	{
-		if (preg_match('/WHERE (post_id|topic_id|forum_id) = (\d+)/', $sql, $matches))
+		if (preg_match('/WHERE t\.(post_id|topic_id|forum_id) = (\d+)/', $sql, $matches))
 		{
 			$this->count_key = $matches[1] . ':' . (int) $matches[2];
 		}
@@ -159,17 +178,17 @@ class helper_max_thanks_test extends thanksforposts_test_case
 				'forum_id:30'	=> 11,
 			],
 			[
-				'_thanks_max_post_thanks'	=> 2,
-				'_thanks_max_topic_thanks'	=> 5,
-				'_thanks_max_forum_thanks'	=> 10,
+				$this->max_cache_key('_thanks_max_post_thanks')	=> 2,
+				$this->max_cache_key('_thanks_max_topic_thanks')	=> 5,
+				$this->max_cache_key('_thanks_max_forum_thanks')	=> 10,
 			]
 		);
 
 		$this->bump_maxima($helper);
 
-		$this->assertSame(3, $this->cache_data['_thanks_max_post_thanks']);
-		$this->assertSame(6, $this->cache_data['_thanks_max_topic_thanks']);
-		$this->assertSame(11, $this->cache_data['_thanks_max_forum_thanks']);
+		$this->assertSame(3, $this->cache_data[$this->max_cache_key('_thanks_max_post_thanks')]);
+		$this->assertSame(6, $this->cache_data[$this->max_cache_key('_thanks_max_topic_thanks')]);
+		$this->assertSame(11, $this->cache_data[$this->max_cache_key('_thanks_max_forum_thanks')]);
 	}
 
 	public function test_bump_keeps_cached_maxima_when_not_exceeded()
@@ -186,17 +205,17 @@ class helper_max_thanks_test extends thanksforposts_test_case
 				'forum_id:30'	=> 5,
 			],
 			[
-				'_thanks_max_post_thanks'	=> 10,
-				'_thanks_max_topic_thanks'	=> 10,
-				'_thanks_max_forum_thanks'	=> 10,
+				$this->max_cache_key('_thanks_max_post_thanks')	=> 10,
+				$this->max_cache_key('_thanks_max_topic_thanks')	=> 10,
+				$this->max_cache_key('_thanks_max_forum_thanks')	=> 10,
 			]
 		);
 
 		$this->bump_maxima($helper);
 
-		$this->assertSame(10, $this->cache_data['_thanks_max_post_thanks']);
-		$this->assertSame(10, $this->cache_data['_thanks_max_topic_thanks']);
-		$this->assertSame(10, $this->cache_data['_thanks_max_forum_thanks']);
+		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_post_thanks')]);
+		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_topic_thanks')]);
+		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_forum_thanks')]);
 	}
 
 	public function test_bump_does_not_store_values_on_cache_miss()
@@ -217,9 +236,9 @@ class helper_max_thanks_test extends thanksforposts_test_case
 
 		$this->bump_maxima($helper);
 
-		$this->assertArrayNotHasKey('_thanks_max_post_thanks', $this->cache_data);
-		$this->assertArrayNotHasKey('_thanks_max_topic_thanks', $this->cache_data);
-		$this->assertArrayNotHasKey('_thanks_max_forum_thanks', $this->cache_data);
+		$this->assertArrayNotHasKey($this->max_cache_key('_thanks_max_post_thanks'), $this->cache_data);
+		$this->assertArrayNotHasKey($this->max_cache_key('_thanks_max_topic_thanks'), $this->cache_data);
+		$this->assertArrayNotHasKey($this->max_cache_key('_thanks_max_forum_thanks'), $this->cache_data);
 	}
 
 	public function test_bump_skips_disabled_ratings()
@@ -236,17 +255,17 @@ class helper_max_thanks_test extends thanksforposts_test_case
 				'forum_id:30'	=> 11,
 			],
 			[
-				'_thanks_max_post_thanks'	=> 2,
-				'_thanks_max_topic_thanks'	=> 5,
-				'_thanks_max_forum_thanks'	=> 10,
+				$this->max_cache_key('_thanks_max_post_thanks')	=> 2,
+				$this->max_cache_key('_thanks_max_topic_thanks')	=> 5,
+				$this->max_cache_key('_thanks_max_forum_thanks')	=> 10,
 			]
 		);
 
 		$this->bump_maxima($helper);
 
-		$this->assertSame(2, $this->cache_data['_thanks_max_post_thanks']);
-		$this->assertSame(5, $this->cache_data['_thanks_max_topic_thanks']);
-		$this->assertSame(10, $this->cache_data['_thanks_max_forum_thanks']);
+		$this->assertSame(2, $this->cache_data[$this->max_cache_key('_thanks_max_post_thanks')]);
+		$this->assertSame(5, $this->cache_data[$this->max_cache_key('_thanks_max_topic_thanks')]);
+		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_forum_thanks')]);
 	}
 
 	public function test_bump_skips_global_forum()
@@ -263,37 +282,41 @@ class helper_max_thanks_test extends thanksforposts_test_case
 				'forum_id:0'	=> 100,
 			],
 			[
-				'_thanks_max_post_thanks'	=> 2,
-				'_thanks_max_topic_thanks'	=> 5,
-				'_thanks_max_forum_thanks'	=> 10,
+				$this->max_cache_key('_thanks_max_post_thanks')	=> 2,
+				$this->max_cache_key('_thanks_max_topic_thanks')	=> 5,
+				$this->max_cache_key('_thanks_max_forum_thanks')	=> 10,
 			]
 		);
 
 		$this->bump_maxima($helper, 10, 20, 0);
 
-		$this->assertSame(3, $this->cache_data['_thanks_max_post_thanks']);
-		$this->assertSame(6, $this->cache_data['_thanks_max_topic_thanks']);
-		$this->assertSame(10, $this->cache_data['_thanks_max_forum_thanks']);
+		$this->assertSame(3, $this->cache_data[$this->max_cache_key('_thanks_max_post_thanks')]);
+		$this->assertSame(6, $this->cache_data[$this->max_cache_key('_thanks_max_topic_thanks')]);
+		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_forum_thanks')]);
 	}
 
-	public function test_invalidate_clears_cached_maxima()
+	public function test_invalidate_advances_cache_epoch()
 	{
-		$helper = $this->get_helper(
-			[],
-			[],
-			[
-				'_thanks_max_post_thanks'	=> 2,
-				'_thanks_max_topic_thanks'	=> 5,
-				'_thanks_max_forum_thanks'	=> 10,
-			]
-		);
+		$helper = $this->get_helper([], [], []);
 
 		$method = new \ReflectionMethod(helper::class, 'invalidate_thanks_cache');
 		$method->setAccessible(true);
 		$method->invoke($helper);
 
-		$this->assertArrayNotHasKey('_thanks_max_post_thanks', $this->cache_data);
-		$this->assertArrayNotHasKey('_thanks_max_topic_thanks', $this->cache_data);
-		$this->assertArrayNotHasKey('_thanks_max_forum_thanks', $this->cache_data);
+		$this->assertSame(1, $this->cache_data['_thanks_max_epoch']);
+	}
+
+	public function test_max_cache_keys_depend_on_visibility()
+	{
+		$first_helper = $this->get_helper([], [], [], 'p.forum_id <> 7');
+		$second_helper = $this->get_helper([], [], [''], 'p.forum_id NOT IN (7, 8)');
+
+		$method = new \ReflectionMethod(helper::class, 'get_thanks_max_cache_key');
+		$method->setAccessible(true);
+
+		$first_key = $method->invoke($first_helper, '_thanks_max_post_thanks');
+		$second_key = $method->invoke($second_helper, '_thanks_max_post_thanks');
+
+		$this->assertNotSame($first_key, $second_key);
 	}
 }

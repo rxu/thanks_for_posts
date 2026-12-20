@@ -24,25 +24,29 @@ class pagination_test extends thanksforposts_functional_test_case
 		$this->get_db();
 
 		$old_topics_per_page = $this->get_config_value('topics_per_page');
-		$saved_stats = $this->fetch_all('phpbb_thanks_stats');
+		$saved_thanks = $this->fetch_all('phpbb_thanks');
 		$prefix = 'pg' . substr(uniqid(), -5);
 		$stats_users = [];
 		$user_ids = [];
+		$receiver_ids = [];
+		$giver_ids = [];
+		$post_ids = [];
+		$topic_id = 0;
 
 		try
 		{
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats');
-
-			for ($i = 0; $i < 7; $i++)
+			$this->db->sql_query('DELETE FROM phpbb_thanks');
+			$received_counts = [12, 9, 8, 7, 5, 3, 1];
+			for ($i = 0; $i < count($received_counts); $i++)
 			{
 				$username = $prefix . 'r' . $i;
 				$user_id = (int) $this->create_user($username);
+				$receiver_ids[] = $user_id;
 				$user_ids[] = $user_id;
-				$this->insert_stats($user_id, 2, 7 - $i, 0);
 				$stats_users[] = [
 					'username'	=> $username,
 					'id'		=> $user_id,
-					'received'	=> 7 - $i,
+					'received'	=> $received_counts[$i],
 					'givens'	=> 0,
 				];
 			}
@@ -51,8 +55,8 @@ class pagination_test extends thanksforposts_functional_test_case
 			{
 				$username = $prefix . 'g' . $i;
 				$user_id = (int) $this->create_user($username);
+				$giver_ids[] = $user_id;
 				$user_ids[] = $user_id;
-				$this->insert_stats($user_id, 2, 0, 1);
 				$stats_users[] = [
 					'username'	=> $username,
 					'id'		=> $user_id,
@@ -61,9 +65,34 @@ class pagination_test extends thanksforposts_functional_test_case
 				];
 			}
 
+			$this->login();
+			$topic = $this->create_topic(2, $prefix . ' pagination topic', 'Pagination topic body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+			for ($i = 1; $i < count($receiver_ids); $i++)
+			{
+				$post = $this->create_post(2, $topic_id, $prefix . ' pagination post ' . $i, 'Pagination post body ' . $i);
+				$post_ids[] = (int) $post['post_id'];
+			}
+
+			foreach ($receiver_ids as $i => $receiver_id)
+			{
+				$this->db->sql_query('UPDATE ' . POSTS_TABLE . '
+					SET poster_id = ' . (int) $receiver_id . '
+					WHERE post_id = ' . (int) $post_ids[$i]);
+			}
+
+			$giver_index = 0;
+			foreach ($receiver_ids as $i => $receiver_id)
+			{
+				for ($j = 0; $j < $received_counts[$i]; $j++)
+				{
+					$this->insert_thanks((int) $post_ids[$i], $topic_id, 2, $receiver_id, $giver_ids[$giver_index++]);
+				}
+			}
+
 			$this->set_config_value('topics_per_page', 25);
 			$this->purge_cache();
-			$this->login();
 
 			$sort_cases = [
 				['sk' => 'e', 'sd' => 'd'],
@@ -104,10 +133,24 @@ class pagination_test extends thanksforposts_functional_test_case
 		finally
 		{
 			$this->set_config_value('topics_per_page', $old_topics_per_page);
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats');
-			foreach ($saved_stats as $stats_row)
+			if (count($post_ids))
 			{
-				$this->db->sql_query('INSERT INTO phpbb_thanks_stats ' . $this->db->sql_build_array('INSERT', $stats_row));
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+			}
+			if (count($user_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks
+					WHERE ' . $this->db->sql_in_set('user_id', $user_ids) . '
+						OR ' . $this->db->sql_in_set('poster_id', $user_ids));
+			}
+			foreach ($saved_thanks as $thanks_row)
+			{
+				$this->db->sql_query('INSERT INTO phpbb_thanks ' . $this->db->sql_build_array('INSERT', $thanks_row));
 			}
 			$this->purge_cache();
 		}
