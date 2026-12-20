@@ -12,38 +12,13 @@
 
 namespace gfksx\thanksforposts\tests;
 
-use gfksx\thanksforposts\core\helper;
+require_once __DIR__ . '/base.php';
 
 /**
  * @group unit
  */
-class helper_visibility_test extends \phpbb_test_case
+class helper_visibility_test extends thanksforposts_test_case
 {
-	/**
-	 * Build a helper instance without running its constructor.
-	 *
-	 * @return helper
-	 */
-	protected function get_helper()
-	{
-		$reflection = new \ReflectionClass(helper::class);
-
-		return $reflection->newInstanceWithoutConstructor();
-	}
-
-	/**
-	 * @param helper $helper
-	 * @param string $property
-	 * @param mixed  $value
-	 * @return void
-	 */
-	protected function set_helper_property($helper, $property, $value)
-	{
-		$reflection = new \ReflectionProperty(helper::class, $property);
-		$reflection->setAccessible(true);
-		$reflection->setValue($helper, $value);
-	}
-
 	public function test_excluded_forum_ids_merges_unreadable_and_locked_forums()
 	{
 		$auth = $this->createMock(\phpbb\auth\auth::class);
@@ -83,7 +58,7 @@ class helper_visibility_test extends \phpbb_test_case
 		$user->data = ['user_id' => 2];
 		$user->session_id = 'test-session';
 
-		$helper = $this->get_helper();
+		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'auth', $auth);
 		$this->set_helper_property($helper, 'db', $db);
 		$this->set_helper_property($helper, 'user', $user);
@@ -99,7 +74,7 @@ class helper_visibility_test extends \phpbb_test_case
 		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
 		$content_visibility->expects($this->never())->method('is_visible');
 
-		$helper = $this->get_helper();
+		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
 		$this->set_helper_property($helper, 'excluded_forum_ids', [7, 8]);
 
@@ -122,7 +97,7 @@ class helper_visibility_test extends \phpbb_test_case
 			}))
 			->willReturn(true);
 
-		$helper = $this->get_helper();
+		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
 		$this->set_helper_property($helper, 'excluded_forum_ids', [7, 8]);
 
@@ -140,7 +115,7 @@ class helper_visibility_test extends \phpbb_test_case
 		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
 		$content_visibility->expects($this->never())->method('is_visible');
 
-		$helper = $this->get_helper();
+		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
 		$this->set_helper_property($helper, 'excluded_forum_ids', []);
 
@@ -156,7 +131,7 @@ class helper_visibility_test extends \phpbb_test_case
 			->with('post', [5, 9], 'p.')
 			->willReturn('visibility sql');
 
-		$helper = $this->get_helper();
+		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
 		$this->set_helper_property($helper, 'excluded_forum_ids', [5, 9]);
 

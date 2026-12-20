@@ -10,22 +10,17 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class acp_test extends \phpbb_functional_test_case
+class acp_test extends thanksforposts_functional_test_case
 {
-	static protected function setup_extensions()
-	{
-		return array('gfksx/thanksforposts');
-	}
-
 	public function test_icon_colour_fields()
 	{
 		$this->login();
 		$this->admin_login();
-
-		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
 
 		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
 
@@ -50,7 +45,7 @@ class acp_test extends \phpbb_functional_test_case
 		try
 		{
 			$crawler = self::submit($form);
-			$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+			$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 			// The colours are saved even though they have no rows of their own in the form.
 			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_module&mode=thanks");
@@ -70,15 +65,13 @@ class acp_test extends \phpbb_functional_test_case
 		$this->login();
 		$this->admin_login();
 
-		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
-
 		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
-		$this->assertStringContainsString($this->lang('WARNING'), $crawler->filter('div[class="errorbox"] > h3')->text());
+		$this->assertContainsLang('WARNING', $crawler->filter('div[class="errorbox"] > h3')->text());
 		$this->assertStringContainsString('This can take a few minutes to complete. All incorrect thanks entries will be deleted!', $crawler->filter('div[class="errorbox"] > p')->text());
 
 		$form = $crawler->selectButton('Refresh')->form();
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('REFRESH_THANKS'), $crawler->filter('fieldset > h1')->text());
+		$this->assertContainsLang('REFRESH_THANKS', $crawler->filter('fieldset > h1')->text());
 
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);
@@ -91,8 +84,8 @@ class acp_test extends \phpbb_functional_test_case
 			$crawler = self::submit($form);
 		}
 
-		$this->assertStringContainsString($this->lang('NOTIFY'), $crawler->filter('div[class="successbox"] > h3')->text());
-		$this->assertStringContainsString($this->lang('THANKS_REFRESHED_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
+		$this->assertContainsLang('NOTIFY', $crawler->filter('div[class="successbox"] > h3')->text());
+		$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
 	}
 
 	public function test_all_acp_module_pages_render_without_deprecations()
@@ -125,24 +118,19 @@ class acp_test extends \phpbb_functional_test_case
 		$this->login();
 		$this->admin_login();
 
-		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
-
 		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_truncate_module&mode=thanks");
-		$this->assertStringContainsString($this->lang('WARNING'), $crawler->filter('div[class="errorbox"] > h3')->text());
+		$this->assertContainsLang('WARNING', $crawler->filter('div[class="errorbox"] > h3')->text());
 		$this->assertStringContainsString('This procedure completely clears all thanks counters (removes all issued thanks).', $crawler->filter('div[class="errorbox"] > p')->text());
 
 		$form = $crawler->selectButton('Clear')->form();
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('ACP_THANKS_TRUNCATE'), $crawler->filter('fieldset > h1')->text());
+		$this->assertContainsLang('ACP_THANKS_TRUNCATE', $crawler->filter('fieldset > h1')->text());
 
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('NOTIFY'), $crawler->filter('div[class="successbox"] > h3')->text());
-		$this->assertStringContainsString($this->lang('TRUNCATE_THANKS_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
+		$this->assertContainsLang('NOTIFY', $crawler->filter('div[class="successbox"] > h3')->text());
+		$this->assertContainsLang('TRUNCATE_THANKS_MSG', $crawler->filter('div[class="successbox"] > p')->text());
 
-		$this->get_db();
-		$result = $this->db->sql_query('SELECT COUNT(*) AS stats_count FROM phpbb_thanks_stats');
-		$this->assertSame(0, (int) $this->db->sql_fetchfield('stats_count'));
-		$this->db->sql_freeresult($result);
+		$this->assertSame(0, $this->count_rows('phpbb_thanks_stats', '1 = 1'));
 	}
 }

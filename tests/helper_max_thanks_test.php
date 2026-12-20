@@ -14,10 +14,12 @@ namespace gfksx\thanksforposts\tests;
 
 use gfksx\thanksforposts\core\helper;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group unit
  */
-class helper_max_thanks_test extends \phpbb_test_case
+class helper_max_thanks_test extends thanksforposts_test_case
 {
 	/** @var array Simulated cache contents */
 	protected $cache_data = [];
@@ -54,28 +56,12 @@ class helper_max_thanks_test extends \phpbb_test_case
 		$db->method('sql_fetchfield')->willReturnCallback([$this, 'db_fetchfield']);
 		$db->method('sql_freeresult')->willReturn(true);
 
-		$reflection = new \ReflectionClass(helper::class);
-		$helper = $reflection->newInstanceWithoutConstructor();
-
-		$this->set_helper_property($helper, 'config', new \phpbb\config\config($config));
+		$helper = $this->create_helper($config);
 		$this->set_helper_property($helper, 'db', $db);
 		$this->set_helper_property($helper, 'cache', $cache);
 		$this->set_helper_property($helper, 'thanks_table', 'phpbb_thanks');
 
 		return $helper;
-	}
-
-	/**
-	 * @param helper $helper
-	 * @param string $property
-	 * @param mixed $value
-	 * @return void
-	 */
-	protected function set_helper_property($helper, $property, $value)
-	{
-		$reflection = new \ReflectionProperty(helper::class, $property);
-		$reflection->setAccessible(true);
-		$reflection->setValue($helper, $value);
 	}
 
 	/**

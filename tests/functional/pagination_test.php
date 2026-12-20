@@ -12,22 +12,19 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class pagination_test extends \phpbb_functional_test_case
+class pagination_test extends thanksforposts_functional_test_case
 {
-	static protected function setup_extensions()
-	{
-		return ['gfksx/thanksforposts'];
-	}
-
 	public function test_thankslist_pagination_and_sorting()
 	{
 		$this->get_db();
 
 		$old_topics_per_page = $this->get_config_value('topics_per_page');
-		$saved_stats = $this->get_all_stats();
+		$saved_stats = $this->fetch_all('phpbb_thanks_stats');
 		$prefix = 'pg' . substr(uniqid(), -5);
 		$stats_users = [];
 		$user_ids = [];
@@ -39,7 +36,7 @@ class pagination_test extends \phpbb_functional_test_case
 			for ($i = 0; $i < 7; $i++)
 			{
 				$username = $prefix . 'r' . $i;
-				$user_id = $this->create_test_user($username);
+				$user_id = (int) $this->create_user($username);
 				$user_ids[] = $user_id;
 				$this->insert_stats($user_id, 2, 7 - $i, 0);
 				$stats_users[] = [
@@ -53,7 +50,7 @@ class pagination_test extends \phpbb_functional_test_case
 			for ($i = 0; $i < 45; $i++)
 			{
 				$username = $prefix . 'g' . $i;
-				$user_id = $this->create_test_user($username);
+				$user_id = (int) $this->create_user($username);
 				$user_ids[] = $user_id;
 				$this->insert_stats($user_id, 2, 0, 1);
 				$stats_users[] = [
@@ -122,7 +119,7 @@ class pagination_test extends \phpbb_functional_test_case
 
 		$old_posts_per_page = $this->get_config_value('posts_per_page');
 		$prefix = 'pg' . substr(uniqid(), -5);
-		$giver_id = $this->create_test_user($prefix . 'giver');
+		$giver_id = (int) $this->create_user($prefix . 'giver');
 		$topic_id = 0;
 		$post_ids = [];
 		$posts = [];
@@ -195,13 +192,6 @@ class pagination_test extends \phpbb_functional_test_case
 		}
 	}
 
-	private function create_test_user($username)
-	{
-		$this->create_user($username);
-
-		return $this->get_user_id($username);
-	}
-
 	private function sort_stats_users(array $users, $sort_key, $sort_dir)
 	{
 		usort($users, function ($a, $b) use ($sort_key, $sort_dir) {
@@ -215,57 +205,6 @@ class pagination_test extends \phpbb_functional_test_case
 		});
 
 		return $users;
-	}
-
-	private function get_user_id($username)
-	{
-		$sql = 'SELECT user_id
-			FROM ' . USERS_TABLE . "
-			WHERE username_clean = '" . $this->db->sql_escape(strtolower($username)) . "'";
-		$result = $this->db->sql_query($sql);
-		$user_id = (int) $this->db->sql_fetchfield('user_id');
-		$this->db->sql_freeresult($result);
-
-		return $user_id;
-	}
-
-	private function insert_thanks($post_id, $topic_id, $forum_id, $poster_id, $user_id)
-	{
-		$sql = 'INSERT INTO phpbb_thanks ' . $this->db->sql_build_array('INSERT', [
-			'post_id'		=> (int) $post_id,
-			'poster_id'		=> (int) $poster_id,
-			'user_id'		=> (int) $user_id,
-			'topic_id'		=> (int) $topic_id,
-			'forum_id'		=> (int) $forum_id,
-			'thanks_time'	=> time(),
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function insert_stats($user_id, $forum_id, $received_count, $given_count)
-	{
-		$sql = 'INSERT INTO phpbb_thanks_stats ' . $this->db->sql_build_array('INSERT', [
-			'user_id'			=> (int) $user_id,
-			'forum_id'			=> (int) $forum_id,
-			'received_count'	=> (int) $received_count,
-			'given_count'		=> (int) $given_count,
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function get_all_stats()
-	{
-		$rows = [];
-		$sql = 'SELECT user_id, forum_id, received_count, given_count
-			FROM phpbb_thanks_stats';
-		$result = $this->db->sql_query($sql);
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$rows[] = $row;
-		}
-		$this->db->sql_freeresult($result);
-
-		return $rows;
 	}
 
 	private function get_thankslist_usernames($crawler)
@@ -292,24 +231,4 @@ class pagination_test extends \phpbb_functional_test_case
 		return $subjects;
 	}
 
-	private function get_config_value($name)
-	{
-		$sql = 'SELECT config_value
-			FROM ' . CONFIG_TABLE . "
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$result = $this->db->sql_query($sql);
-		$value = $this->db->sql_fetchfield('config_value');
-		$this->db->sql_freeresult($result);
-
-		return $value;
-	}
-
-	private function set_config_value($name, $value)
-	{
-		$sql = 'UPDATE ' . CONFIG_TABLE . "
-			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$this->db->sql_query($sql);
-		$this->purge_cache();
-	}
 }
