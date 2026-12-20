@@ -164,6 +164,8 @@ class toplist
 					$sql = 'SELECT COUNT(DISTINCT p.post_id) AS total_post_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+						INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.');
 					$result = $this->db->sql_query($sql);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
@@ -179,6 +181,8 @@ class toplist
 						INNER JOIN ' . $this->posts_table . ' p
 							ON p.post_id = t.post_id AND p.topic_id = t.topic_id
 						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+						INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+						INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
 							AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
 					$result = $this->db->sql_query($sql);
@@ -197,6 +201,8 @@ class toplist
 						INNER JOIN ' . TOPICS_TABLE . ' tt
 							ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
 						INNER JOIN ' . $this->forums_table . ' f ON f.forum_id = t.forum_id
+						INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+						INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 						WHERE t.forum_id <> 0
 							AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true) . '
 							AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
@@ -222,15 +228,14 @@ class toplist
 			$end = ($full_post_rating) ?  $this->config['topics_per_page'] : $this->config['thanks_number_row_reput'];
 
 			// Aggregate thanks per post over existing, visible posts.
-			$sql_p_array = [
-				'SELECT'	=> 't.post_id, COUNT(*) AS post_thanks',
-				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
-				'WHERE'		=> 't.post_id = p.post_id AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.'),
-				'GROUP_BY'	=> 't.post_id',
-				'ORDER_BY'	=> 'post_thanks DESC, t.post_id ASC',
-			];
-
-			$sql = $this->db->sql_build_query('SELECT',$sql_p_array);
+			$sql = 'SELECT t.post_id, COUNT(*) AS post_thanks
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+				WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+				GROUP BY t.post_id
+				ORDER BY post_thanks DESC, t.post_id ASC';
 			$result = $this->db->sql_query_limit($sql, $end, $start);
 
 			$u_search_post = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller', ['mode' => 'post']);
@@ -336,17 +341,17 @@ class toplist
 			$end = ($full_topic_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
 			// Aggregate thanks per topic over existing, visible posts and topics.
-			$sql_t_array = [
-				'SELECT'	=> 'tt.topic_id, COUNT(*) AS topic_thanks',
-				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
-				'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND tt.topic_id = t.topic_id
-					AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
-					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
-				'GROUP_BY'	=> 'tt.topic_id',
-				'ORDER_BY'	=> 'topic_thanks DESC, tt.topic_id ASC',
-			];
-
-			$sql = $this->db->sql_build_query('SELECT',$sql_t_array);
+			$sql = 'SELECT tt.topic_id, COUNT(*) AS topic_thanks
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p
+					ON p.post_id = t.post_id AND p.topic_id = t.topic_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+				WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.') . '
+				GROUP BY tt.topic_id
+				ORDER BY topic_thanks DESC, tt.topic_id ASC';
 			$result = $this->db->sql_query_limit($sql, $end, $start);
 			$u_search_topic = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller', ['mode' => 'topic']);
 
@@ -426,20 +431,21 @@ class toplist
 		{
 			$end = ($full_forum_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
 
-			$sql_f_array = [
-				'SELECT'	=> 'f.forum_name, f.forum_id, COUNT(*) AS forum_thanks',
-				'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt', $this->forums_table => 'f'],
-				'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
-					AND tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
-					AND f.forum_id = t.forum_id AND t.forum_id <> 0
+			$sql = 'SELECT f.forum_name, f.forum_id, COUNT(*) AS forum_thanks
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->posts_table . ' p
+					ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt
+					ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+				INNER JOIN ' . $this->forums_table . ' f ON f.forum_id = t.forum_id
+				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+				WHERE t.forum_id <> 0
 					AND ' . $this->db->sql_in_set('t.forum_id', $ex_fid_ary, true, true) . '
 					AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
-					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
-				'GROUP_BY'	=> 'f.forum_id, f.forum_name',
-				'ORDER_BY'	=> 'forum_thanks DESC, f.forum_id ASC',
-			];
-
-			$sql = $this->db->sql_build_query('SELECT',$sql_f_array);
+					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.') . '
+				GROUP BY f.forum_id, f.forum_name
+				ORDER BY forum_thanks DESC, f.forum_id ASC';
 			$result = $this->db->sql_query_limit($sql, $end, $start);
 			$u_search_forum = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller', ['mode' => 'forum']);
 

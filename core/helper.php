@@ -501,7 +501,9 @@ class helper
 
 		$value = (int) $value;
 		$post_visibility_sql = $this->get_visibility_sql('post', 'p.');
-		$post_join = ' INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id';
+		$post_join = ' INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id';
 
 		if ($column === 'post_id')
 		{
@@ -516,6 +518,8 @@ class helper
 				FROM ' . $this->thanks_table . ' t
 				INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id AND p.topic_id = t.topic_id
 				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+				INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 				WHERE t.topic_id = ' . $value . '
 					AND ' . $post_visibility_sql . '
 					AND ' . $this->get_visibility_sql('topic', 'tt.');
@@ -528,6 +532,8 @@ class helper
 					ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
 				INNER JOIN ' . TOPICS_TABLE . ' tt
 					ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+				INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 				WHERE t.forum_id = ' . $value . '
 					AND t.forum_id <> 0
 					AND ' . $post_visibility_sql . '
@@ -1306,6 +1312,8 @@ class helper
 		$sql = 'SELECT t.poster_id AS user_id, COUNT(*) AS received_count
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 			WHERE ' . $this->db->sql_in_set('t.poster_id', $user_ids) . '
 				AND ' . $visibility_sql . '
 			GROUP BY t.poster_id';
@@ -1319,6 +1327,8 @@ class helper
 		$sql = 'SELECT t.user_id, COUNT(*) AS given_count
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 			WHERE ' . $this->db->sql_in_set('t.user_id', $user_ids) . '
 				AND ' . $visibility_sql . '
 			GROUP BY t.user_id';
@@ -1747,13 +1757,12 @@ class helper
 		// Array all user who say thanks on viewtopic page
 		if ($this->auth->acl_get('f_thanks', $forum_id) || $this->auth->acl_get('u_viewthanks'))
 		{
-			$sql_array = [
-				'SELECT'	=> 't.*, u.username, u.username_clean, u.user_colour',
-				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u'],
-				'WHERE'		=> 'u.user_id = t.user_id AND ' . $this->db->sql_in_set('t.post_id', $post_list),
-				'ORDER_BY'	=> 't.thanks_time ASC',
-			];
-			$sql = $this->db->sql_build_query('SELECT', $sql_array);
+			$sql = 'SELECT t.*, u.username, u.username_clean, u.user_colour
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+				WHERE ' . $this->db->sql_in_set('t.post_id', $post_list) . '
+				ORDER BY t.thanks_time ASC';
 			$result = $this->db->sql_query($sql);
 
 			while ($row = $this->db->sql_fetchrow($result))
@@ -1785,10 +1794,12 @@ class helper
 		{
 			// Guests and users without the thanks permission still see the
 			// number of thanks next to the icon, so fetch a lightweight count.
-			$sql = 'SELECT post_id, COUNT(*) AS thanks_count
-				FROM ' . $this->thanks_table . '
-				WHERE ' . $this->db->sql_in_set('post_id', $post_list) . '
-				GROUP BY post_id';
+			$sql = 'SELECT t.post_id, COUNT(*) AS thanks_count
+				FROM ' . $this->thanks_table . ' t
+				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+				WHERE ' . $this->db->sql_in_set('t.post_id', $post_list) . '
+				GROUP BY t.post_id';
 			$result = $this->db->sql_query($sql);
 
 			while ($row = $this->db->sql_fetchrow($result))
@@ -1838,6 +1849,8 @@ class helper
 				INNER JOIN ' . $this->posts_table . ' p
 					ON p.post_id = t.post_id AND p.topic_id = t.topic_id
 				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+				INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 				WHERE ' . $this->db->sql_in_set('t.topic_id', $topic_list) . '
 					AND ' . $this->get_visibility_sql('post', 'p.') . '
 					AND ' . $this->get_visibility_sql('topic', 'tt.') . '
@@ -1895,17 +1908,19 @@ class helper
 	 */
 	protected function query_max_topic_thanks()
 	{
-		$sql_ary = [
-			'SELECT'	=> 'COUNT(t.topic_id) AS max_topic_thanks',
-			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
-			'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND tt.topic_id = t.topic_id
+		$sql = 'SELECT COUNT(t.topic_id) AS max_topic_thanks
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+			WHERE p.topic_id = t.topic_id AND tt.topic_id = t.topic_id
 				AND ' . $this->get_visibility_sql('post', 'p.') . '
-				AND ' . $this->get_visibility_sql('topic', 'tt.'),
-			'GROUP_BY'	=> 't.topic_id',
-			'ORDER_BY'	=> 'max_topic_thanks DESC',
-		];
+				AND ' . $this->get_visibility_sql('topic', 'tt.') . '
+			GROUP BY t.topic_id
+			ORDER BY max_topic_thanks DESC';
 
-		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$result = $this->db->sql_query_limit($sql, 1);
 		$max_topic_thanks = (int) $this->db->sql_fetchfield('max_topic_thanks');
 		$this->db->sql_freeresult($result);
 
@@ -1919,15 +1934,16 @@ class helper
 	 */
 	protected function query_max_post_thanks()
 	{
-		$sql_ary = [
-			'SELECT'	=> 'COUNT(t.post_id) AS max_post_thanks',
-			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
-			'WHERE'		=> 't.post_id = p.post_id AND ' . $this->get_visibility_sql('post', 'p.'),
-			'GROUP_BY'	=> 't.post_id',
-			'ORDER_BY'	=> 'max_post_thanks DESC',
-		];
+		$sql = 'SELECT COUNT(t.post_id) AS max_post_thanks
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+			WHERE ' . $this->get_visibility_sql('post', 'p.') . '
+			GROUP BY t.post_id
+			ORDER BY max_post_thanks DESC';
 
-		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$result = $this->db->sql_query_limit($sql, 1);
 		$max_post_thanks = (int) $this->db->sql_fetchfield('max_post_thanks');
 		$this->db->sql_freeresult($result);
 
@@ -1940,6 +1956,8 @@ class helper
 		$sql = 'SELECT t.poster_id AS poster_id, COUNT(*) AS tally
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 			WHERE ' . $this->get_visibility_sql('post', 'p.') . '
 			GROUP BY t.poster_id
 			HAVING COUNT(*) > 0
@@ -1988,6 +2006,8 @@ class helper
 						ON p.post_id = t.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
 					INNER JOIN ' . TOPICS_TABLE . ' tt
 						ON tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
+					INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+					INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 					WHERE ' . $this->db->sql_in_set('t.forum_id', $forum_thanks_rating) . '
 						AND t.forum_id <> 0
 						AND ' . $this->get_visibility_sql('post', 'p.') . '
@@ -2028,19 +2048,21 @@ class helper
 	 */
 	protected function query_max_forum_thanks()
 	{
-		$sql_ary = [
-			'SELECT'	=> 'COUNT(t.forum_id) AS max_forum_thanks',
-			'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt', FORUMS_TABLE => 'f'],
-			'WHERE'		=> 't.post_id = p.post_id AND p.topic_id = t.topic_id AND p.forum_id = t.forum_id
-				AND tt.topic_id = t.topic_id AND tt.forum_id = t.forum_id
-				AND f.forum_id = t.forum_id AND t.forum_id <> 0
+		$sql = 'SELECT COUNT(t.forum_id) AS max_forum_thanks
+			FROM ' . $this->thanks_table . ' t
+			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = t.topic_id
+			INNER JOIN ' . FORUMS_TABLE . ' f ON f.forum_id = t.forum_id
+			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
+			WHERE p.topic_id = t.topic_id AND p.forum_id = t.forum_id
+				AND tt.forum_id = t.forum_id AND t.forum_id <> 0
 				AND ' . $this->get_visibility_sql('post', 'p.') . '
-				AND ' . $this->get_visibility_sql('topic', 'tt.'),
-			'GROUP_BY'	=> 't.forum_id',
-			'ORDER_BY'	=> 'max_forum_thanks DESC',
-		];
+				AND ' . $this->get_visibility_sql('topic', 'tt.') . '
+			GROUP BY t.forum_id
+			ORDER BY max_forum_thanks DESC';
 
-		$result = $this->db->sql_query_limit($this->db->sql_build_query('SELECT', $sql_ary), 1);
+		$result = $this->db->sql_query_limit($sql, 1);
 		$max_forum_thanks = (int) $this->db->sql_fetchfield('max_forum_thanks');
 		$this->db->sql_freeresult($result);
 

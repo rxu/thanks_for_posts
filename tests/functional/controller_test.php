@@ -113,6 +113,72 @@ class controller_test extends thanksforposts_functional_test_case
 		$this->assertStringContainsString('user1', $crawler->filter('tbody')->filter('tr')->eq(2)->filter('td > a')->text());
 	}
 
+	public function test_thankslist_last_active_header_respects_viewonline()
+	{
+		$this->get_db();
+		$this->add_lang('memberlist');
+
+		$prefix = 'vl' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$reader_name = $prefix . 'r';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$reader_id = $this->create_registered_user($reader_name);
+		$option_id = $this->get_acl_option_id('u_viewonline');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$topic_id = 0;
+		$post_ids = [];
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Viewonline header topic ' . uniqid('', true), 'Viewonline header body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->insert_thanks((int) $topic['post_id'], $topic_id, 2, $author_id, $giver_id);
+
+			$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . (int) $reader_id . ', 0, ' . (int) $option_id . ', 0)';
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($reader_id);
+			$this->purge_cache();
+
+			$this->login($reader_name);
+			$crawler = self::request('GET', 'app.php/thankslist');
+			$this->assertGreaterThan(0, $crawler->filter('table.table1 tbody tr')->count());
+			$this->assertCount(0, $crawler->filter('table.table1 thead th.active'));
+
+			$this->logout();
+			$this->login();
+			$crawler = self::request('GET', 'app.php/thankslist');
+			$active_header = $crawler->filter('table.table1 thead th.active');
+			$this->assertCount(1, $active_header);
+			$this->assertContainsLang('LAST_ACTIVE', $active_header->text());
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . (int) $reader_id . ' AND forum_id = 0 AND auth_option_id = ' . (int) $option_id;
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($reader_id);
+			if (count($post_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
 	public function test_toplist()
 	{
 		$this->login();
