@@ -27,7 +27,7 @@
 					<th class="posts"><a href="{{ U_SORT_THANKS_R }}">{{ lang('RECEIVED') }}</a></th>
 					<th class="info">{% for custom_fields in loops.custom_fields %}{% if not custom_fields.S_FIRST_ROW %}{{ lang('COMMA_SEPARATOR') }} {% endif %}{{ custom_fields.PROFILE_FIELD_NAME }}{% endfor %}</th>
 					<th class="joined">{{ lang('JOINED') }}</th>
-					<th class="active">{{ lang('LAST_ACTIVE') }}</th>
+					{% if S_VIEWONLINE %}<th class="active">{{ lang('LAST_ACTIVE') }}</th>{% endif %}
 				</tr>
 				</thead>
 				<tbody>

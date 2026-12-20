@@ -389,6 +389,154 @@ class visibility_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_deleted_user_thanks_rows_are_ignored_by_live_aggregates()
+	{
+		$this->get_db();
+
+		$prefix = 'vd' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$reader_name = $prefix . 'r';
+		$title = 'Deleted user thanks topic ' . uniqid('', true);
+
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$this->create_registered_user($reader_name);
+
+		$topic_id = 0;
+		$post_ids = [];
+		$saved_config = [];
+		$config_names = [
+			'thanks_show_count',
+			'thanks_counters_view',
+			'thanks_profilelist_view',
+			'thanks_list_modal',
+			'thanks_top_number',
+			'topics_per_page',
+		];
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$rating_config = $this->save_rating_config();
+
+		try
+		{
+			foreach ($config_names as $config_name)
+			{
+				$saved_config[$config_name] = $this->get_config_value($config_name);
+			}
+
+			$this->set_config_value('flood_interval', 0);
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Deleted user thanks body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+			$reply = $this->create_post(2, $topic_id, 'Re: ' . $title, 'Deleted user thanks reply body');
+			$post_ids[] = (int) $reply['post_id'];
+			$this->logout();
+
+			$this->insert_thanks((int) $topic['post_id'], $topic_id, 2, $author_id, $giver_id);
+			$this->insert_stats($author_id, 2, 1, 0);
+			$this->insert_stats($giver_id, 2, 0, 1);
+
+			$this->set_config_value('thanks_show_count', 1);
+			$this->set_config_value('thanks_counters_view', 1);
+			$this->set_config_value('thanks_profilelist_view', 1);
+			$this->set_config_value('thanks_list_modal', 1);
+			$this->set_config_value('thanks_top_number', 100);
+			$this->set_config_value('topics_per_page', 100);
+			$this->enable_ratings();
+			$this->purge_cache();
+
+			$this->login($reader_name);
+			$forum_name = $this->get_forum_name(2);
+			$before = [
+				'post'			=> $this->get_toplists_row('post', $title),
+				'topic'			=> $this->get_toplists_row('topic', $title),
+				'forum'			=> $this->get_toplists_row('forum', $forum_name),
+				'viewforum'		=> $this->get_viewforum_topic_rating($title),
+				'index_forum'	=> $this->get_index_forum_rating($forum_name),
+			];
+			$this->assertNotNull($before['post']);
+			$this->assertNotNull($before['topic']);
+			$this->assertNotNull($before['forum']);
+			$this->assertSame(1, $before['post']['count']);
+			$this->assertSame(1, $before['topic']['count']);
+			$this->assertNotNull($before['viewforum']);
+			$this->assertNotNull($before['index_forum']);
+
+			$missing_user_id = (int) $this->get_max_id(USERS_TABLE, 'user_id') + 100000;
+			for ($i = 0; $i < 3; $i++)
+			{
+				$this->insert_thanks((int) $topic['post_id'], $topic_id, 2, $author_id, $missing_user_id + $i);
+			}
+			$this->insert_thanks((int) $reply['post_id'], $topic_id, 2, $author_id, $missing_user_id + 10);
+			// The poster of this row no longer exists; the giver still does.
+			$this->insert_thanks((int) $reply['post_id'], $topic_id, 2, $missing_user_id, $giver_id);
+			$this->purge_cache();
+
+			$after = [
+				'post'			=> $this->get_toplists_row('post', $title),
+				'topic'			=> $this->get_toplists_row('topic', $title),
+				'forum'			=> $this->get_toplists_row('forum', $forum_name),
+				'viewforum'		=> $this->get_viewforum_topic_rating($title),
+				'index_forum'	=> $this->get_index_forum_rating($forum_name),
+			];
+			$this->assertSame($before['post'], $after['post']);
+			$this->assertSame($before['topic'], $after['topic']);
+			$this->assertSame($before['forum'], $after['forum']);
+			$this->assertSame($before['viewforum'], $after['viewforum']);
+			$this->assertSame($before['index_forum'], $after['index_forum']);
+
+			$this->assertSame(1, (int) $this->request_profile_data($author_id, false)['total']);
+			$this->assertSame(1, (int) $this->request_profile_data($giver_id, true)['total']);
+
+			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . (int) $author_id);
+			$profile_stats = $crawler->filter('dd.thanks-profile-stats');
+			$this->assertCount(1, $profile_stats);
+			$this->assertStringContainsString('1 time', $profile_stats->text());
+
+			$crawler = self::request('GET', 'viewtopic.php?f=2&t=' . (int) $topic_id . '&p=' . (int) $topic['post_id']);
+			$this->assertStringContainsString('1 time', $crawler->filter('dd[data-user-receive-id="' . (int) $author_id . '"]')->text());
+
+			$crawler = self::request('GET', 'app.php/thankslist?top=100');
+			$this->assertStringNotContainsString('Anonymous', $crawler->filter('table.table1 tbody')->text());
+			$this->assertSame(['givens' => 0, 'received' => 1], $this->get_thankslist_counts($author_name));
+			$this->assertSame(['givens' => 1, 'received' => 0], $this->get_thankslist_counts($giver_name));
+
+			$crawler = self::request('GET', 'index.php');
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->text();
+			$this->assertStringContainsString($author_name . ' (1)', $toplist_text);
+			$this->assertStringNotContainsString('Anonymous', $toplist_text);
+
+			$this->assertSame(1, $this->get_givens_result_count($author_id, false));
+			$this->assertSame(1, $this->get_givens_result_count($giver_id, true));
+
+			$this->logout();
+			$crawler = self::request('GET', 'viewtopic.php?f=2&t=' . (int) $topic_id);
+			$badge = $crawler->filter('.thanks-badge[data-post-id="' . (int) $topic['post_id'] . '"]');
+			$this->assertCount(1, $badge);
+			$this->assertSame('1', trim($badge->text()));
+		}
+		finally
+		{
+			foreach ($saved_config as $config_name => $config_value)
+			{
+				$this->set_config_value($config_name, $config_value);
+			}
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->restore_rating_config($rating_config);
+			if (count($post_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
 	public function test_hidden_and_orphan_thanks_do_not_affect_ratings_and_maxima()
 	{
 		$this->get_db();
@@ -846,6 +994,28 @@ class visibility_test extends thanksforposts_functional_test_case
 		$crawler = self::request('GET', 'app.php/thankslist/givens/' . (int) $user_id . '/' . ($give ? 'true' : 'false'));
 
 		return $crawler->filter('div[class*="search post"]')->count();
+	}
+
+	private function get_thankslist_counts($username)
+	{
+		$crawler = self::request('GET', 'app.php/thankslist?top=100');
+		$rows = $crawler->filter('table.table1 tbody tr');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			$cells = $row->filter('td');
+			if (!$cells->count() || strpos($cells->eq(0)->text(), $username) === false)
+			{
+				continue;
+			}
+
+			return [
+				'givens'	=> (int) trim($cells->eq(2)->text()),
+				'received'	=> (int) trim($cells->eq(3)->text()),
+			];
+		}
+
+		return null;
 	}
 
 	private function get_max_id($table, $column)

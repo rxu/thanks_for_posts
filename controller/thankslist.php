@@ -178,6 +178,7 @@ class thankslist
 		$sql = 'SELECT COUNT(*) AS total_thanks
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 			WHERE t.post_id = ' . $post_id;
 		$result = $this->db->sql_query($sql);
 		$total = (int) $this->db->sql_fetchfield('total_thanks');
@@ -188,6 +189,7 @@ class thankslist
 		$sql = 'SELECT t.user_id, t.thanks_time
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
+			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 			WHERE t.post_id = ' . $post_id . '
 			ORDER BY t.thanks_time DESC, t.user_id ASC';
 		$result = $this->db->sql_query_limit($sql, $per_page, $start);
@@ -486,6 +488,8 @@ class thankslist
 						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
 							FROM ' . $this->thanks_table . ' t
 							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
+							INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 							WHERE t.user_id = ' . (int) $author_id . '
 								AND ' . $visibility_sql;
 						$where = 'user_id';
@@ -498,6 +502,8 @@ class thankslist
 						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
 							FROM ' . $this->thanks_table . ' t
 							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
+							INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 							WHERE t.poster_id = ' . (int) $author_id . '
 								AND ' . $visibility_sql;
 						$where = 'poster_id';
@@ -522,8 +528,13 @@ class thankslist
 								'FROM'	=> [$this->users_table => 'u'],
 								'ON'	=> 't.poster_id = u.user_id',
 							],
+							[
+								'FROM'	=> [$this->users_table => 'ut'],
+								'ON'	=> 't.user_id = ut.user_id',
+							],
 						],
-						'WHERE'		=> 't.post_id = p.post_id AND t.' . $where . ' = ' . (int) $author_id . ' AND ' . $visibility_sql,
+						'WHERE'		=> 't.post_id = p.post_id AND t.' . $where . ' = ' . (int) $author_id . '
+							AND u.user_id = t.poster_id AND ut.user_id = t.user_id AND ' . $visibility_sql,
 						'ORDER_BY'	=> 'p.post_time DESC, p.post_id DESC',
 					];
 					$sql = $this->db->sql_build_query('SELECT_DISTINCT', $sql_array);
@@ -644,11 +655,15 @@ class thankslist
 						SELECT t.poster_id AS user_id
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
 						UNION
 						SELECT t.user_id
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
 					) thanks_users';
 				$result = $this->db->sql_query($sql);
@@ -690,12 +705,16 @@ class thankslist
 						SELECT t.poster_id AS user_id, COUNT(*) AS received_count, 0 AS given_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
 						GROUP BY t.poster_id
 						UNION ALL
 						SELECT t.user_id, 0 AS received_count, COUNT(*) AS given_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
+						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
 						GROUP BY t.user_id
 					) thanks_stats_data
