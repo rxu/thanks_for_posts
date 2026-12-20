@@ -504,6 +504,113 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_inline_thanks_list_requires_u_viewthanks()
+	{
+		$this->get_db();
+
+		$prefix = 'la' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$no_view_name = $prefix . 'f';
+		$view_only_name = $prefix . 'v';
+
+		$author_id = $this->create_registered_user($author_name, true);
+		$giver_id = $this->create_registered_user($giver_name);
+		$no_view_id = $this->create_registered_user($no_view_name);
+		$view_only_id = $this->create_registered_user($view_only_name);
+
+		$old_style = $this->get_config_value('thanks_display_style');
+		$old_postlist = $this->get_config_value('thanks_postlist_view');
+		$old_modal = $this->get_config_value('thanks_list_modal');
+		$old_count = $this->get_config_value('thanks_show_count');
+		$u_view_option = $this->get_acl_option_id('u_viewthanks');
+		$f_thanks_option = $this->get_acl_option_id('f_thanks');
+
+		$post_id = $topic_id = 0;
+
+		try
+		{
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Inline list permission topic ' . uniqid('', true), 'Inline list permission body');
+			$this->logout();
+			$post_id = (int) $topic['post_id'];
+			$topic_id = (int) $topic['topic_id'];
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+
+			$this->set_config_value('thanks_display_style', 'classic');
+			$this->set_config_value('thanks_postlist_view', 1);
+			$this->set_config_value('thanks_list_modal', 1);
+			$this->set_config_value('thanks_show_count', 1);
+
+			// f_thanks without u_viewthanks: names must not be exposed in HTML or AJAX.
+			$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . $no_view_id . ', 0, ' . $u_view_option . ', 0)';
+			$this->db->sql_query($sql);
+
+			// u_viewthanks without f_thanks: the inline list and modal link remain available.
+			$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . $view_only_id . ', 2, ' . $f_thanks_option . ', 0)';
+			$this->db->sql_query($sql);
+
+			$this->clear_user_permissions($no_view_id);
+			$this->clear_user_permissions($view_only_id);
+			$this->purge_cache();
+
+			$this->login($no_view_name);
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+			$list = $crawler->filter('#list_thanks' . $post_id);
+			$this->assertCount(1, $list);
+			$this->assertCount(0, $list->filter('.notice'));
+			$this->assertStringNotContainsString($giver_name, $list->text());
+
+			$thanks_link = $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]');
+			$this->assertCount(1, $thanks_link);
+			$link = str_replace('./', '', html_entity_decode($thanks_link->attr('href')));
+			$data = $this->request_ajax_json($link);
+			$this->assertStringNotContainsString($giver_name, $data['html_thanks']);
+			$this->assertStringNotContainsString('class="notice"', $data['html_thanks']);
+
+			$this->logout();
+			$this->login($view_only_name);
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+			$list = $crawler->filter('#list_thanks' . $post_id . ' .notice');
+			$this->assertCount(1, $list);
+			$this->assertStringContainsString($giver_name, $list->text());
+			$this->assertCount(1, $list->filter('a[data-thanks-modal]'));
+			$this->assertCount(0, $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]'));
+		}
+		finally
+		{
+			$this->set_config_value('thanks_display_style', $old_style);
+			$this->set_config_value('thanks_postlist_view', $old_postlist);
+			$this->set_config_value('thanks_list_modal', $old_modal);
+			$this->set_config_value('thanks_show_count', $old_count);
+
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $no_view_id . ' AND forum_id = 0 AND auth_option_id = ' . $u_view_option;
+			$this->db->sql_query($sql);
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $view_only_id . ' AND forum_id = 2 AND auth_option_id = ' . $f_thanks_option;
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($no_view_id);
+			$this->clear_user_permissions($view_only_id);
+
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
+				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id, $no_view_id, $view_only_id]));
+			$this->purge_cache();
+		}
+	}
+
 	public function test_m_thanks_only_moderator_can_clear()
 	{
 		$this->login('user2');
