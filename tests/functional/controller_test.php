@@ -70,7 +70,7 @@ class controller_test extends thanksforposts_functional_test_case
 		// user2 has: received thanks - 0, given thanks - 2 (user1)
 		$crawler = self::request('GET', 'app.php/thankslist');
 		$this->assertContainsLang('THANKS_USER', $crawler->filter('h2')->text());
-		
+
 		// Default sorting is "received thanks" desc
 		$this->assertStringContainsString('3 users', $crawler->filter('div.pagination')->text());
 		$this->assertStringContainsString('user1', $crawler->filter('tbody')->filter('tr')->eq(0)->filter('td > a')->text());

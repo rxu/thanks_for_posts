@@ -1,5 +1,5 @@
 <div id='list_thanks{{ POST_ID }}'>
-{% if THANKS and THANKS_POSTLIST_VIEW and not S_POST_ANONYMOUS and not S_IS_BOT %}
+{% if THANKS and THANKS_POSTLIST_VIEW and S_CAN_VIEW_THANKS and not S_POST_ANONYMOUS and not S_IS_BOT %}
 	<div class="notice">
 		<dl>
 			{% if S_MOD_THANKS and not S_THANKS_MODAL %}

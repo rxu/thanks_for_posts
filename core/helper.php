@@ -1496,7 +1496,7 @@ class helper
 			$show_count = !empty($this->config['thanks_show_count']);
 			$can_view_thanks = $this->auth->acl_get('u_viewthanks');
 			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && $can_view_thanks;
-			$inline_list = $thanks_list_enabled && ($display_style === 'classic' || !$thanks_modal || !$show_count);
+			$inline_list = $thanks_list_enabled && $can_view_thanks && ($display_style === 'classic' || !$thanks_modal || !$show_count);
 			$u_thanks_modal = $this->controller_helper->route('gfksx_thanksforposts_thankslist_post', ['post_id' => (int) $row['post_id']]);
 
 			// Correctly form URLs
@@ -1731,7 +1731,7 @@ class helper
 		$this->get_max_post_thanks();
 
 		// Array all user who say thanks on viewtopic page
-		if ($this->auth->acl_get('f_thanks', $forum_id))
+		if ($this->auth->acl_get('f_thanks', $forum_id) || $this->auth->acl_get('u_viewthanks'))
 		{
 			$sql_array = [
 				'SELECT'	=> 't.*, u.username, u.username_clean, u.user_colour',
@@ -2116,7 +2116,7 @@ class helper
 			$show_count = !empty($this->config['thanks_show_count']);
 			$can_view_thanks = $this->auth->acl_get('u_viewthanks');
 			$thanks_modal = $thanks_list_enabled && !empty($this->config['thanks_list_modal']) && $can_view_thanks;
-			$inline_list = $thanks_list_enabled && ($display_style === 'classic' || !$thanks_modal || !$show_count);
+			$inline_list = $thanks_list_enabled && $can_view_thanks && ($display_style === 'classic' || !$thanks_modal || !$show_count);
 
 			$this->template->set_filenames([
 				'post_thanks_tpl'	=> '@gfksx_thanksforposts/ajax_post_thanks_view.html',

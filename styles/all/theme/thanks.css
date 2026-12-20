@@ -211,7 +211,8 @@ a.thanks-badge:hover::before {
 .thanks-modal[hidden],
 .thanks-modal-footer[hidden],
 .thanks-modal-more[hidden],
-.thanks-modal-empty[hidden] {
+.thanks-modal-empty[hidden],
+.thanks-modal-clear[hidden] {
 	display: none !important;
 }
 
@@ -671,4 +672,3 @@ body.thanks-modal-open {
 		border-radius: 0;
 	}
 }
-
