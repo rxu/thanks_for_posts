@@ -372,17 +372,19 @@ class helper
 	}
 
 	/**
-	 * Return the current cache epoch for visibility-aware "max thanks" values.
+	 * Return the current cache epoch token for visibility-aware "max thanks" values.
 	 *
 	 * Visibility depends on the viewer and the current session, so each
-	 * visibility group has its own cache key. The epoch allows bulk changes to
-	 * invalidate all groups without enumerating their keys.
+	 * visibility group has its own cache key. The epoch token allows bulk
+	 * changes to invalidate all groups without enumerating their keys.
 	 *
-	 * @return int
+	 * @return string
 	 */
 	protected function get_thanks_max_cache_epoch()
 	{
-		return (int) $this->cache->get('_thanks_max_epoch');
+		$epoch = $this->cache->get('_thanks_max_epoch');
+
+		return $epoch === false ? '0' : (string) $epoch;
 	}
 
 	/**
@@ -411,11 +413,14 @@ class helper
 	 * counters) where any of the maxima may have decreased. Single thanks are
 	 * handled by bump_thanks_maxima() instead.
 	 *
+	 * A unique token is stored instead of an incrementing counter so an expired
+	 * or evicted epoch key can never resurrect stale visibility-group entries.
+	 *
 	 * @return void
 	 */
-	protected function invalidate_thanks_cache()
+	public function invalidate_thanks_cache()
 	{
-		$this->cache->put('_thanks_max_epoch', $this->get_thanks_max_cache_epoch() + 1, 300);
+		$this->cache->put('_thanks_max_epoch', uniqid('', true), 31536000);
 	}
 
 	/**

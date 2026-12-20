@@ -43,6 +43,9 @@ class acp_thanks_truncate_module
 		/** @var string $thanks_stats_table _thanks statistics database table */
 		$thanks_stats_table = $phpbb_container->getParameter('tables.thanks_stats');
 
+		/** @var \gfksx\thanksforposts\core\helper $helper Extension helper */
+		$helper = $phpbb_container->get('gfksx.thanksforposts.helper');
+
 		$this->tpl_name = 'acp_thanks_truncate';
 		$this->page_title = 'ACP_THANKS_TRUNCATE';
 
@@ -78,10 +81,9 @@ class acp_thanks_truncate_module
 				$db->sql_query($sql);
 				$db->sql_transaction('commit');
 
+				$helper->invalidate_thanks_cache();
+
 				$cache = $phpbb_container->get('cache.driver');
-				$cache->destroy('_thanks_max_post_thanks');
-				$cache->destroy('_thanks_max_topic_thanks');
-				$cache->destroy('_thanks_max_forum_thanks');
 				$cache->destroy('sql', $thanks_table);
 				$cache->destroy('sql', $thanks_stats_table);
 

@@ -133,4 +133,117 @@ class acp_test extends thanksforposts_functional_test_case
 
 		$this->assertSame(0, $this->count_rows('phpbb_thanks_stats', '1 = 1'));
 	}
+
+	public function test_clear_list_invalidates_cached_rating_maxima()
+	{
+		$this->get_db();
+
+		$prefix = 'at' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_ids = [];
+		foreach ([$prefix . 'g1', $prefix . 'g2', $prefix . 'g3'] as $giver_name)
+		{
+			$giver_ids[] = $this->create_registered_user($giver_name);
+		}
+
+		$title = 'Truncate rating topic ' . uniqid('', true);
+		$author_id = $this->create_registered_user($author_name, true);
+
+		$rating_config = [];
+		foreach (['thanks_post_reput_view', 'thanks_topic_reput_view', 'thanks_forum_reput_view'] as $name)
+		{
+			$rating_config[$name] = $this->get_config_value($name);
+		}
+		$old_topics_per_page = $this->get_config_value('topics_per_page');
+
+		$post_id = $topic_id = 0;
+
+		try
+		{
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Truncate rating body');
+			$this->logout();
+			$post_id = (int) $topic['post_id'];
+			$topic_id = (int) $topic['topic_id'];
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_ids[0]);
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_ids[1]);
+
+			$this->set_config_value('topics_per_page', 100);
+			foreach (array_keys($rating_config) as $name)
+			{
+				$this->set_config_value($name, 1);
+			}
+			$this->purge_cache();
+
+			$this->login();
+			$this->admin_login();
+
+			// Populate the cached topic maximum: 2 of a maximum of 2 is 100%.
+			$this->assertSame('100', $this->get_viewforum_topic_rating($title));
+
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_truncate_module&mode=thanks");
+			$form = $crawler->selectButton('Clear')->form();
+			$crawler = self::submit($form);
+			$form = $crawler->selectButton('Yes')->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('TRUNCATE_THANKS_MSG', $crawler->filter('div[class="successbox"] > p')->text());
+
+			// Do not purge the cache here: the ACP action itself must invalidate
+			// the cached maxima so 1 of 1 is rendered as 100%, not 50%.
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_ids[2]);
+
+			$this->assertSame('100', $this->get_viewforum_topic_rating($title));
+		}
+		finally
+		{
+			foreach ($rating_config as $name => $value)
+			{
+				$this->set_config_value($name, $value);
+			}
+			$this->set_config_value('topics_per_page', $old_topics_per_page);
+
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
+				WHERE ' . $this->db->sql_in_set('user_id', array_merge([$author_id], $giver_ids)));
+			$this->purge_cache();
+		}
+	}
+
+	private function get_viewforum_topic_rating($title)
+	{
+		$crawler = self::request('GET', 'viewforum.php?f=2');
+		$rows = $crawler->filter('li.row');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			if (strpos($row->text(), $title) === false)
+			{
+				continue;
+			}
+
+			$rating = $row->filter('.thanks-reput-line');
+			if (!$rating->count())
+			{
+				return null;
+			}
+
+			if (preg_match('/(\d+(?:\.\d+)?)\s*%/', $rating->text(), $matches))
+			{
+				return $matches[1];
+			}
+
+			return null;
+		}
+
+		return null;
+	}
 }

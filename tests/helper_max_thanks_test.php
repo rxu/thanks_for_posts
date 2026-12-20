@@ -30,6 +30,9 @@ class helper_max_thanks_test extends thanksforposts_test_case
 	/** @var string Column/value pair requested by the last COUNT query */
 	protected $count_key = '';
 
+	/** @var int TTL passed to the last cache put */
+	protected $last_put_ttl = 0;
+
 	/**
 	 * Build a helper instance without running its constructor.
 	 *
@@ -46,6 +49,7 @@ class helper_max_thanks_test extends thanksforposts_test_case
 		$this->counts = $counts;
 		$this->cache_data = $cache_data;
 		$this->count_key = '';
+		$this->last_put_ttl = 0;
 
 		$cache = $this->createMock(\phpbb\cache\driver\driver_interface::class);
 		$cache->method('get')->willReturnCallback([$this, 'cache_get']);
@@ -119,6 +123,7 @@ class helper_max_thanks_test extends thanksforposts_test_case
 	public function cache_put($key, $value, $ttl = 0)
 	{
 		$this->cache_data[$key] = $value;
+		$this->last_put_ttl = $ttl;
 
 		return true;
 	}
@@ -295,15 +300,37 @@ class helper_max_thanks_test extends thanksforposts_test_case
 		$this->assertSame(10, $this->cache_data[$this->max_cache_key('_thanks_max_forum_thanks')]);
 	}
 
-	public function test_invalidate_advances_cache_epoch()
+	public function test_invalidate_replaces_cache_epoch_with_unique_token()
 	{
 		$helper = $this->get_helper([], [], []);
 
-		$method = new \ReflectionMethod(helper::class, 'invalidate_thanks_cache');
-		$method->setAccessible(true);
-		$method->invoke($helper);
+		$invalidate = new \ReflectionMethod(helper::class, 'invalidate_thanks_cache');
+		$invalidate->setAccessible(true);
+		$get_key = new \ReflectionMethod(helper::class, 'get_thanks_max_cache_key');
+		$get_key->setAccessible(true);
 
-		$this->assertSame(1, $this->cache_data['_thanks_max_epoch']);
+		$initial_key = $get_key->invoke($helper, '_thanks_max_post_thanks');
+
+		$invalidate->invoke($helper);
+		$first_token = $this->cache_data['_thanks_max_epoch'];
+		$this->assertIsString($first_token);
+		$this->assertNotSame('', $first_token);
+		$this->assertNotSame('0', $first_token);
+		$this->assertGreaterThan(300, $this->last_put_ttl);
+
+		$first_key = $get_key->invoke($helper, '_thanks_max_post_thanks');
+		$this->assertNotSame($initial_key, $first_key);
+		$this->assertStringContainsString('_' . $first_token . '_', $first_key);
+
+		// Even if the epoch entry expires or is evicted between invalidations,
+		// the next invalidation must not reuse an old token.
+		unset($this->cache_data['_thanks_max_epoch']);
+		$invalidate->invoke($helper);
+		$second_token = $this->cache_data['_thanks_max_epoch'];
+		$this->assertIsString($second_token);
+		$this->assertNotSame('', $second_token);
+		$this->assertNotSame($first_token, $second_token);
+		$this->assertNotSame($first_key, $get_key->invoke($helper, '_thanks_max_post_thanks'));
 	}
 
 	public function test_max_cache_keys_depend_on_visibility()
