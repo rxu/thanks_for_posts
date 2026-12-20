@@ -36,7 +36,7 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 	var thanksPill = thanksLink.closest('.thanks-pill');
 	var isClassic = !thanksPill.length;
 	var thanksIcon = thanksLink.find('.thanks-icon');
-	var thanksBadge = thanksPill.find('.thanks-badge');
+	var thanksBadge = $('.thanks-badge[data-post-id="' + res.post_id + '"]');
 	var thanksLabel = thanksLink.find('.thanks-label');
 	var unthankedIcon = thanksLink.attr('data-icon-unthanked') || 'fa-thumbs-o-up';
 	var thankedIcon = thanksLink.attr('data-icon-thanked') || unthankedIcon;

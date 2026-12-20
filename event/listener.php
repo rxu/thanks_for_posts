@@ -219,7 +219,7 @@ class listener implements EventSubscriberInterface
 
 		if ($this->request->is_set('rthanks') && !$this->request->is_set('thanks'))
 		{
-			$this->helper->delete_thanks($this->request->variable('rthanks', 0), $forum_id, $post_list);
+			$this->helper->delete_thanks($this->request->variable('rthanks', 0), $forum_id, $post_list, $topic_id);
 		}
 
 		if ($this->request->is_set('list_thanks'))
