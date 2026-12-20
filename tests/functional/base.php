@@ -26,7 +26,7 @@ abstract class thanksforposts_functional_test_case extends \phpbb_functional_tes
 	{
 		parent::setUp();
 
-		$this->add_lang_ext('gfksx/thanksforposts', ['thanks_mod', 'info_acp_thanks']);
+		$this->add_lang_ext('gfksx/thanksforposts', ['info_acp_thanks', 'thanks_mod']);
 	}
 
 	/**
