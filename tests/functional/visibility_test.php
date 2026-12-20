@@ -12,20 +12,16 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class visibility_test extends \phpbb_functional_test_case
+class visibility_test extends thanksforposts_functional_test_case
 {
-	static protected function setup_extensions()
-	{
-		return ['gfksx/thanksforposts'];
-	}
-
 	public function test_hidden_posts_are_filtered_by_visibility()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$author_id = $this->create_registered_user('vis_author', true);
 		$ok_giver_id = $this->create_registered_user('vis_ok');
@@ -113,7 +109,7 @@ class visibility_test extends \phpbb_functional_test_case
 			foreach ([$deleted_reply['post_id'], $unapproved_reply['post_id'], $hidden_topic['post_id']] as $hidden_post_id)
 			{
 				$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $hidden_post_id);
-				$this->assertStringContainsString($this->lang('THANKS_POST_NOT_FOUND'), $crawler->filter('html')->text());
+				$this->assertContainsLang('THANKS_POST_NOT_FOUND', $crawler->filter('html')->text());
 			}
 
 			$data = $this->request_profile_data($author_id, false);
@@ -186,7 +182,7 @@ class visibility_test extends \phpbb_functional_test_case
 			{
 				$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $hidden_post_id);
 				$post_html = $crawler->filter('html')->text();
-				$this->assertStringNotContainsString($this->lang('THANKS_POST_NOT_FOUND'), $post_html);
+				$this->assertNotContainsLang('THANKS_POST_NOT_FOUND', $post_html);
 				$this->assertStringContainsString($hidden_subject, $post_html);
 			}
 
@@ -211,7 +207,6 @@ class visibility_test extends \phpbb_functional_test_case
 	public function test_password_protected_forum_requires_password()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$author_id = $this->create_registered_user('vis_pw_author', true);
 		$giver_id = $this->create_registered_user('vis_pw_giver');
@@ -229,7 +224,7 @@ class visibility_test extends \phpbb_functional_test_case
 
 		$old_password = $this->get_forum_password(2);
 		$rating_config = $this->save_rating_config();
-		$password_hash = crypt('vispass', '$2a$10$abcdefghijklmnopqrstuv');
+		$password_hash = $this->get_passwords_manager()->hash('vispass');
 
 		try
 		{
@@ -240,7 +235,7 @@ class visibility_test extends \phpbb_functional_test_case
 			$this->login('vis_pw_reader');
 
 			$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $topic['post_id']);
-			$this->assertStringContainsString($this->lang('THANKS_POST_NOT_FOUND'), $crawler->filter('html')->text());
+			$this->assertContainsLang('THANKS_POST_NOT_FOUND', $crawler->filter('html')->text());
 
 			$data = $this->request_profile_data($author_id, false);
 			$this->assertSame(0, (int) $data['total']);
@@ -257,7 +252,7 @@ class visibility_test extends \phpbb_functional_test_case
 
 			// Entering the forum password unlocks the forum for the current session.
 			$crawler = self::request('GET', "viewforum.php?f=2&password=vispass&sid={$this->sid}");
-			$this->assertStringNotContainsString($this->lang('WRONG_PASSWORD'), $crawler->filter('html')->text());
+			$this->assertNotContainsLang('WRONG_PASSWORD', $crawler->filter('html')->text());
 
 			$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $topic['post_id']);
 			$this->assertStringContainsString($title, $crawler->filter('html')->text());
@@ -284,7 +279,6 @@ class visibility_test extends \phpbb_functional_test_case
 	public function test_forum_without_read_permission_is_hidden()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$author_id = $this->create_registered_user('vis_nr_author', true);
 		$giver_id = $this->create_registered_user('vis_nr_giver');
@@ -315,7 +309,7 @@ class visibility_test extends \phpbb_functional_test_case
 			$this->login('vis_nr_reader');
 
 			$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $topic['post_id']);
-			$this->assertStringContainsString($this->lang('THANKS_POST_NOT_FOUND'), $crawler->filter('html')->text());
+			$this->assertContainsLang('THANKS_POST_NOT_FOUND', $crawler->filter('html')->text());
 
 			$data = $this->request_profile_data($author_id, false);
 			$this->assertSame(0, (int) $data['total']);
@@ -344,7 +338,6 @@ class visibility_test extends \phpbb_functional_test_case
 	public function test_orphan_thanks_rows_are_ignored()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$author_id = $this->create_registered_user('vis_orphan_author', true);
 		$giver_id = $this->create_registered_user('vis_orphan_giver');
@@ -398,72 +391,6 @@ class visibility_test extends \phpbb_functional_test_case
 		}
 	}
 
-	private function create_registered_user($username, $administrator = false)
-	{
-		$this->create_user($username);
-		$this->remove_user_group('NEWLY_REGISTERED', [$username]);
-		if ($administrator)
-		{
-			$this->add_user_group('ADMINISTRATORS', [$username]);
-		}
-
-		$user_id = $this->get_user_id($username);
-		$this->clear_user_permissions($user_id);
-
-		return $user_id;
-	}
-
-	private function get_user_id($username)
-	{
-		$sql = 'SELECT user_id
-			FROM ' . USERS_TABLE . "
-			WHERE username_clean = '" . $this->db->sql_escape($username) . "'";
-		$result = $this->db->sql_query($sql);
-		$user_id = (int) $this->db->sql_fetchfield('user_id');
-		$this->db->sql_freeresult($result);
-
-		return $user_id;
-	}
-
-	private function insert_thanks($post_id, $topic_id, $forum_id, $poster_id, $user_id)
-	{
-		$sql = 'INSERT INTO phpbb_thanks ' . $this->db->sql_build_array('INSERT', [
-			'post_id'		=> (int) $post_id,
-			'poster_id'		=> (int) $poster_id,
-			'user_id'		=> (int) $user_id,
-			'topic_id'		=> (int) $topic_id,
-			'forum_id'		=> (int) $forum_id,
-			'thanks_time'	=> time(),
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function insert_stats($user_id, $forum_id, $received_count, $given_count)
-	{
-		$sql = 'INSERT INTO phpbb_thanks_stats ' . $this->db->sql_build_array('INSERT', [
-			'user_id'			=> (int) $user_id,
-			'forum_id'			=> (int) $forum_id,
-			'received_count'	=> (int) $received_count,
-			'given_count'		=> (int) $given_count,
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function request_profile_data($user_id, $give)
-	{
-		self::$client->request(
-			'GET',
-			self::$root_url . 'app.php/thankslist/profile/' . (int) $user_id . '/' . ($give ? 'true' : 'false'),
-			[],
-			[],
-			['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']
-		);
-		$data = json_decode(self::get_content(), true);
-		$this->assertIsArray($data);
-
-		return $data;
-	}
-
 	private function get_toplist_title($mode)
 	{
 		$crawler = self::request('GET', 'app.php/toplist?mode=' . $mode);
@@ -476,26 +403,6 @@ class visibility_test extends \phpbb_functional_test_case
 		$crawler = self::request('GET', 'app.php/thankslist/givens/' . (int) $user_id . '/' . ($give ? 'true' : 'false'));
 
 		return $crawler->filter('div[class*="search post"]')->count();
-	}
-
-	private function get_acl_option_id($option)
-	{
-		$sql = 'SELECT auth_option_id
-			FROM ' . ACL_OPTIONS_TABLE . "
-			WHERE auth_option = '" . $this->db->sql_escape($option) . "'";
-		$result = $this->db->sql_query($sql);
-		$option_id = (int) $this->db->sql_fetchfield('auth_option_id');
-		$this->db->sql_freeresult($result);
-
-		return $option_id;
-	}
-
-	private function clear_user_permissions($user_id)
-	{
-		$sql = 'UPDATE ' . USERS_TABLE . "
-			SET user_permissions = '', user_perm_from = 0
-			WHERE user_id = " . (int) $user_id;
-		$this->db->sql_query($sql);
 	}
 
 	private function get_max_id($table, $column)
@@ -516,27 +423,6 @@ class visibility_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $password;
-	}
-
-	private function get_config_value($name)
-	{
-		$sql = 'SELECT config_value
-			FROM ' . CONFIG_TABLE . "
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$result = $this->db->sql_query($sql);
-		$value = $this->db->sql_fetchfield('config_value');
-		$this->db->sql_freeresult($result);
-
-		return $value;
-	}
-
-	private function set_config_value($name, $value)
-	{
-		$sql = 'UPDATE ' . CONFIG_TABLE . "
-			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$this->db->sql_query($sql);
-		$this->purge_cache();
 	}
 
 	private function save_rating_config()

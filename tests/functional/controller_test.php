@@ -12,10 +12,12 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class controller_test extends \phpbb_functional_test_case
+class controller_test extends thanksforposts_functional_test_case
 {
 	public function test_thanklist()
 	{
@@ -62,14 +64,12 @@ class controller_test extends \phpbb_functional_test_case
 		self::request('GET', $thanks_link1);
 		self::request('GET', $thanks_link2);
 
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
-
 		// At this point:
 		// admin has: received thanks - 1 (user1), given thanks - 2 (user1)
 		// user1 has: received thanks - 4 (admin - 2, user2 - 2), given thanks - 1 (admin)
 		// user2 has: received thanks - 0, given thanks - 2 (user1)
 		$crawler = self::request('GET', 'app.php/thankslist');
-		$this->assertStringContainsString($this->lang('THANKS_USER'), $crawler->filter('h2')->text());
+		$this->assertContainsLang('THANKS_USER', $crawler->filter('h2')->text());
 		
 		// Default sorting is "received thanks" desc
 		$this->assertStringContainsString('3 users', $crawler->filter('div.pagination')->text());
@@ -81,8 +81,6 @@ class controller_test extends \phpbb_functional_test_case
 	public function test_thanklist_sorting()
 	{
 		$this->login();
-
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		// Default sorting: "received thanks" desc, thus only 2 users are listed as user2 didn't receive thanks
 		$crawler = self::request('GET', 'app.php/thankslist');
@@ -117,8 +115,6 @@ class controller_test extends \phpbb_functional_test_case
 
 	public function test_toplist()
 	{
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
-
 		$this->login();
 		$this->admin_login();
 
@@ -129,13 +125,13 @@ class controller_test extends \phpbb_functional_test_case
 		$values['config[thanks_forum_reput_view]'] = true;
 		$form->setValues($values);
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+		$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 		$crawler = self::request('GET', 'app.php/toplist');
-		$this->assertStringContainsString($this->lang('TOPLIST'), $crawler->filter('h2')->text());
-		$this->assertStringContainsString($this->lang('RATING_TOP_POST'), $crawler->filter('h3')->eq(0)->text());
-		$this->assertStringContainsString($this->lang('RATING_TOP_TOPIC'), $crawler->filter('h3')->eq(1)->text());
-		$this->assertStringContainsString($this->lang('RATING_TOP_FORUM'), $crawler->filter('h3')->eq(2)->text());
+		$this->assertContainsLang('TOPLIST', $crawler->filter('h2')->text());
+		$this->assertContainsLang('RATING_TOP_POST', $crawler->filter('h3')->eq(0)->text());
+		$this->assertContainsLang('RATING_TOP_TOPIC', $crawler->filter('h3')->eq(1)->text());
+		$this->assertContainsLang('RATING_TOP_FORUM', $crawler->filter('h3')->eq(2)->text());
 
 		$rating_bars = $crawler->filter('dd[class="lastpost"] .thanks-reput.is-bar');
 		$this->assertGreaterThanOrEqual(3, $rating_bars->count());
@@ -151,7 +147,7 @@ class controller_test extends \phpbb_functional_test_case
 		$values['config[thanks_reput_style]'] = 'stars';
 		$form->setValues($values);
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+		$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 		$crawler = self::request('GET', 'app.php/toplist');
 		$star_ratings = $crawler->filter('dd[class="lastpost"] .thanks-reput.is-stars');
@@ -178,11 +174,11 @@ class controller_test extends \phpbb_functional_test_case
 		$values['config[thanks_forum_reput_view]'] = false;
 		$form->setValues($values);
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+		$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 		$crawler = self::request('GET', 'app.php/toplist');
-		$this->assertStringContainsString($this->lang('RATING_VIEW_TOPLIST_NO'), $crawler->filter('html')->text());
-		$this->assertStringNotContainsString($this->lang('TOPLIST'), $crawler->filter('ul[class="dropdown-contents"]')->text());
+		$this->assertContainsLang('RATING_VIEW_TOPLIST_NO', $crawler->filter('html')->text());
+		$this->assertNotContainsLang('TOPLIST', $crawler->filter('ul[class="dropdown-contents"]')->text());
 		$this->assertCount(0, $crawler->filter('.fa-star-o'));
 	}
 
@@ -198,19 +194,14 @@ class controller_test extends \phpbb_functional_test_case
 		$values['config[thanks_display_style]'] = 'classic';
 		$form->setValues($values);
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+		$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 		try
 		{
 			$this->get_db();
 
 			// Reuse a post that already has thanks so the shared counters stay untouched.
-			$sql = 'SELECT u.user_id
-				FROM ' . USERS_TABLE . " u
-				WHERE u.username_clean = 'admin'";
-			$result = $this->db->sql_query($sql);
-			$admin_id = (int) $this->db->sql_fetchfield('user_id');
-			$this->db->sql_freeresult($result);
+			$admin_id = $this->get_user_id('admin');
 
 			$sql = 'SELECT p.post_id, p.topic_id
 				FROM ' . POSTS_TABLE . ' p
@@ -237,9 +228,7 @@ class controller_test extends \phpbb_functional_test_case
 			$this->assertCount(0, $crawler->filter('#list_thanks' . $post_id . ' #clear_list_thanks' . $post_id));
 
 			// The clear action is available in the modal for moderators.
-			self::$client->request('GET', self::$root_url . "app.php/thankslist/post/{$post_id}", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-			$data = json_decode(self::get_content(), true);
-			$this->assertIsArray($data);
+			$data = $this->request_ajax_json("app.php/thankslist/post/{$post_id}");
 			$this->assertTrue($data['can_clear']);
 			$this->assertStringContainsString('list_thanks=post', $data['clear_url']);
 
@@ -253,7 +242,7 @@ class controller_test extends \phpbb_functional_test_case
 			$values['config[thanks_list_modal]'] = false;
 			$form->setValues($values);
 			$crawler = self::submit($form);
-			$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+			$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
 			$this->assertCount(1, $crawler->filter('#list_thanks' . $post_id . ' #clear_list_thanks' . $post_id));
@@ -272,11 +261,7 @@ class controller_test extends \phpbb_functional_test_case
 	{
 		$this->login();
 
-		$this->get_db();
-		$sql = 'SELECT user_id FROM ' . USERS_TABLE . " WHERE username_clean = 'user1'";
-		$result = $this->db->sql_query($sql);
-		$user1_id = (int) $this->db->sql_fetchfield('user_id');
-		$this->db->sql_freeresult($result);
+		$user1_id = $this->get_user_id('user1');
 
 		$crawler = self::request('GET', "app.php/thankslist/givens/{$user1_id}/true");
 		$this->assertGreaterThan(0, $crawler->filter('div[class*="search post"]')->count(), 'Given thanks results should not be empty');
@@ -289,7 +274,6 @@ class controller_test extends \phpbb_functional_test_case
 	{
 		$this->login();
 
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 		$crawler = self::request('GET', 'app.php/thankslist?top=2');
 
 		$this->assertStringContainsString('2 users', $crawler->filter('div.pagination')->text());

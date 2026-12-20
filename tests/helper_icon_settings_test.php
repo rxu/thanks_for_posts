@@ -12,34 +12,16 @@
 
 namespace gfksx\thanksforposts\tests;
 
-use gfksx\thanksforposts\core\helper;
+require_once __DIR__ . '/base.php';
 
 /**
  * @group unit
  */
-class helper_icon_settings_test extends \phpbb_test_case
+class helper_icon_settings_test extends thanksforposts_test_case
 {
-	/**
-	 * Build a helper instance without running its constructor.
-	 *
-	 * @param array $config
-	 * @return helper
-	 */
-	protected function get_helper(array $config)
-	{
-		$reflection = new \ReflectionClass(helper::class);
-		$helper = $reflection->newInstanceWithoutConstructor();
-
-		$property = new \ReflectionProperty(helper::class, 'config');
-		$property->setAccessible(true);
-		$property->setValue($helper, new \phpbb\config\config($config));
-
-		return $helper;
-	}
-
 	public function test_icon_defaults()
 	{
-		$helper = $this->get_helper([]);
+		$helper = $this->create_helper();
 
 		$this->assertSame('fa-thumbs-o-up', $helper->get_thanks_icon(false));
 		$this->assertSame('fa-thumbs-o-up', $helper->get_thanks_icon(true));
@@ -49,7 +31,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_custom_icon_overrides_selected_icon()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon'			=> 'fa-thumbs-o-up',
 			'thanks_icon_custom'	=> 'fa-heart',
 		]);
@@ -60,7 +42,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_invalid_custom_icon_falls_back_to_selected_icon()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon'			=> 'fa-star',
 			'thanks_icon_custom'	=> 'not-an-icon',
 		]);
@@ -70,7 +52,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_thanked_icon_can_be_configured_independently()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon'					=> 'fa-thumbs-o-up',
 			'thanks_icon_thanked'			=> 'fa-thumbs-o-down',
 			'thanks_icon_thanked_custom'	=> '',
@@ -82,7 +64,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_empty_thanked_icon_uses_main_icon()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon'					=> 'fa-heart',
 			'thanks_icon_thanked'			=> '',
 			'thanks_icon_thanked_custom'	=> '',
@@ -93,7 +75,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_custom_thanked_icon_overrides_thanked_selection()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon'					=> 'fa-heart-o',
 			'thanks_icon_thanked'			=> 'fa-heart',
 			'thanks_icon_thanked_custom'	=> 'fa-star',
@@ -104,7 +86,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_colours_are_normalised_and_fall_back_to_main()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon_color'			=> '#ABC',
 			'thanks_icon_color_thanked'	=> '',
 		]);
@@ -115,7 +97,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_invalid_colours_are_ignored()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon_color'			=> 'red',
 			'thanks_icon_color_thanked'	=> '#12345',
 		]);
@@ -126,7 +108,7 @@ class helper_icon_settings_test extends \phpbb_test_case
 
 	public function test_thanked_colour_can_be_configured_independently()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_icon_color'			=> '#105289',
 			'thanks_icon_color_thanked'	=> '#FF0000',
 		]);

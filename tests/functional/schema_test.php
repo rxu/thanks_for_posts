@@ -12,16 +12,13 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class schema_test extends \phpbb_functional_test_case
+class schema_test extends thanksforposts_functional_test_case
 {
-	static protected function setup_extensions()
-	{
-		return ['gfksx/thanksforposts'];
-	}
-
 	public function test_fresh_install_has_expected_thanks_indexes()
 	{
 		$this->get_db();

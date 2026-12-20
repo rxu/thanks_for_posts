@@ -12,10 +12,12 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class thanking_test extends \phpbb_functional_test_case
+class thanking_test extends thanksforposts_functional_test_case
 {
 	public function test_toplist_on_index()
 	{
@@ -29,10 +31,9 @@ class thanking_test extends \phpbb_functional_test_case
 		$values['config[thanks_top_number]'] = 5;
 		$form->setValues($values);
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('CONFIG_UPDATED'), $crawler->filter('.successbox')->text());
+		$this->assertContainsLang('CONFIG_UPDATED', $crawler->filter('.successbox')->text());
 
 		// Now test toplist on index exists
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 		$crawler = self::request('GET', "index.php?sid={$this->sid}");
 		$this->assertStringContainsString($this->lang('REPUT_TOPLIST', 5), $crawler->filter('div[class="stat-block thanks-list"] > h3')->text());
 
@@ -48,7 +49,6 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->login();
 
 		// Test if user1 profile info displayed
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&un=user1");
 
 		// With the modal enabled the counters are shown in the User statistics block.
@@ -81,12 +81,8 @@ class thanking_test extends \phpbb_functional_test_case
 		$user1_id = $this->get_user_id('user1');
 		$this->assertGreaterThan(0, $user1_id);
 
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
-
 		// Received thanks are listed with the users who thanked the profile owner.
-		self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/false", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-		$data = json_decode(self::get_content(), true);
-		$this->assertIsArray($data);
+		$data = $this->request_profile_data($user1_id, false);
 		$this->assertSame(4, (int) $data['total']);
 		$this->assertSame(html_entity_decode($this->lang('RECEIVED')), $data['title']);
 		$this->assertFalse($data['has_more']);
@@ -96,9 +92,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertStringContainsString('list_thanks=receive', $data['clear_url']);
 
 		// Given thanks are listed with the users the profile owner thanked.
-		self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/true", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-		$data = json_decode(self::get_content(), true);
-		$this->assertIsArray($data);
+		$data = $this->request_profile_data($user1_id, true);
 		$this->assertSame(1, (int) $data['total']);
 		$this->assertSame(html_entity_decode($this->lang('GIVEN')), $data['title']);
 
@@ -113,9 +107,7 @@ class thanking_test extends \phpbb_functional_test_case
 
 		try
 		{
-			self::$client->request('GET', self::$root_url . "app.php/thankslist/profile/{$user1_id}/false", [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
-			$data = json_decode(self::get_content(), true);
-			$this->assertIsArray($data);
+			$data = $this->request_profile_data($user1_id, false);
 			$this->assertTrue($data['has_more']);
 			$this->assertSame(1, (int) $data['next_start']);
 		}
@@ -178,7 +170,6 @@ class thanking_test extends \phpbb_functional_test_case
 		try
 		{
 			$this->login();
-			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&un=user1');
 
@@ -215,8 +206,6 @@ class thanking_test extends \phpbb_functional_test_case
 		$result = $this->db->sql_query_limit($sql, 1);
 		$post = $this->db->sql_fetchrow($result);
 		$this->db->sql_freeresult($result);
-
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&sid={$this->sid}");
 		$thanks_button_title = $crawler->filter('a[id="lnk_thanks_post' . $post['post_id'] . '"]')->attr('title');
@@ -296,15 +285,11 @@ class thanking_test extends \phpbb_functional_test_case
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
 
-		$headers = ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'];
-
 		$hash = $this->get_thanks_link_hash($post['forum_id'], $post['topic_id']);
 
 		$thanks_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&thanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
-		self::$client->request('GET', self::$root_url . $thanks_url, [], [], $headers);
-		$data = json_decode(self::get_content(), true);
+		$data = $this->request_ajax_json($thanks_url);
 
-		$this->assertIsArray($data, 'AJAX add response is not valid JSON.');
 		$this->assertSame('insert', $data['mode']);
 		$this->assertSame((int) $post['post_id'], (int) $data['post_id']);
 		$this->assertSame((int) $post['poster_id'], (int) $data['to_id']);
@@ -321,10 +306,8 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertSame($given_before + 1, (int) $giver_stats_after['given_count']);
 
 		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
-		self::$client->request('GET', self::$root_url . $remove_url, [], [], $headers);
-		$data = json_decode(self::get_content(), true);
+		$data = $this->request_ajax_json($remove_url);
 
-		$this->assertIsArray($data, 'AJAX delete response is not valid JSON.');
 		$this->assertSame('delete', $data['mode']);
 		$this->assertSame((int) $post['post_id'], (int) $data['post_id']);
 		$this->assertSame((int) $post['poster_id'], (int) $data['to_id']);
@@ -386,14 +369,13 @@ class thanking_test extends \phpbb_functional_test_case
 
 		$this->login();
 		$this->admin_login();
-		$this->add_lang_ext('gfksx/thanksforposts', 'info_acp_thanks');
 
 		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
 		$form = $crawler->selectButton('Refresh')->form();
 		$crawler = self::submit($form);
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);
-		$this->assertStringContainsString($this->lang('THANKS_REFRESHED_MSG'), $crawler->filter('div[class="successbox"] > p')->text());
+		$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
 
 		$this->assertSame((int) $stats_before['received_count'], (int) $this->get_stats_row($user1_id, 2)['received_count']);
 	}
@@ -407,7 +389,6 @@ class thanking_test extends \phpbb_functional_test_case
 		try
 		{
 			$this->login('user1');
-			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 			$sql = 'SELECT post_id, topic_id FROM ' . POSTS_TABLE . ' WHERE forum_id = 2';
 			$result = $this->db->sql_query_limit($sql, 1);
@@ -415,7 +396,7 @@ class thanking_test extends \phpbb_functional_test_case
 			$this->db->sql_freeresult($result);
 
 			$crawler = self::request('GET', "viewtopic.php?f=2&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id=1&from_id=1&sid={$this->sid}");
-			$this->assertStringContainsString($this->lang('DISABLE_REMOVE_THANKS'), $crawler->filter('html')->text());
+			$this->assertContainsLang('DISABLE_REMOVE_THANKS', $crawler->filter('html')->text());
 		}
 		finally
 		{
@@ -528,7 +509,7 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->login('user2');
 
 		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&u=2&list_thanks=give&sid={$this->sid}");
-		$this->assertStringContainsString($this->lang('NOT_AUTHORISED'), $crawler->filter('html')->text());
+		$this->assertContainsLang('NOT_AUTHORISED', $crawler->filter('html')->text());
 	}
 
 	public function test_ajax_disabled_falls_back()
@@ -564,7 +545,6 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->assertGreaterThan(0, $given_before, 'user2 should have given thanks before the clear test.');
 
 		$this->login();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$crawler = self::request('GET', "memberlist.php?mode=viewprofile&u={$user2_id}&list_thanks=give&sid={$this->sid}");
 		$form = $crawler->selectButton($this->lang('YES'))->form();
@@ -598,7 +578,6 @@ class thanking_test extends \phpbb_functional_test_case
 			$this->logout();
 			$this->login('user1');
 			$user1_id = $this->get_user_id('user1');
-			$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 			// With thanks_global_post disabled the thanks button is hidden on global announcements.
 			$crawler = self::request('GET', "viewtopic.php?f=2&t={$global['topic_id']}&sid={$this->sid}");
@@ -607,7 +586,7 @@ class thanking_test extends \phpbb_functional_test_case
 			// A direct thanks request is rejected while the flag is disabled.
 			$direct_url = "viewtopic.php?f=2&t={$global['topic_id']}&p={$global['post_id']}&thanks={$global['post_id']}&to_id={$global['poster_id']}&from_id={$user1_id}&sid={$this->sid}";
 			$crawler = self::request('GET', $direct_url);
-			$this->assertStringContainsString($this->lang('GLOBAL_INCORRECT_THANKS'), $crawler->filter('html')->text());
+			$this->assertContainsLang('GLOBAL_INCORRECT_THANKS', $crawler->filter('html')->text());
 
 			// With thanks_global_post enabled the button appears and a thanks can be added.
 			$this->set_config_value('thanks_global_post', 1);
@@ -728,70 +707,9 @@ class thanking_test extends \phpbb_functional_test_case
 			return '';
 		}
 
-		$query = parse_url(html_entity_decode($link->attr('href')), PHP_URL_QUERY);
-		parse_str($query, $params);
+		$hash = $this->get_parameter_from_link(html_entity_decode($link->attr('href')), 'hash');
 
-		return isset($params['hash']) ? (string) $params['hash'] : '';
-	}
-
-	private function get_user_id($username)
-	{
-		$sql = 'SELECT user_id
-			FROM ' . USERS_TABLE . "
-			WHERE username_clean = '" . $this->db->sql_escape($username) . "'";
-		$result = $this->db->sql_query($sql);
-		$user_id = (int) $this->db->sql_fetchfield('user_id');
-		$this->db->sql_freeresult($result);
-
-		return $user_id;
-	}
-
-	private function get_acl_option_id($option)
-	{
-		$sql = 'SELECT auth_option_id
-			FROM ' . ACL_OPTIONS_TABLE . "
-			WHERE auth_option = '" . $this->db->sql_escape($option) . "'";
-		$result = $this->db->sql_query($sql);
-		$option_id = (int) $this->db->sql_fetchfield('auth_option_id');
-		$this->db->sql_freeresult($result);
-
-		return $option_id;
-	}
-
-	private function clear_user_permissions($user_id)
-	{
-		// phpBB caches a user's resolved permissions in the user_permissions
-		// column of the users table. Clear it so the next request recomputes
-		// them from the (possibly changed) ACL tables.
-		$sql = 'UPDATE ' . USERS_TABLE . "
-			SET user_permissions = '', user_perm_from = 0
-			WHERE user_id = " . (int) $user_id;
-		$this->db->sql_query($sql);
-	}
-
-	private function get_config_value($name)
-	{
-		$sql = 'SELECT config_value
-			FROM ' . CONFIG_TABLE . "
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$result = $this->db->sql_query($sql);
-		$value = $this->db->sql_fetchfield('config_value');
-		$this->db->sql_freeresult($result);
-
-		return $value;
-	}
-
-	private function set_config_value($name, $value)
-	{
-		$sql = 'UPDATE ' . CONFIG_TABLE . "
-			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$this->db->sql_query($sql);
-
-		// phpBB caches non-dynamic config values in the file cache, so a direct
-		// DB update is not picked up by subsequent HTTP requests unless the cache
-		// is purged.
-		$this->purge_cache();
+		return (string) $hash;
 	}
 
 	private function get_thanks_count($field, $user_id, $forum_id)
@@ -805,21 +723,5 @@ class thanking_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $count;
-	}
-
-	private function get_stats_row($user_id, $forum_id)
-	{
-		$sql = 'SELECT received_count, given_count
-			FROM phpbb_thanks_stats
-			WHERE user_id = ' . (int) $user_id . '
-				AND forum_id = ' . (int) $forum_id;
-		$result = $this->db->sql_query($sql);
-		$row = $this->db->sql_fetchrow($result);
-		$this->db->sql_freeresult($result);
-
-		return $row ?: [
-			'received_count'	=> 0,
-			'given_count'		=> 0,
-		];
 	}
 }

@@ -12,20 +12,16 @@
 
 namespace gfksx\thanksforposts\tests\functional;
 
+require_once __DIR__ . '/base.php';
+
 /**
  * @group functional
  */
-class data_sync_test extends \phpbb_functional_test_case
+class data_sync_test extends thanksforposts_functional_test_case
 {
-	static protected function setup_extensions()
-	{
-		return ['gfksx/thanksforposts'];
-	}
-
 	public function test_move_topic_to_restricted_forum_updates_thanks_and_stats()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$prefix = 'ds' . substr(uniqid(), -6);
 		$author_name = $prefix . 'author';
@@ -86,7 +82,7 @@ class data_sync_test extends \phpbb_functional_test_case
 			$this->logout();
 			$this->login($reader_name);
 			$crawler = self::request('GET', 'app.php/thankslist/post/' . (int) $post_ids[0]);
-			$this->assertStringContainsString($this->lang('THANKS_POST_NOT_FOUND'), $crawler->filter('html')->text());
+			$this->assertContainsLang('THANKS_POST_NOT_FOUND', $crawler->filter('html')->text());
 
 			$data = $this->request_profile_data($author_id, false);
 			$this->assertSame(0, (int) $data['total']);
@@ -117,7 +113,6 @@ class data_sync_test extends \phpbb_functional_test_case
 	public function test_move_post_to_another_forum_updates_thanks_and_stats()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$prefix = 'ds' . substr(uniqid(), -6);
 		$author_name = $prefix . 'author';
@@ -205,7 +200,6 @@ class data_sync_test extends \phpbb_functional_test_case
 	public function test_merge_posts_within_forum_keeps_stats()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$prefix = 'ds' . substr(uniqid(), -6);
 		$author_name = $prefix . 'author';
@@ -269,7 +263,6 @@ class data_sync_test extends \phpbb_functional_test_case
 	public function test_delete_user_retain_removes_thanks_and_adjusts_counters()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$prefix = 'ds' . substr(uniqid(), -6);
 		$victim_name = $prefix . 'victim';
@@ -330,7 +323,6 @@ class data_sync_test extends \phpbb_functional_test_case
 	public function test_delete_user_remove_removes_thanks_and_posts()
 	{
 		$this->get_db();
-		$this->add_lang_ext('gfksx/thanksforposts', 'thanks_mod');
 
 		$prefix = 'ds' . substr(uniqid(), -6);
 		$victim_name = $prefix . 'victim';
@@ -381,69 +373,6 @@ class data_sync_test extends \phpbb_functional_test_case
 		}
 	}
 
-	private function create_registered_user($username)
-	{
-		$this->create_user($username);
-		$this->remove_user_group('NEWLY_REGISTERED', [$username]);
-
-		$user_id = $this->get_user_id($username);
-		$this->clear_user_permissions($user_id);
-
-		return $user_id;
-	}
-
-	private function get_user_id($username)
-	{
-		$sql = 'SELECT user_id
-			FROM ' . USERS_TABLE . "
-			WHERE username_clean = '" . $this->db->sql_escape($username) . "'";
-		$result = $this->db->sql_query($sql);
-		$user_id = (int) $this->db->sql_fetchfield('user_id');
-		$this->db->sql_freeresult($result);
-
-		return $user_id;
-	}
-
-	private function insert_thanks($post_id, $topic_id, $forum_id, $poster_id, $user_id)
-	{
-		$sql = 'INSERT INTO phpbb_thanks ' . $this->db->sql_build_array('INSERT', [
-			'post_id'		=> (int) $post_id,
-			'poster_id'		=> (int) $poster_id,
-			'user_id'		=> (int) $user_id,
-			'topic_id'		=> (int) $topic_id,
-			'forum_id'		=> (int) $forum_id,
-			'thanks_time'	=> time(),
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function insert_stats($user_id, $forum_id, $received_count, $given_count)
-	{
-		$sql = 'INSERT INTO phpbb_thanks_stats ' . $this->db->sql_build_array('INSERT', [
-			'user_id'			=> (int) $user_id,
-			'forum_id'			=> (int) $forum_id,
-			'received_count'	=> (int) $received_count,
-			'given_count'		=> (int) $given_count,
-		]);
-		$this->db->sql_query($sql);
-	}
-
-	private function get_stats_row($user_id, $forum_id)
-	{
-		$sql = 'SELECT received_count, given_count
-			FROM phpbb_thanks_stats
-			WHERE user_id = ' . (int) $user_id . '
-				AND forum_id = ' . (int) $forum_id;
-		$result = $this->db->sql_query($sql);
-		$row = $this->db->sql_fetchrow($result);
-		$this->db->sql_freeresult($result);
-
-		return $row ?: [
-			'received_count'	=> 0,
-			'given_count'		=> 0,
-		];
-	}
-
 	private function get_total_stats($user_id)
 	{
 		$sql = 'SELECT SUM(received_count) AS received_count, SUM(given_count) AS given_count
@@ -490,33 +419,6 @@ class data_sync_test extends \phpbb_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $rows;
-	}
-
-	private function count_rows($table, $where_sql)
-	{
-		$sql = 'SELECT COUNT(*) AS row_count
-			FROM ' . $table . '
-			WHERE ' . $where_sql;
-		$result = $this->db->sql_query($sql);
-		$count = (int) $this->db->sql_fetchfield('row_count');
-		$this->db->sql_freeresult($result);
-
-		return $count;
-	}
-
-	private function request_profile_data($user_id, $give)
-	{
-		self::$client->request(
-			'GET',
-			self::$root_url . 'app.php/thankslist/profile/' . (int) $user_id . '/' . ($give ? 'true' : 'false'),
-			[],
-			[],
-			['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']
-		);
-		$data = json_decode(self::get_content(), true);
-		$this->assertIsArray($data);
-
-		return $data;
 	}
 
 	private function create_restricted_forum($name)
@@ -635,7 +537,7 @@ class data_sync_test extends \phpbb_functional_test_case
 		$crawler = self::submit($form);
 
 		$html = $crawler->filter('html')->text();
-		$this->assertStringContainsString($this->lang('TOPIC_MOVED_SUCCESS'), $html);
+		$this->assertContainsLang('TOPIC_MOVED_SUCCESS', $html);
 		$this->assertStringNotContainsString('Warning:', $html);
 		$this->assertStringNotContainsString('Undefined array key', $html);
 	}
@@ -658,7 +560,7 @@ class data_sync_test extends \phpbb_functional_test_case
 		$crawler = self::submit($form);
 
 		$html = $crawler->filter('html')->text();
-		$this->assertStringContainsString($this->lang('POSTS_MERGED_SUCCESS'), $html);
+		$this->assertContainsLang('POSTS_MERGED_SUCCESS', $html);
 		$this->assertStringNotContainsString('Warning:', $html);
 		$this->assertStringNotContainsString('Undefined array key', $html);
 	}
@@ -734,39 +636,4 @@ class data_sync_test extends \phpbb_functional_test_case
 		$this->purge_cache();
 	}
 
-	private function clear_user_permissions($user_id)
-	{
-		$sql = 'UPDATE ' . USERS_TABLE . "
-			SET user_permissions = '', user_perm_from = 0
-			WHERE user_id = " . (int) $user_id;
-		$this->db->sql_query($sql);
-	}
-
-	private function clear_all_user_permissions()
-	{
-		$sql = 'UPDATE ' . USERS_TABLE . "
-			SET user_permissions = '', user_perm_from = 0";
-		$this->db->sql_query($sql);
-	}
-
-	private function get_config_value($name)
-	{
-		$sql = 'SELECT config_value
-			FROM ' . CONFIG_TABLE . "
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$result = $this->db->sql_query($sql);
-		$value = $this->db->sql_fetchfield('config_value');
-		$this->db->sql_freeresult($result);
-
-		return $value;
-	}
-
-	private function set_config_value($name, $value)
-	{
-		$sql = 'UPDATE ' . CONFIG_TABLE . "
-			SET config_value = '" . $this->db->sql_escape((string) $value) . "'
-			WHERE config_name = '" . $this->db->sql_escape($name) . "'";
-		$this->db->sql_query($sql);
-		$this->purge_cache();
-	}
 }

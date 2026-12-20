@@ -12,34 +12,16 @@
 
 namespace gfksx\thanksforposts\tests;
 
-use gfksx\thanksforposts\core\helper;
+require_once __DIR__ . '/base.php';
 
 /**
  * @group unit
  */
-class helper_reput_settings_test extends \phpbb_test_case
+class helper_reput_settings_test extends thanksforposts_test_case
 {
-	/**
-	 * Build a helper instance without running its constructor.
-	 *
-	 * @param array $config
-	 * @return helper
-	 */
-	protected function get_helper(array $config)
-	{
-		$reflection = new \ReflectionClass(helper::class);
-		$helper = $reflection->newInstanceWithoutConstructor();
-
-		$property = new \ReflectionProperty(helper::class, 'config');
-		$property->setAccessible(true);
-		$property->setValue($helper, new \phpbb\config\config($config));
-
-		return $helper;
-	}
-
 	public function test_reput_defaults()
 	{
-		$vars = $this->get_helper([])->get_reput_template_vars();
+		$vars = $this->create_helper()->get_reput_template_vars();
 
 		$this->assertSame('bar', $vars['THANKS_REPUT_STYLE']);
 		$this->assertSame('fa-star', $vars['THANKS_REPUT_ICON']);
@@ -53,7 +35,7 @@ class helper_reput_settings_test extends \phpbb_test_case
 
 	public function test_reput_stars_style_and_custom_icon()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_reput_style'		=> 'stars',
 			'thanks_reput_icon'			=> 'fa-heart',
 			'thanks_reput_icon_custom'	=> 'fa-trophy',
@@ -72,14 +54,14 @@ class helper_reput_settings_test extends \phpbb_test_case
 
 	public function test_invalid_reput_style_falls_back_to_bar()
 	{
-		$vars = $this->get_helper(['thanks_reput_style' => 'unknown'])->get_reput_template_vars();
+		$vars = $this->create_helper(['thanks_reput_style' => 'unknown'])->get_reput_template_vars();
 
 		$this->assertSame('bar', $vars['THANKS_REPUT_STYLE']);
 	}
 
 	public function test_invalid_custom_reput_icon_falls_back_to_selected_icon()
 	{
-		$helper = $this->get_helper([
+		$helper = $this->create_helper([
 			'thanks_reput_icon'			=> 'fa-star',
 			'thanks_reput_icon_custom'	=> 'not-an-icon',
 		]);
@@ -89,7 +71,7 @@ class helper_reput_settings_test extends \phpbb_test_case
 
 	public function test_reput_colours_are_normalised()
 	{
-		$vars = $this->get_helper([
+		$vars = $this->create_helper([
 			'thanks_reput_color'		=> '#ABC',
 			'thanks_reput_color_back'	=> '#123456',
 		])->get_reput_template_vars();
@@ -100,7 +82,7 @@ class helper_reput_settings_test extends \phpbb_test_case
 
 	public function test_invalid_reput_colours_fall_back_to_defaults()
 	{
-		$vars = $this->get_helper([
+		$vars = $this->create_helper([
 			'thanks_reput_color'		=> 'gold',
 			'thanks_reput_color_back'	=> '#12345',
 		])->get_reput_template_vars();
