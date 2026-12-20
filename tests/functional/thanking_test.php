@@ -611,6 +611,189 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_classic_show_count_visible_without_u_viewthanks()
+	{
+		$this->get_db();
+
+		$prefix = 'cs' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$viewer_name = $prefix . 'v';
+
+		$author_id = $this->create_registered_user($author_name, true);
+		$giver_id = $this->create_registered_user($giver_name);
+		$viewer_id = $this->create_registered_user($viewer_name);
+
+		$old_style = $this->get_config_value('thanks_display_style');
+		$old_count = $this->get_config_value('thanks_show_count');
+		$old_postlist = $this->get_config_value('thanks_postlist_view');
+		$old_modal = $this->get_config_value('thanks_list_modal');
+		$u_view_option = $this->get_acl_option_id('u_viewthanks');
+
+		$post_id = $topic_id = 0;
+
+		try
+		{
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Classic count topic ' . uniqid('', true), 'Classic count body');
+			$this->logout();
+			$post_id = (int) $topic['post_id'];
+			$topic_id = (int) $topic['topic_id'];
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+
+			$this->set_config_value('thanks_display_style', 'classic');
+			$this->set_config_value('thanks_show_count', 1);
+			$this->set_config_value('thanks_postlist_view', 0);
+			$this->set_config_value('thanks_list_modal', 1);
+
+			$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . $viewer_id . ', 0, ' . $u_view_option . ', 0)';
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($viewer_id);
+			$this->purge_cache();
+
+			// A guest without thanks view permission still sees the public count.
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}");
+			$badge = $crawler->filter('.thanks-badge[data-post-id="' . $post_id . '"]');
+			$this->assertCount(1, $badge);
+			$this->assertSame('1', trim($badge->text()));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post_id . ' .notice'));
+
+			$this->login($viewer_name);
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+			$badge = $crawler->filter('.thanks-badge[data-post-id="' . $post_id . '"]');
+			$this->assertCount(1, $badge);
+			$this->assertSame('1', trim($badge->text()));
+			$this->assertCount(0, $crawler->filter('#list_thanks' . $post_id . ' .notice'));
+
+			$thanks_link = $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]');
+			$this->assertCount(1, $thanks_link);
+			$link = str_replace('./', '', html_entity_decode($thanks_link->attr('href')));
+			$data = $this->request_ajax_json($link);
+			$this->assertSame(2, (int) $data['post_thanks_count']);
+			$this->assertTrue($data['s_show_count']);
+		}
+		finally
+		{
+			$this->set_config_value('thanks_display_style', $old_style);
+			$this->set_config_value('thanks_show_count', $old_count);
+			$this->set_config_value('thanks_postlist_view', $old_postlist);
+			$this->set_config_value('thanks_list_modal', $old_modal);
+
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $viewer_id . ' AND forum_id = 0 AND auth_option_id = ' . $u_view_option;
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($viewer_id);
+
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
+				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id, $viewer_id]));
+			$this->purge_cache();
+		}
+	}
+
+	public function test_delete_thanks_rejects_foreign_context_and_hidden_posts()
+	{
+		$this->get_db();
+
+		$prefix = 'dv' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+
+		$author_id = $this->create_registered_user($author_name, true);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+
+		$topic_id = $post_id = $reply_id = $other_topic_id = $other_post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Delete validation topic ' . uniqid('', true), 'Delete validation body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$reply = $this->create_post(2, $topic_id, 'Re: Delete validation', 'Delete validation reply');
+			$reply_id = (int) $reply['post_id'];
+			$other_topic = $this->create_topic(2, 'Delete validation other ' . uniqid('', true), 'Delete validation other body');
+			$other_topic_id = (int) $other_topic['topic_id'];
+			$other_post_id = (int) $other_topic['post_id'];
+			$this->logout();
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+			$this->insert_thanks($reply_id, $topic_id, 2, $author_id, $giver_id);
+			$this->insert_stats($author_id, 2, 2, 0);
+			$this->insert_stats($giver_id, 2, 0, 2);
+			$this->purge_cache();
+
+			$this->login($giver_name);
+			$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+			$link = $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]');
+			$this->assertCount(1, $link);
+			$hash = (string) $this->get_parameter_from_link(html_entity_decode($link->attr('href')), 'hash');
+			$this->assertNotSame('', $hash);
+
+			// A post from another topic cannot be removed through the current page.
+			$url = "viewtopic.php?f=2&t={$other_topic_id}&p={$other_post_id}&rthanks={$post_id}&to_id={$author_id}&from_id={$giver_id}&hash={$hash}&sid={$this->sid}";
+			$crawler = self::request('GET', $url);
+			$this->assertContainsLang('INCORRECT_THANKS', $crawler->filter('html')->text());
+			$this->assertSame(1, $this->get_thanks_count('post_id', $post_id, 2));
+
+			// Hidden and nonexistent posts behave identically.
+			$this->db->sql_query('UPDATE ' . POSTS_TABLE . ' SET post_visibility = ' . ITEM_DELETED . ' WHERE post_id = ' . $reply_id);
+			$this->purge_cache();
+			$hidden_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&rthanks={$reply_id}&to_id={$author_id}&from_id={$giver_id}&hash={$hash}&sid={$this->sid}";
+			$crawler = self::request('GET', $hidden_url);
+			$this->assertContainsLang('INCORRECT_THANKS', $crawler->filter('html')->text());
+			$this->assertSame(1, $this->get_thanks_count('post_id', $reply_id, 2));
+
+			$sql = 'SELECT MAX(post_id) AS max_post_id FROM ' . POSTS_TABLE;
+			$result = $this->db->sql_query($sql);
+			$missing_id = (int) $this->db->sql_fetchfield('max_post_id') + 100000;
+			$this->db->sql_freeresult($result);
+
+			$missing_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&rthanks={$missing_id}&to_id={$author_id}&from_id={$giver_id}&hash={$hash}&sid={$this->sid}";
+			$crawler = self::request('GET', $missing_url);
+			$this->assertContainsLang('INCORRECT_THANKS', $crawler->filter('html')->text());
+
+			$this->assertSame(2, (int) $this->get_stats_row($author_id, 2)['received_count']);
+			$this->assertSame(2, (int) $this->get_stats_row($giver_id, 2)['given_count']);
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			if ($other_topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $other_topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $other_topic_id);
+			}
+			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
+				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id]));
+			$this->purge_cache();
+		}
+	}
+
 	public function test_m_thanks_only_moderator_can_clear()
 	{
 		$this->login('user2');

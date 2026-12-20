@@ -1134,29 +1134,31 @@ class helper
 		}
 	}
 
-	public function delete_thanks($post_id, $forum_id, $post_list)
+	public function delete_thanks($post_id, $forum_id, $post_list, $topic_id = 0)
 	{
-		$to_id = $this->request->variable('to_id', 0);
-		$forum_id = ((int) $forum_id) ?: $this->request->variable('f', 0);
-		$row = $this->get_post_info((int) $post_id);
-
-		if (!$row)
-		{
-			return;
-		}
+		$post_id = (int) $post_id;
+		$to_id = (int) $this->request->variable('to_id', 0);
+		$from_id = (int) $this->request->variable('from_id', 0);
+		$forum_id = ((int) $forum_id) ?: (int) $this->request->variable('f', 0);
+		$topic_id = (int) $topic_id;
+		$post_list = array_map('intval', (array) $post_list);
+		$row = $this->get_post_info($post_id);
 
 		$redirect_url = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", "f=$forum_id&amp;p=$post_id#p$post_id");
 
-		/**
-		 * This event allows to interrupt before a thanks is deleted
-		 *
-		 * @event gfksx.thanksforposts.delete_thanks_before
-		 * @var	int		post_id		The post id
-		 * @var	int		forum_id	The forum id
-		 * @since 2.0.3
-		 */
-		$vars = ['post_id', 'forum_id'];
-		extract($this->phpbb_dispatcher->trigger_event('gfksx.thanksforposts.delete_thanks_before', compact($vars)));
+		if ($row)
+		{
+			/**
+			 * This event allows to interrupt before a thanks is deleted
+			 *
+			 * @event gfksx.thanksforposts.delete_thanks_before
+			 * @var	int		post_id		The post id
+			 * @var	int		forum_id	The forum id
+			 * @since 2.0.3
+			 */
+			$vars = ['post_id', 'forum_id'];
+			extract($this->phpbb_dispatcher->trigger_event('gfksx.thanksforposts.delete_thanks_before', compact($vars)));
+		}
 
 		if (!$this->config['remove_thanks'])
 		{
@@ -1168,64 +1170,76 @@ class helper
 			trigger_error($this->language->lang('FORM_INVALID') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 		}
 
-		if ($this->user->data['user_type'] != USER_IGNORE && !empty($to_id) && $this->auth->acl_get('f_thanks', $forum_id))
+		$invalid_request = !$row
+			|| !in_array($post_id, $post_list, true)
+			|| ($topic_id && (int) $row['topic_id'] !== $topic_id)
+			|| (int) $row['poster_id'] === ANONYMOUS
+			|| (int) $row['poster_id'] !== $to_id
+			|| $from_id !== (int) $this->user->data['user_id']
+			|| $this->user->data['user_type'] == USER_IGNORE
+			|| empty($to_id)
+			|| !$this->auth->acl_get('f_thanks', $row['forum_id']);
+
+		if ($invalid_request)
 		{
-			$this->db->sql_transaction('begin');
+			trigger_error($this->language->lang('INCORRECT_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
+		}
 
-			$sql = 'SELECT poster_id, user_id, forum_id
-				FROM ' . $this->thanks_table . '
-				WHERE post_id = ' . (int) $post_id . ' AND user_id = ' . (int) $this->user->data['user_id'];
-			$result = $this->db->sql_query($sql);
-			$thanks_row = $this->db->sql_fetchrow($result);
-			$this->db->sql_freeresult($result);
+		$this->db->sql_transaction('begin');
 
-			$sql = 'DELETE FROM ' . $this->thanks_table . '
-				WHERE post_id =' . (int) $post_id . ' AND user_id = ' . (int) $this->user->data['user_id'];
-			$this->db->sql_query($sql);
-			$affected = $this->db->sql_affectedrows();
+		$sql = 'SELECT poster_id, user_id, forum_id
+			FROM ' . $this->thanks_table . '
+			WHERE post_id = ' . (int) $post_id . ' AND user_id = ' . (int) $this->user->data['user_id'];
+		$result = $this->db->sql_query($sql);
+		$thanks_row = $this->db->sql_fetchrow($result);
+		$this->db->sql_freeresult($result);
 
-			if ($affected && $thanks_row)
+		$sql = 'DELETE FROM ' . $this->thanks_table . '
+			WHERE post_id =' . (int) $post_id . ' AND user_id = ' . (int) $this->user->data['user_id'];
+		$this->db->sql_query($sql);
+		$affected = $this->db->sql_affectedrows();
+
+		if ($affected && $thanks_row)
+		{
+			$this->adjust_thanks_stats_pair($thanks_row['poster_id'], $thanks_row['user_id'], $thanks_row['forum_id'], -1);
+		}
+
+		$this->db->sql_transaction('commit');
+
+		if ($affected && $thanks_row)
+		{
+			$this->cache->destroy('sql', $this->thanks_table);
+			$this->cache->destroy('sql', $this->thanks_stats_table);
+			// Do not invalidate the cached maxima for a single removal: they
+			// are allowed to stay slightly high until their short TTL expires.
+			$thanks_data = [
+				'user_id'	=> (int) $thanks_row['user_id'],
+				'post_id'	=> $post_id,
+				'poster_id'	=> (int) $thanks_row['poster_id'],
+				'topic_id'	=> (int) $row['topic_id'],
+				'forum_id'	=> (int) $thanks_row['forum_id'],
+				'thanks_time'	=> time(),
+				'username'	=> $this->user->data['username'],
+				'lang_act'	=> 'REMOVE',
+				'post_subject'	=> $row['post_subject'],
+			];
+			$this->add_notification($thanks_data, 'gfksx.thanksforposts.notification.type.thanks_remove');
+
+			$this->handle_ajax_request('delete', $row, (int) $thanks_row['poster_id'], (int) $thanks_row['user_id'], $post_list);
+
+			if ($this->config['thanks_info_page'])
 			{
-				$this->adjust_thanks_stats_pair($thanks_row['poster_id'], $thanks_row['user_id'], $thanks_row['forum_id'], -1);
-			}
-
-			$this->db->sql_transaction('commit');
-
-			if ($affected && $thanks_row)
-			{
-				$this->cache->destroy('sql', $this->thanks_table);
-				$this->cache->destroy('sql', $this->thanks_stats_table);
-				// Do not invalidate the cached maxima for a single removal: they
-				// are allowed to stay slightly high until their short TTL expires.
-				$thanks_data = [
-					'user_id'	=> (int) $thanks_row['user_id'],
-					'post_id'	=> $post_id,
-					'poster_id'	=> (int) $thanks_row['poster_id'],
-					'topic_id'	=> (int) $row['topic_id'],
-					'forum_id'	=> (int) $thanks_row['forum_id'],
-					'thanks_time'	=> time(),
-					'username'	=> $this->user->data['username'],
-					'lang_act'	=> 'REMOVE',
-					'post_subject'	=> $row['post_subject'],
-				];
-				$this->add_notification($thanks_data, 'gfksx.thanksforposts.notification.type.thanks_remove');
-
-				$this->handle_ajax_request('delete', $row, (int) $thanks_row['poster_id'], (int) $thanks_row['user_id'], $post_list);
-
-				if ($this->config['thanks_info_page'])
-				{
-					meta_refresh(1, $redirect_url);
-					trigger_error($this->language->lang('THANKS_INFO_REMOVE') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
-				}
-				else
-				{
-					redirect($redirect_url);
-				}
+				meta_refresh(1, $redirect_url);
+				trigger_error($this->language->lang('THANKS_INFO_REMOVE') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 			}
 			else
 			{
-				trigger_error($this->language->lang('INCORRECT_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
+				redirect($redirect_url);
 			}
+		}
+		else
+		{
+			trigger_error($this->language->lang('INCORRECT_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 		}
 	}
 
