@@ -19,7 +19,7 @@ class acp_thanks_refresh_info
 		return [
 			'filename'	=> '\gfksx\thanksforposts\acp\acp_thanks_refresh_module',
 			'title'		=> 'ACP_THANKS_REFRESH',
-			'version'	=> '2.0.7',
+			'version'	=> '3.0.0',
 			'modes'		=> [
 				'thanks'	=> ['title' => 'ACP_THANKS_REFRESH', 'auth' => 'ext_gfksx/thanksforposts && acl_a_board', 'cat' => ['ACP_THANKS']],
 			],

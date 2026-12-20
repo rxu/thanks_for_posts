@@ -305,9 +305,11 @@ class thanks extends \phpbb\notification\type\base
 		$result = $this->db->sql_query($sql);
 		if ($row = $this->db->sql_fetchrow($result))
 		{
-			$data = unserialize($row['notification_data']);
-			$thanks_data['thankers'] = (!empty($data['thankers'])) ? $data['thankers'] : [];
+			$this->set_initial_data(['notification_data' => $row['notification_data']]);
+			$thankers = $this->get_data('thankers');
+			$thanks_data['thankers'] = !empty($thankers) ? $thankers : [];
 		}
+		$this->db->sql_freeresult($result);
 
 		$this->create_insert_array($thanks_data);
 		return $this->get_insert_array();
