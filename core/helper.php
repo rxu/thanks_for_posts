@@ -1347,6 +1347,12 @@ class helper
 
 		$this->db->sql_transaction('begin');
 
+		// The new author cannot thank their own post, so drop their existing thanks row.
+		$sql = 'DELETE FROM ' . $this->thanks_table . '
+			WHERE post_id = ' . $post_id . '
+				AND user_id = ' . $new_poster_id;
+		$this->db->sql_query($sql);
+
 		$sql = 'UPDATE ' . $this->thanks_table . '
 			SET poster_id = ' . $new_poster_id . '
 			WHERE post_id = ' . $post_id;
@@ -1419,8 +1425,10 @@ class helper
 			return $table_ary;
 		}
 
-		$sql = 'SELECT post_id
-			FROM ' . $this->posts_table . '
+		// Collect post IDs from the thanks table: on MySQL/MariaDB the core deletes
+		// posts before firing the event, while the thanks table is still intact.
+		$sql = 'SELECT DISTINCT post_id
+			FROM ' . $this->thanks_table . '
 			WHERE forum_id = ' . $forum_id;
 		$result = $this->db->sql_query($sql);
 		$post_ids = [];
@@ -1471,6 +1479,7 @@ class helper
 		$this->delete_thanks_rows($poster_where_sql);
 		$this->delete_thanks_rows($giver_where_sql);
 		$this->delete_user_thanks_notifications($user_ids);
+		$this->delete_thanks_remove_notifications($user_ids);
 		$this->delete_thanks_notifications($poster_post_ids);
 		$this->sync_thanks_notifications($giver_post_ids);
 
@@ -1919,6 +1928,58 @@ class helper
 						AND ' . $this->db->sql_in_set('user_id', $chunk);
 				$this->db->sql_query($sql);
 			}
+		}
+	}
+
+	/**
+	 * Delete thanks_remove notifications that still reference deleted users
+	 * as the users who removed their thanks.
+	 *
+	 * @param int[] $user_ids
+	 * @return void
+	 */
+	protected function delete_thanks_remove_notifications($user_ids)
+	{
+		$user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+		if (!count($user_ids))
+		{
+			return;
+		}
+
+		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$type_ids = array_values($this->notification_manager->get_notification_type_ids([$remove_type]));
+		if (!count($type_ids))
+		{
+			return;
+		}
+
+		$sql = 'SELECT item_id, notification_data
+			FROM ' . $this->notifications_table . '
+			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
+		$result = $this->db->sql_query($sql);
+		$post_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$data = $row['notification_data'] ? unserialize($row['notification_data']) : [];
+			if (!is_array($data) || empty($data['thankers']) || !is_array($data['thankers']))
+			{
+				continue;
+			}
+
+			foreach ($data['thankers'] as $thanker)
+			{
+				if (isset($thanker['user_id']) && in_array((int) $thanker['user_id'], $user_ids, true))
+				{
+					$post_ids[] = (int) $row['item_id'];
+					break;
+				}
+			}
+		}
+		$this->db->sql_freeresult($result);
+
+		if (count($post_ids))
+		{
+			$this->delete_thanks_notifications($post_ids, [$remove_type]);
 		}
 	}
 

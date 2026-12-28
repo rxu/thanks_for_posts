@@ -267,7 +267,7 @@ class controller_test extends thanksforposts_functional_test_case
 			$this->get_db();
 
 			// Reuse a post that already has thanks so the shared counters stay untouched.
-			$admin_id = $this->get_user_id('admin');
+			$admin_id = (int) key($this->user_exists('admin'));
 
 			$sql = 'SELECT p.post_id, p.topic_id
 				FROM ' . POSTS_TABLE . ' p
@@ -327,7 +327,7 @@ class controller_test extends thanksforposts_functional_test_case
 	{
 		$this->login();
 
-		$user1_id = $this->get_user_id('user1');
+		$user1_id = (int) key($this->user_exists('user1'));
 
 		$crawler = self::request('GET', "app.php/thankslist/givens/{$user1_id}/true");
 		$this->assertGreaterThan(0, $crawler->filter('div[class*="search post"]')->count(), 'Given thanks results should not be empty');

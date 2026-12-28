@@ -38,7 +38,7 @@ class empty_state_test extends thanksforposts_functional_test_case
 			$this->assertContainsLang('THANKS_LIST_EMPTY', $html);
 			$this->assertNotContainsLang('NO_USER', $html);
 
-			$admin_id = $this->get_user_id('admin');
+			$admin_id = (int) key($this->user_exists('admin'));
 			$crawler = self::request('GET', 'app.php/thankslist/profile/' . $admin_id . '/false');
 			$html = $crawler->filter('html')->text();
 			$this->assertContainsLang('THANKS_LIST_EMPTY', $html);

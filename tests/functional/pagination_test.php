@@ -174,7 +174,7 @@ class pagination_test extends thanksforposts_functional_test_case
 		try
 		{
 			$this->login();
-			$author_id = $this->get_user_id('admin');
+			$author_id = (int) key($this->user_exists('admin'));
 
 			$first_subject = $prefix . ' topic';
 			$topic = $this->create_topic(2, $first_subject, 'Pagination topic body');
@@ -367,7 +367,7 @@ class pagination_test extends thanksforposts_functional_test_case
 			}
 
 			$this->login();
-			$admin_id = $this->get_user_id('admin');
+			$admin_id = (int) key($this->user_exists('admin'));
 			$topic = $this->create_topic(2, $prefix . ' toplist start topic', 'Toplist start body');
 			$topic_id = (int) $topic['topic_id'];
 			$post_ids[] = (int) $topic['post_id'];
@@ -432,44 +432,4 @@ class pagination_test extends thanksforposts_functional_test_case
 			$this->purge_cache();
 		}
 	}
-
-	private function sort_stats_users(array $users, $sort_key, $sort_dir)
-	{
-		usort($users, function ($a, $b) use ($sort_key, $sort_dir) {
-			$field = ($sort_key == 'f') ? 'givens' : 'received';
-			if ($a[$field] != $b[$field])
-			{
-				return ($sort_dir == 'a' ? 1 : -1) * ($a[$field] <=> $b[$field]);
-			}
-
-			return $a['id'] <=> $b['id'];
-		});
-
-		return $users;
-	}
-
-	private function get_thankslist_usernames($crawler)
-	{
-		$usernames = [];
-		$rows = $crawler->filter('table.table1 tbody tr');
-		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
-		{
-			$usernames[] = trim($rows->eq($i)->filter('td')->eq(0)->filter('a')->last()->text());
-		}
-
-		return $usernames;
-	}
-
-	private function get_givens_subjects($crawler)
-	{
-		$subjects = [];
-		$results = $crawler->filter('div[class*="search post"] h3 a');
-		for ($i = 0, $count = $results->count(); $i < $count; $i++)
-		{
-			$subjects[] = trim($results->eq($i)->text());
-		}
-
-		return $subjects;
-	}
-
 }

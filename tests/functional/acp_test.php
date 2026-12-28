@@ -207,33 +207,4 @@ class acp_test extends thanksforposts_functional_test_case
 			$this->purge_cache();
 		}
 	}
-
-	private function get_viewforum_topic_rating($title)
-	{
-		$crawler = self::request('GET', 'viewforum.php?f=2');
-		$rows = $crawler->filter('li.row');
-		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
-		{
-			$row = $rows->eq($i);
-			if (strpos($row->text(), $title) === false)
-			{
-				continue;
-			}
-
-			$rating = $row->filter('.thanks-reput-line');
-			if (!$rating->count())
-			{
-				return null;
-			}
-
-			if (preg_match('/(\d+(?:\.\d+)?)\s*%/', $rating->text(), $matches))
-			{
-				return $matches[1];
-			}
-
-			return null;
-		}
-
-		return null;
-	}
 }

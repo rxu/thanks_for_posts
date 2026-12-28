@@ -78,7 +78,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->login();
 		$this->get_db();
 
-		$user1_id = $this->get_user_id('user1');
+		$user1_id = (int) key($this->user_exists('user1'));
 		$this->assertGreaterThan(0, $user1_id);
 
 		// Received thanks are listed with the users who thanked the profile owner.
@@ -189,7 +189,7 @@ class thanking_test extends thanksforposts_functional_test_case
 	public function test_guest_cannot_view_profile_thanks_modal()
 	{
 		$this->get_db();
-		$user1_id = $this->get_user_id('user1');
+		$user1_id = (int) key($this->user_exists('user1'));
 
 		$this->logout();
 		$crawler = self::request('GET', "app.php/thankslist/profile/{$user1_id}/false");
@@ -310,7 +310,7 @@ class thanking_test extends thanksforposts_functional_test_case
 	{
 		$this->get_db();
 
-		$admin_id = $this->get_user_id('admin');
+		$admin_id = (int) key($this->user_exists('admin'));
 
 		$this->login();
 		$topic = $this->create_topic(2, 'Delete thanks test ' . uniqid('', true), 'Delete thanks test body');
@@ -318,7 +318,7 @@ class thanking_test extends thanksforposts_functional_test_case
 
 		$this->logout();
 		$this->login('user1');
-		$user1_id = $this->get_user_id('user1');
+		$user1_id = (int) key($this->user_exists('user1'));
 
 		$received_before = $this->get_thanks_count('poster_id', $admin_id, 2);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, 2);
@@ -447,8 +447,8 @@ class thanking_test extends thanksforposts_functional_test_case
 
 			// The UI hides the button for replies, but the action must also be
 			// rejected server-side when requested directly.
-			$user1_id = $this->get_user_id('user1');
-			$admin_id = $this->get_user_id('admin');
+			$user1_id = (int) key($this->user_exists('user1'));
+			$admin_id = (int) key($this->user_exists('admin'));
 			$hash = $this->get_thanks_link_hash(2, $topic['topic_id']);
 			$this->assertNotSame('', $hash);
 
@@ -494,7 +494,7 @@ class thanking_test extends thanksforposts_functional_test_case
 	{
 		$this->get_db();
 
-		$user1_id = $this->get_user_id('user1');
+		$user1_id = (int) key($this->user_exists('user1'));
 		$option_id = $this->get_acl_option_id('f_thanks');
 
 		$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
@@ -824,7 +824,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		try
 		{
 			$this->login('user1');
-			$user1_id = $this->get_user_id('user1');
+			$user1_id = (int) key($this->user_exists('user1'));
 			$post = $this->ensure_unthanked_post($user1_id);
 			$this->assertNotEmpty($post, 'No unthanked post found for AJAX disabled test.');
 
@@ -842,7 +842,7 @@ class thanking_test extends thanksforposts_functional_test_case
 	{
 		$this->get_db();
 
-		$user2_id = $this->get_user_id('user2');
+		$user2_id = (int) key($this->user_exists('user2'));
 
 		$given_before = $this->get_thanks_count('user_id', $user2_id, 2);
 		$this->assertGreaterThan(0, $given_before, 'user2 should have given thanks before the clear test.');
@@ -879,7 +879,7 @@ class thanking_test extends thanksforposts_functional_test_case
 
 			$this->logout();
 			$this->login('user1');
-			$user1_id = $this->get_user_id('user1');
+			$user1_id = (int) key($this->user_exists('user1'));
 
 			// With thanks_global_post disabled the thanks button is hidden on global announcements.
 			$crawler = self::request('GET', "viewtopic.php?f=2&t={$global['topic_id']}&sid={$this->sid}");
@@ -1216,115 +1216,5 @@ class thanking_test extends thanksforposts_functional_test_case
 			}
 			$this->purge_cache();
 		}
-	}
-
-	private function get_thanks_action_url($topic_id, $post_id)
-	{
-		$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
-		$link = $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]');
-		$this->assertCount(1, $link, 'Expected a thanks action for post ' . $post_id);
-
-		return str_replace('./', '', html_entity_decode($link->attr('href')));
-	}
-
-	private function get_post_notifications($post_ids)
-	{
-		$post_ids = (array) $post_ids;
-		$sql = 'SELECT n.user_id, n.item_id, n.notification_data, nt.notification_type_name
-			FROM ' . NOTIFICATIONS_TABLE . ' n
-			INNER JOIN ' . NOTIFICATION_TYPES_TABLE . ' nt
-				ON nt.notification_type_id = n.notification_type_id
-			WHERE ' . $this->db->sql_in_set('n.item_id', $post_ids) . '
-			ORDER BY n.item_id ASC, nt.notification_type_name ASC';
-		$result = $this->db->sql_query($sql);
-		$rows = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$row['notification_data'] = $row['notification_data'] ? unserialize($row['notification_data']) : [];
-			$rows[] = $row;
-		}
-		$this->db->sql_freeresult($result);
-
-		return $rows;
-	}
-
-	/**
-	 * Return user IDs listed in a notification's thankers data.
-	 *
-	 * @param array $row Notification row from get_post_notifications()
-	 * @return int[]
-	 */
-	private function get_notification_thanker_ids($row)
-	{
-		$thankers = $row['notification_data']['thankers'] ?? [];
-		return array_map('intval', array_column($thankers, 'user_id'));
-	}
-
-	private function ensure_unthanked_post($user_id)
-	{
-		// Look for an existing post in forum 2 by another user that user1 has not thanked yet.
-		$sql = 'SELECT p.post_id, p.topic_id, p.poster_id, p.forum_id
-			FROM ' . POSTS_TABLE . ' p
-			WHERE p.forum_id = 2
-				AND p.poster_id <> ' . (int) $user_id . '
-				AND NOT EXISTS (
-					SELECT 1
-					FROM phpbb_thanks t
-					WHERE t.post_id = p.post_id
-						AND t.user_id = ' . (int) $user_id . '
-				)';
-		$result = $this->db->sql_query_limit($sql, 1);
-		$post = $this->db->sql_fetchrow($result);
-		$this->db->sql_freeresult($result);
-
-		if ($post)
-		{
-			return $post;
-		}
-
-		// No existing post left to thank: create one as admin, then thank it as user1.
-		$this->logout();
-		$this->login();
-		$topic = $this->create_topic(2, 'Thanks stats test ' . uniqid('', true), 'Thanks stats test body');
-		$this->logout();
-		$this->login('user1');
-
-		$sql = 'SELECT p.post_id, p.topic_id, p.poster_id, p.forum_id
-			FROM ' . POSTS_TABLE . ' p
-			WHERE p.post_id = ' . (int) $topic['post_id'];
-		$result = $this->db->sql_query($sql);
-		$post = $this->db->sql_fetchrow($result);
-		$this->db->sql_freeresult($result);
-
-		return $post;
-	}
-
-	private function get_thanks_link_hash($forum_id, $topic_id)
-	{
-		// The link hash is generated per user, so reuse it from a rendered thanks button.
-		$crawler = self::request('GET', "viewtopic.php?f={$forum_id}&t={$topic_id}&sid={$this->sid}");
-		$link = $crawler->filter('a[id^="lnk_thanks_post"]')->first();
-
-		if (!$link->count())
-		{
-			return '';
-		}
-
-		$hash = $this->get_parameter_from_link(html_entity_decode($link->attr('href')), 'hash');
-
-		return (string) $hash;
-	}
-
-	private function get_thanks_count($field, $user_id, $forum_id)
-	{
-		$sql = 'SELECT COUNT(*) AS thanks_count
-			FROM phpbb_thanks
-			WHERE ' . $field . ' = ' . (int) $user_id . '
-				AND forum_id = ' . (int) $forum_id;
-		$result = $this->db->sql_query($sql);
-		$count = (int) $this->db->sql_fetchfield('thanks_count');
-		$this->db->sql_freeresult($result);
-
-		return $count;
 	}
 }
