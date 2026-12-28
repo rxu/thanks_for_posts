@@ -918,6 +918,21 @@ class helper
 	}
 
 	/**
+	 * Calculate a rating percentage clamped to the 0..100 range.
+	 *
+	 * @param int $count Thanks count
+	 * @param int $max   Maximum thanks count used as 100%
+	 * @return float
+	 */
+	public function get_reput_percent($count, $max)
+	{
+		$count = (int) $count;
+		$max = max(1, (int) $max, $count);
+
+		return round($count / ($max / 100), (int) $this->config['thanks_number_digits']);
+	}
+
+	/**
 	 * Common template variables for the rating graphic.
 	 *
 	 * @return array
@@ -1559,7 +1574,7 @@ class helper
 				'S_ALREADY_THANKED'			=> $already_thanked,
 				'S_REMOVE_THANKS'			=> (bool) $this->config['remove_thanks'],
 				'S_FIRST_POST_ONLY'			=> (bool) $this->config['thanks_only_first_post'],
-				'POST_REPUT'				=> $thanks_number ? round($thanks_number / ($this->max_post_thanks / 100), (int) $this->config['thanks_number_digits']) : 0,
+				'POST_REPUT'				=> $thanks_number ? $this->get_reput_percent($thanks_number, $this->max_post_thanks) : 0,
 				'POST_THANKS_COUNT'			=> $thanks_number,
 				'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
 				'S_GLOBAL_POST_THANKS'		=> ($topic_data['topic_type'] == POST_GLOBAL) ? (bool) !$this->config['thanks_global_post'] : false,
@@ -1834,7 +1849,7 @@ class helper
 	public function get_thanks_topic_reput($topic_id, $max_topic_thanks, $topic_thanks)
 	{
 		return array_merge([
-			'TOPIC_REPUT'				=> (isset($topic_thanks[$topic_id])) ? round((int) $topic_thanks[$topic_id] / ($max_topic_thanks / 100), (int) $this->config['thanks_number_digits']) : '',
+			'TOPIC_REPUT'				=> (isset($topic_thanks[$topic_id])) ? $this->get_reput_percent($topic_thanks[$topic_id], $max_topic_thanks) : '',
 			'S_THANKS_TOPIC_REPUT_VIEW' => (bool) $this->config['thanks_topic_reput_view'],
 		], $this->get_reput_template_vars());
 	}
@@ -1989,7 +2004,7 @@ class helper
 	public function get_thanks_forum_reput($forum_id)
 	{
 		return array_merge([
-			'FORUM_REPUT'				=> (isset($this->forum_thanks[$forum_id])) ? round($this->forum_thanks[$forum_id] / ($this->max_forum_thanks / 100), (int) $this->config['thanks_number_digits']) : '',
+			'FORUM_REPUT'				=> (isset($this->forum_thanks[$forum_id])) ? $this->get_reput_percent($this->forum_thanks[$forum_id], $this->max_forum_thanks) : '',
 			'S_THANKS_FORUM_REPUT_VIEW'	=> (bool) $this->config['thanks_forum_reput_view'],
 		], $this->get_reput_template_vars());
 	}
@@ -2142,7 +2157,7 @@ class helper
 			$poster_id = (int) $row['poster_id'];
 			$this->array_all_thanks($post_list, $forum_id);
 			$post_thanks_number = $this->get_thanks_number($post_id);
-			$post_reput = $post_thanks_number ? round($post_thanks_number / ($this->max_post_thanks / 100), (int) $this->config['thanks_number_digits']) : 0;
+			$post_reput = $post_thanks_number ? $this->get_reput_percent($post_thanks_number, $this->max_post_thanks) : 0;
 			$post_anonymous = $poster_id == ANONYMOUS;
 			$received_count = empty($this->poster_list_count[$to_id]['R']) ? 0 : (int) $this->poster_list_count[$to_id]['R'];
 			$given_count = empty($this->poster_list_count[$from_id]['G']) ? 0 : (int) $this->poster_list_count[$from_id]['G'];
@@ -2205,7 +2220,7 @@ class helper
 
 					$this->template->assign_vars([
 						'POST_ID'		=> $id,
-						'POST_REPUT'	=> round($id_thanks_number / ($this->max_post_thanks / 100), (int) $this->config['thanks_number_digits']),
+						'POST_REPUT'	=> $this->get_reput_percent($id_thanks_number, $this->max_post_thanks),
 					]);
 					$post_reput_html[$id] = $this->template->assign_display('post_reput_tpl');
 				}

@@ -326,7 +326,7 @@ class toplist
 						'POST_ID'					=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 'p=' . $row['post_id'] . '#p' . $row['post_id']),
 						'POST_SUBJECT'				=> $this->auth->acl_get('f_read', $row['forum_id']) ? $row['post_subject'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 						'POST_AUTHOR'				=> $this->user_loader->get_username((int) $row['user_id'], 'full', $row['post_username']),
-						'POST_REPUT'				=> round($row['post_thanks'] / ($max_post_thanks / 100), (int) $this->config['thanks_number_digits']),
+						'POST_REPUT'				=> $this->gfksx_helper->get_reput_percent($row['post_thanks'], $max_post_thanks),
 						'POST_THANKS'				=> $row['post_thanks'],
 						'S_THANKS_POST_REPUT_VIEW' 	=> (bool) $this->config['thanks_post_reput_view'],
 					], $this->gfksx_helper->get_reput_template_vars()));
@@ -418,7 +418,7 @@ class toplist
 						'U_VIEW_TOPIC'				=> $view_topic_url,
 						'TOPIC_AUTHOR'				=> $this->user_loader->get_username((int) $row['topic_poster'], 'full', $row['topic_first_poster_name']),
 						'TOPIC_THANKS'				=> $row['topic_thanks'],
-						'TOPIC_REPUT'				=> round($row['topic_thanks'] / ($max_topic_thanks / 100), (int) $this->config['thanks_number_digits']),
+						'TOPIC_REPUT'				=> $this->gfksx_helper->get_reput_percent($row['topic_thanks'], $max_topic_thanks),
 						'S_THANKS_TOPIC_REPUT_VIEW' => (bool) $this->config['thanks_topic_reput_view'],
 					], $this->gfksx_helper->get_reput_template_vars()));
 				}
@@ -468,7 +468,7 @@ class toplist
 							'FORUM_NAME'				=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['forum_name'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : ''),
 							'U_VIEW_FORUM'				=> $u_viewforum,
 							'FORUM_THANKS'				=> $row['forum_thanks'],
-							'FORUM_REPUT'				=> round($row['forum_thanks'] / ($max_forum_thanks / 100), (int) $this->config['thanks_number_digits']),
+							'FORUM_REPUT'				=> $this->gfksx_helper->get_reput_percent($row['forum_thanks'], $max_forum_thanks),
 							'S_THANKS_FORUM_REPUT_VIEW' => (bool) $this->config['thanks_forum_reput_view'],
 						], $this->gfksx_helper->get_reput_template_vars()));
 					}
