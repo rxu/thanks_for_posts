@@ -547,6 +547,16 @@ body.thanks-modal-open {
 	color: var(--thanks-reput-color, #e0a800);
 }
 
+.thanks-toplist-reput {
+	display: inline-block;
+}
+
+.thanks-toplist-reput .thanks-reput {
+	display: flex;
+	margin-top: 4px;
+	margin-inline-end: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.thanks-reput.is-bar .thanks-reput-fill,
 	.thanks-reput-clip {

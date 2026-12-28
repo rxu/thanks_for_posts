@@ -151,6 +151,17 @@ class toplist
 			login_box('', $this->language->lang('RATING_LOGIN_EXPLAIN'));
 		}
 
+		$mode_config = [
+			'post'	=> 'thanks_post_reput_view',
+			'topic'	=> 'thanks_topic_reput_view',
+			'forum'	=> 'thanks_forum_reput_view',
+		];
+
+		if (isset($mode_config[$mode]) && !$this->config[$mode_config[$mode]])
+		{
+			trigger_error('RATING_VIEW_TOPLIST_NO');
+		}
+
 		$ex_fid_ary = $this->gfksx_helper->get_excluded_forum_ids();
 		$notoplist = true;
 		$start	= $this->request->variable('start', 0);
