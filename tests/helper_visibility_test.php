@@ -31,9 +31,11 @@ class helper_visibility_test extends thanksforposts_test_case
 			]);
 
 		$rows = [
-			['forum_id' => 5, 'access_forum_id' => null],
-			['forum_id' => 7, 'access_forum_id' => null],
-			['forum_id' => 8, 'access_forum_id' => 8],
+			['forum_id' => 5, 'forum_password' => 'hash5', 'access_forum_id' => null],
+			['forum_id' => 7, 'forum_password' => 'hash7', 'access_forum_id' => null],
+			['forum_id' => 8, 'forum_password' => 'hash8', 'access_forum_id' => 8],
+			['forum_id' => 9, 'forum_password' => '', 'access_forum_id' => null],
+			['forum_id' => 10, 'forum_password' => null, 'access_forum_id' => null],
 		];
 
 		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
@@ -44,7 +46,9 @@ class helper_visibility_test extends thanksforposts_test_case
 		$db->expects($this->once())
 			->method('sql_query')
 			->with($this->callback(function ($sql) {
-				return strpos($sql, 'fa.user_id = 2') !== false
+				return strpos($sql, 'f.forum_password') !== false
+					&& strpos($sql, "forum_password <> ''") === false
+					&& strpos($sql, 'fa.user_id = 2') !== false
 					&& strpos($sql, "fa.session_id = 'test-session'") !== false;
 			}))
 			->willReturn('result');

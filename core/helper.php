@@ -193,18 +193,17 @@ class helper
 
 		$excluded = array_map('intval', array_keys($this->auth->acl_getf('!f_read', true)));
 
-		$sql = 'SELECT f.forum_id, fa.forum_id AS access_forum_id
+		$sql = 'SELECT f.forum_id, f.forum_password, fa.forum_id AS access_forum_id
 			FROM ' . FORUMS_TABLE . ' f
 			LEFT JOIN ' . FORUMS_ACCESS_TABLE . " fa
 				ON (fa.forum_id = f.forum_id
 					AND fa.user_id = " . (int) $this->user->data['user_id'] . "
-					AND fa.session_id = '" . $this->db->sql_escape($this->user->session_id) . "')
-			WHERE f.forum_password <> ''";
+					AND fa.session_id = '" . $this->db->sql_escape($this->user->session_id) . "')";
 		$result = $this->db->sql_query($sql);
 
 		while ($row = $this->db->sql_fetchrow($result))
 		{
-			if (empty($row['access_forum_id']))
+			if ($row['forum_password'] && empty($row['access_forum_id']))
 			{
 				$excluded[] = (int) $row['forum_id'];
 			}
