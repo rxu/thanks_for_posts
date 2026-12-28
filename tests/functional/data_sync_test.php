@@ -19,7 +19,7 @@ require_once __DIR__ . '/base.php';
  */
 class data_sync_test extends thanksforposts_functional_test_case
 {
-	public function test_move_topic_to_restricted_forum_updates_thanks_and_stats()
+	public function test_move_topic_to_restricted_forum_updates_thanks()
 	{
 		$this->get_db();
 
@@ -55,8 +55,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 			{
 				$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
 			}
-			$this->insert_stats($author_id, 2, 2, 0);
-			$this->insert_stats($giver_id, 2, 0, 2);
 
 			$forum_id = $this->create_restricted_forum('Move topic target ' . $prefix);
 			$this->purge_cache();
@@ -73,11 +71,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 				$this->assertSame($author_id, (int) $row['poster_id']);
 				$this->assertSame($giver_id, (int) $row['user_id']);
 			}
-
-			$this->assertSame(0, (int) $this->get_stats_row($author_id, 2)['received_count']);
-			$this->assertSame(2, (int) $this->get_stats_row($author_id, $forum_id)['received_count']);
-			$this->assertSame(0, (int) $this->get_stats_row($giver_id, 2)['given_count']);
-			$this->assertSame(2, (int) $this->get_stats_row($giver_id, $forum_id)['given_count']);
 
 			$this->logout();
 			$this->login($reader_name);
@@ -110,7 +103,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_move_post_to_another_forum_updates_thanks_and_stats()
+	public function test_move_post_to_another_forum_updates_thanks()
 	{
 		$this->get_db();
 
@@ -152,8 +145,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$post_ids[] = (int) $reply['post_id'];
 
 			$this->insert_thanks((int) $reply['post_id'], $source_topic_id, 2, $author_id, $giver_id);
-			$this->insert_stats($author_id, 2, 1, 0);
-			$this->insert_stats($giver_id, 2, 0, 1);
 
 			$this->login();
 			$this->merge_posts($source_topic_id, $destination_topic_id, [(int) $reply['post_id']]);
@@ -167,11 +158,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertCount(1, $thanks_rows);
 			$this->assertSame($forum_id, (int) $thanks_rows[0]['forum_id']);
 			$this->assertSame($destination_topic_id, (int) $thanks_rows[0]['topic_id']);
-
-			$this->assertSame(0, (int) $this->get_stats_row($author_id, 2)['received_count']);
-			$this->assertSame(1, (int) $this->get_stats_row($author_id, $forum_id)['received_count']);
-			$this->assertSame(0, (int) $this->get_stats_row($giver_id, 2)['given_count']);
-			$this->assertSame(1, (int) $this->get_stats_row($giver_id, $forum_id)['given_count']);
 
 			$this->logout();
 			$this->login($reader_name);
@@ -197,7 +183,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_merge_posts_within_forum_keeps_stats()
+	public function test_merge_posts_within_forum_keeps_thanks()
 	{
 		$this->get_db();
 
@@ -231,8 +217,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$post_ids[] = (int) $destination_topic['post_id'];
 
 			$this->insert_thanks((int) $reply['post_id'], $source_topic_id, 2, $author_id, $giver_id);
-			$this->insert_stats($author_id, 2, 1, 0);
-			$this->insert_stats($giver_id, 2, 0, 1);
 
 			$this->login();
 			$this->merge_posts($source_topic_id, $destination_topic_id, [(int) $reply['post_id']]);
@@ -242,10 +226,10 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame(2, (int) $thanks_rows[0]['forum_id']);
 			$this->assertSame($destination_topic_id, (int) $thanks_rows[0]['topic_id']);
 
-			$this->assertSame(1, (int) $this->get_stats_row($author_id, 2)['received_count']);
-			$this->assertSame(1, (int) $this->get_stats_row($giver_id, 2)['given_count']);
-			$this->assertSame(1, (int) $this->get_total_stats($author_id)['received_count']);
-			$this->assertSame(1, (int) $this->get_total_stats($giver_id)['given_count']);
+			$author_data = $this->request_profile_data($author_id, false);
+			$this->assertSame(1, (int) $author_data['total']);
+			$giver_data = $this->request_profile_data($giver_id, true);
+			$this->assertSame(1, (int) $giver_data['total']);
 		}
 		finally
 		{
@@ -260,7 +244,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_delete_user_retain_removes_thanks_and_adjusts_counters()
+	public function test_delete_user_retain_removes_thanks()
 	{
 		$this->get_db();
 
@@ -292,20 +276,13 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->insert_thanks($victim_post_id, $topic_id, 2, $victim_id, $other_id);
 			$this->insert_thanks($other_post_id, $topic_id, 2, $other_id, $victim_id);
-			$this->insert_stats($victim_id, 2, 1, 1);
-			$this->insert_stats($other_id, 2, 1, 1);
 
 			$this->delete_user_via_acp($victim_id, 'retain');
 
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $victim_id));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', '(poster_id = ' . $victim_id . ' OR user_id = ' . $victim_id . ')'));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', $this->db->sql_in_set('post_id', $post_ids)));
-			$this->assertSame(0, $this->count_rows('phpbb_thanks_stats', 'user_id = ' . $victim_id));
 			$this->assertSame(1, $this->count_rows(POSTS_TABLE, 'post_id = ' . $victim_post_id . ' AND poster_id = ' . ANONYMOUS));
-
-			$other_stats = $this->get_stats_row($other_id, 2);
-			$this->assertSame(0, (int) $other_stats['received_count']);
-			$this->assertSame(0, (int) $other_stats['given_count']);
 
 			foreach ([false, true] as $give)
 			{
@@ -352,8 +329,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->insert_thanks($victim_post_id, $topic_id, 2, $victim_id, $other_id);
 			$this->insert_thanks($other_post_id, $topic_id, 2, $other_id, $victim_id);
-			$this->insert_stats($victim_id, 2, 1, 1);
-			$this->insert_stats($other_id, 2, 1, 1);
 
 			$this->delete_user_via_acp($victim_id, 'remove');
 
@@ -361,31 +336,17 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame(0, $this->count_rows(POSTS_TABLE, 'poster_id = ' . $victim_id));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', '(poster_id = ' . $victim_id . ' OR user_id = ' . $victim_id . ')'));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', $this->db->sql_in_set('post_id', $post_ids)));
-			$this->assertSame(0, $this->count_rows('phpbb_thanks_stats', 'user_id = ' . $victim_id));
 
-			$other_stats = $this->get_stats_row($other_id, 2);
-			$this->assertSame(0, (int) $other_stats['received_count']);
-			$this->assertSame(0, (int) $other_stats['given_count']);
+			foreach ([false, true] as $give)
+			{
+				$data = $this->request_profile_data($other_id, $give);
+				$this->assertSame(0, (int) $data['total']);
+			}
 		}
 		finally
 		{
 			$this->cleanup_test_data(0, $topic_id, [$victim_id, $other_id], $post_ids);
 		}
-	}
-
-	private function get_total_stats($user_id)
-	{
-		$sql = 'SELECT SUM(received_count) AS received_count, SUM(given_count) AS given_count
-			FROM phpbb_thanks_stats
-			WHERE user_id = ' . (int) $user_id;
-		$result = $this->db->sql_query($sql);
-		$row = $this->db->sql_fetchrow($result);
-		$this->db->sql_freeresult($result);
-
-		return $row ?: [
-			'received_count'	=> 0,
-			'given_count'		=> 0,
-		];
 	}
 
 	private function get_thanks_rows_by_topic($topic_id)
@@ -607,10 +568,6 @@ class data_sync_test extends thanksforposts_functional_test_case
 				$sql = 'DELETE FROM phpbb_thanks
 					WHERE ' . $this->db->sql_in_set('user_id', $user_ids) . '
 						OR ' . $this->db->sql_in_set('poster_id', $user_ids);
-				$this->db->sql_query($sql);
-
-				$sql = 'DELETE FROM phpbb_thanks_stats
-					WHERE ' . $this->db->sql_in_set('user_id', $user_ids);
 				$this->db->sql_query($sql);
 			}
 		}

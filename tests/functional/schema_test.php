@@ -28,6 +28,16 @@ class schema_test extends thanksforposts_functional_test_case
 		$this->assertSame(['user_id', 'forum_id'], $indexes['user_id'] ?? null);
 	}
 
+	public function test_fresh_install_has_no_stats_table()
+	{
+		$this->get_db();
+
+		$tools_factory = new \phpbb\db\tools\factory();
+		$db_tools = $tools_factory->get($this->db);
+
+		$this->assertFalse($db_tools->sql_table_exists('phpbb_thanks_stats'));
+	}
+
 	public function test_fix_thanks_index_repairs_legacy_poster_index()
 	{
 		$this->get_db();

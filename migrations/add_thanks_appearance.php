@@ -27,7 +27,7 @@ class add_thanks_appearance extends \phpbb\db\migration\migration
 
 	static public function depends_on()
 	{
-		return ['\gfksx\thanksforposts\migrations\add_stats_table'];
+		return ['\gfksx\thanksforposts\migrations\v_2_0_8'];
 	}
 
 	public function update_data()

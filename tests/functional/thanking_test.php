@@ -222,7 +222,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertEquals($this->lang('THANK_POST') . 'user1', $thanks_button_title);
 	}
 
-	public function test_stats_are_updated_on_thank_actions()
+	public function test_thanks_are_updated_on_thank_actions()
 	{
 		$this->get_db();
 		$this->login('user1');
@@ -234,7 +234,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertGreaterThan(0, $user1_id);
 
 		$post = $this->ensure_unthanked_post($user1_id);
-		$this->assertNotEmpty($post, 'No unthanked post found for stats test.');
+		$this->assertNotEmpty($post, 'No unthanked post found for thanks test.');
 
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
@@ -246,29 +246,20 @@ class thanking_test extends thanksforposts_functional_test_case
 
 		$received_after = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_after = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
-		$poster_stats_after = $this->get_stats_row($post['poster_id'], $post['forum_id']);
-		$giver_stats_after = $this->get_stats_row($user1_id, $post['forum_id']);
 
 		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		self::request('GET', $remove_url);
 
 		$received_removed = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_removed = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
-		$poster_stats_removed = $this->get_stats_row($post['poster_id'], $post['forum_id']);
-		$giver_stats_removed = $this->get_stats_row($user1_id, $post['forum_id']);
 
 		$this->assertSame($received_before + 1, $received_after);
 		$this->assertSame($given_before + 1, $given_after);
-		$this->assertSame($received_before + 1, (int) $poster_stats_after['received_count']);
-		$this->assertSame($given_before + 1, (int) $giver_stats_after['given_count']);
-
 		$this->assertSame($received_before, $received_removed);
 		$this->assertSame($given_before, $given_removed);
-		$this->assertSame($received_before, (int) $poster_stats_removed['received_count']);
-		$this->assertSame($given_before, (int) $giver_stats_removed['given_count']);
 	}
 
-	public function test_ajax_thanks_updates_stats()
+	public function test_ajax_thanks_updates_counters()
 	{
 		$this->get_db();
 		$this->login('user1');
@@ -280,7 +271,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertGreaterThan(0, $user1_id);
 
 		$post = $this->ensure_unthanked_post($user1_id);
-		$this->assertNotEmpty($post, 'No unthanked post found for AJAX stats test.');
+		$this->assertNotEmpty($post, 'No unthanked post found for AJAX counters test.');
 
 		$received_before = $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']);
 		$given_before = $this->get_thanks_count('user_id', $user1_id, $post['forum_id']);
@@ -300,10 +291,8 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertStringContainsString('list_thanks' . $post['post_id'], $data['html_thanks']);
 		$this->assertStringContainsString('div_post_reput' . $post['post_id'], $data['html_reput']);
 
-		$poster_stats_after = $this->get_stats_row($post['poster_id'], $post['forum_id']);
-		$giver_stats_after = $this->get_stats_row($user1_id, $post['forum_id']);
-		$this->assertSame($received_before + 1, (int) $poster_stats_after['received_count']);
-		$this->assertSame($given_before + 1, (int) $giver_stats_after['given_count']);
+		$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']));
+		$this->assertSame($given_before + 1, $this->get_thanks_count('user_id', $user1_id, $post['forum_id']));
 
 		$remove_url = "viewtopic.php?f={$post['forum_id']}&t={$post['topic_id']}&p={$post['post_id']}&rthanks={$post['post_id']}&to_id={$post['poster_id']}&from_id={$user1_id}&hash={$hash}&sid={$this->sid}";
 		$data = $this->request_ajax_json($remove_url);
@@ -313,22 +302,19 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertSame((int) $post['poster_id'], (int) $data['to_id']);
 		$this->assertSame($user1_id, (int) $data['from_id']);
 		$this->assertSame($received_before, (int) $data['received_count']);
-
-		$poster_stats_removed = $this->get_stats_row($post['poster_id'], $post['forum_id']);
-		$giver_stats_removed = $this->get_stats_row($user1_id, $post['forum_id']);
-		$this->assertSame($received_before, (int) $poster_stats_removed['received_count']);
-		$this->assertSame($given_before, (int) $giver_stats_removed['given_count']);
+		$this->assertSame($received_before, $this->get_thanks_count('poster_id', $post['poster_id'], $post['forum_id']));
+		$this->assertSame($given_before, $this->get_thanks_count('user_id', $user1_id, $post['forum_id']));
 	}
 
-	public function test_delete_post_removes_thanks_and_stats()
+	public function test_delete_post_removes_thanks()
 	{
 		$this->get_db();
 
 		$admin_id = $this->get_user_id('admin');
 
 		$this->login();
-		$topic = $this->create_topic(2, 'Delete stats test ' . uniqid('', true), 'Delete stats test body');
-		$reply = $this->create_post(2, $topic['topic_id'], 'Re: Delete stats test', 'Delete stats reply body');
+		$topic = $this->create_topic(2, 'Delete thanks test ' . uniqid('', true), 'Delete thanks test body');
+		$reply = $this->create_post(2, $topic['topic_id'], 'Re: Delete thanks test', 'Delete thanks reply body');
 
 		$this->logout();
 		$this->login('user1');
@@ -344,7 +330,6 @@ class thanking_test extends thanksforposts_functional_test_case
 
 		$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $admin_id, 2));
 		$this->assertSame($given_before + 1, $this->get_thanks_count('user_id', $user1_id, 2));
-		$this->assertSame($received_before + 1, (int) $this->get_stats_row($admin_id, 2)['received_count']);
 
 		$this->logout();
 		$this->login();
@@ -352,32 +337,68 @@ class thanking_test extends thanksforposts_functional_test_case
 
 		$this->assertSame($received_before, $this->get_thanks_count('poster_id', $admin_id, 2));
 		$this->assertSame($given_before, $this->get_thanks_count('user_id', $user1_id, 2));
-		$this->assertSame($received_before, (int) $this->get_stats_row($admin_id, 2)['received_count']);
 	}
 
-	public function test_acp_refresh_rebuilds_stats_after_drift()
+	public function test_acp_refresh_cleans_invalid_thanks()
 	{
 		$this->get_db();
 
-		$user1_id = $this->get_user_id('user1');
-		$stats_before = $this->get_stats_row($user1_id, 2);
+		$prefix = 'rf' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
 
-		$sql = 'UPDATE phpbb_thanks_stats
-			SET received_count = received_count + 100
-			WHERE user_id = ' . $user1_id . ' AND forum_id = 2';
-		$this->db->sql_query($sql);
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
 
-		$this->login();
-		$this->admin_login();
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$this->set_config_value('flood_interval', 0);
 
-		$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
-		$form = $crawler->selectButton('Refresh')->form();
-		$crawler = self::submit($form);
-		$form = $crawler->selectButton('Yes')->form();
-		$crawler = self::submit($form);
-		$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
+		$topic_id = $post_id = 0;
 
-		$this->assertSame((int) $stats_before['received_count'], (int) $this->get_stats_row($user1_id, 2)['received_count']);
+		try
+		{
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Refresh drift topic ' . uniqid('', true), 'Refresh drift body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			// A self-thanks row and a giver row with a stale forum ID.
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $author_id);
+			$this->insert_thanks($post_id, $topic_id, 999999, $author_id, $giver_id);
+			$this->purge_cache();
+
+			$this->login();
+			$this->admin_login();
+
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
+			$form = $crawler->selectButton('Refresh')->form();
+			$crawler = self::submit($form);
+			$form = $crawler->selectButton('Yes')->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
+
+			$this->assertSame(1, $this->get_thanks_count('post_id', $post_id, 2));
+			$this->assertSame(0, $this->get_thanks_count('user_id', $author_id, 2));
+
+			$data = $this->request_profile_data($author_id, false);
+			$this->assertSame(1, (int) $data['total']);
+			$this->assertStringContainsString($giver_name, $data['html']);
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
 	}
 
 	public function test_remove_thanks_disabled()
@@ -605,8 +626,6 @@ class thanking_test extends thanksforposts_functional_test_case
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
 			}
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
-				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id, $no_view_id, $view_only_id]));
 			$this->purge_cache();
 		}
 	}
@@ -695,8 +714,6 @@ class thanking_test extends thanksforposts_functional_test_case
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
 			}
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
-				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id, $viewer_id]));
 			$this->purge_cache();
 		}
 	}
@@ -735,8 +752,6 @@ class thanking_test extends thanksforposts_functional_test_case
 
 			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
 			$this->insert_thanks($reply_id, $topic_id, 2, $author_id, $giver_id);
-			$this->insert_stats($author_id, 2, 2, 0);
-			$this->insert_stats($giver_id, 2, 0, 2);
 			$this->purge_cache();
 
 			$this->login($giver_name);
@@ -769,8 +784,8 @@ class thanking_test extends thanksforposts_functional_test_case
 			$crawler = self::request('GET', $missing_url);
 			$this->assertContainsLang('INCORRECT_THANKS', $crawler->filter('html')->text());
 
-			$this->assertSame(2, (int) $this->get_stats_row($author_id, 2)['received_count']);
-			$this->assertSame(2, (int) $this->get_stats_row($giver_id, 2)['given_count']);
+			$this->assertSame(2, $this->get_thanks_count('poster_id', $author_id, 2));
+			$this->assertSame(2, $this->get_thanks_count('user_id', $giver_id, 2));
 		}
 		finally
 		{
@@ -788,8 +803,6 @@ class thanking_test extends thanksforposts_functional_test_case
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $other_topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $other_topic_id);
 			}
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
-				WHERE ' . $this->db->sql_in_set('user_id', [$author_id, $giver_id]));
 			$this->purge_cache();
 		}
 	}
@@ -841,7 +854,6 @@ class thanking_test extends thanksforposts_functional_test_case
 		$crawler = self::submit($form);
 
 		$this->assertSame(0, $this->get_thanks_count('user_id', $user2_id, 2));
-		$this->assertSame(0, (int) $this->get_stats_row($user2_id, 2)['given_count']);
 	}
 
 	public function test_global_announcement_thanks()
@@ -889,62 +901,11 @@ class thanking_test extends thanksforposts_functional_test_case
 			self::request('GET', $thanks_link);
 
 			$this->assertSame($received_before + 1, $this->get_thanks_count('poster_id', $global['poster_id'], 2));
-			$this->assertSame($received_before + 1, (int) $this->get_stats_row($global['poster_id'], 2)['received_count']);
 		}
 		finally
 		{
 			$this->set_config_value('thanks_global_post', $old);
 		}
-	}
-
-	public function test_stats_table_matches_thanks_table()
-	{
-		$this->get_db();
-
-		$sql = 'SELECT user_id, forum_id, SUM(received_count) AS received_count, SUM(given_count) AS given_count
-			FROM (
-				SELECT poster_id AS user_id, forum_id, COUNT(*) AS received_count, 0 AS given_count
-				FROM phpbb_thanks
-				GROUP BY poster_id, forum_id
-				UNION ALL
-				SELECT user_id, forum_id, 0 AS received_count, COUNT(*) AS given_count
-				FROM phpbb_thanks
-				GROUP BY user_id, forum_id
-			) thanks_stats_data
-			GROUP BY user_id, forum_id
-			HAVING SUM(received_count) > 0 OR SUM(given_count) > 0
-			ORDER BY user_id, forum_id';
-		$result = $this->db->sql_query($sql);
-
-		$expected = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$key = (int) $row['user_id'] . ':' . (int) $row['forum_id'];
-			$expected[$key] = [
-				'received_count'	=> (int) $row['received_count'],
-				'given_count'		=> (int) $row['given_count'],
-			];
-		}
-		$this->db->sql_freeresult($result);
-
-		$sql = 'SELECT user_id, forum_id, received_count, given_count
-			FROM phpbb_thanks_stats
-			WHERE received_count > 0 OR given_count > 0
-			ORDER BY user_id, forum_id';
-		$result = $this->db->sql_query($sql);
-
-		$actual = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$key = (int) $row['user_id'] . ':' . (int) $row['forum_id'];
-			$actual[$key] = [
-				'received_count'	=> (int) $row['received_count'],
-				'given_count'		=> (int) $row['given_count'],
-			];
-		}
-		$this->db->sql_freeresult($result);
-
-		$this->assertSame($expected, $actual);
 	}
 
 	private function ensure_unthanked_post($user_id)

@@ -76,14 +76,6 @@ class acp_test extends thanksforposts_functional_test_case
 		$form = $crawler->selectButton('Yes')->form();
 		$crawler = self::submit($form);
 
-		// Large boards rebuild the counters in multiple requests.
-		$iterations = 0;
-		while ($crawler->filter('input[name="rebuild_continue"]')->count() && $iterations++ < 100)
-		{
-			$form = $crawler->selectButton($this->lang('SUBMIT'))->form();
-			$crawler = self::submit($form);
-		}
-
 		$this->assertContainsLang('NOTIFY', $crawler->filter('div[class="successbox"] > h3')->text());
 		$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
 	}
@@ -131,7 +123,7 @@ class acp_test extends thanksforposts_functional_test_case
 		$this->assertContainsLang('NOTIFY', $crawler->filter('div[class="successbox"] > h3')->text());
 		$this->assertContainsLang('TRUNCATE_THANKS_MSG', $crawler->filter('div[class="successbox"] > p')->text());
 
-		$this->assertSame(0, $this->count_rows('phpbb_thanks_stats', '1 = 1'));
+		$this->assertSame(0, $this->count_rows('phpbb_thanks', '1 = 1'));
 	}
 
 	public function test_clear_list_invalidates_cached_rating_maxima()
@@ -212,8 +204,6 @@ class acp_test extends thanksforposts_functional_test_case
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
 			}
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
-				WHERE ' . $this->db->sql_in_set('user_id', array_merge([$author_id], $giver_ids)));
 			$this->purge_cache();
 		}
 	}

@@ -14,12 +14,6 @@ namespace gfksx\thanksforposts\core;
 
 class helper
 {
-	/** Number of user ID ranges rebuilt per database batch. */
-	const REBUILD_BATCH_SIZE = 1000;
-
-	/** Maximum time (in seconds) spent rebuilding counters per request. */
-	const REBUILD_TIME_LIMIT = 5;
-
 	/** @var array thankers */
 	protected $thankers = [];
 
@@ -98,9 +92,6 @@ class helper
 	/** @var string THANKS_TABLE */
 	protected $thanks_table;
 
-	/** @var string THANKS_STATS_TABLE */
-	protected $thanks_stats_table;
-
 	/** @var string USERS_TABLE */
 	protected $users_table;
 
@@ -129,7 +120,6 @@ class helper
 	 * @param string								$phpbb_root_path		phpbb_root_path
 	 * @param string								$php_ext				phpEx
 	 * @param string								$thanks_table			THANKS_TABLE
-	 * @param string								$thanks_stats_table		THANKS_STATS_TABLE
 	 * @param string								$users_table			USERS_TABLE
 	 * @param string								$posts_table			POSTS_TABLE
 	 * @param string								$notifications_table	NOTIFICATIONS_TABLE
@@ -149,7 +139,7 @@ class helper
 		\phpbb\language\language $language,
 		\phpbb\user_loader $user_loader,
 		\phpbb\content_visibility $content_visibility,
-		$phpbb_root_path, $php_ext, $thanks_table, $thanks_stats_table, $users_table, $posts_table, $notifications_table
+		$phpbb_root_path, $php_ext, $thanks_table, $users_table, $posts_table, $notifications_table
 	)
 	{
 		$this->config = $config;
@@ -168,7 +158,6 @@ class helper
 		$this->phpbb_root_path = $phpbb_root_path;
 		$this->php_ext = $php_ext;
 		$this->thanks_table = $thanks_table;
-		$this->thanks_stats_table = $thanks_stats_table;
 		$this->users_table = $users_table;
 		$this->posts_table = $posts_table;
 		$this->notifications_table = $notifications_table;
@@ -248,126 +237,6 @@ class helper
 		}
 
 		return $this->content_visibility->is_visible('post', $forum_id, $post);
-	}
-
-	/**
-	 * Adjust the materialized thanks counters for a user/forum pair.
-	 *
-	 * Positive deltas create the row if it does not exist yet. Negative deltas
-	 * never go below zero. The method is intentionally DB-agnostic: it uses
-	 * UPDATE first and INSERT only when the pair has no row yet.
-	 *
-	 * @param int  $user_id
-	 * @param int  $forum_id
-	 * @param int  $received_delta
-	 * @param int  $given_delta
-	 * @param bool $return_on_error Whether a duplicate-key insert may be retried by the caller
-	 * @return bool True when the counters were updated, false when the caller should retry
-	 */
-	protected function adjust_thanks_stats($user_id, $forum_id, $received_delta = 0, $given_delta = 0, $return_on_error = true)
-	{
-		$user_id = (int) $user_id;
-		$forum_id = (int) $forum_id;
-		$received_delta = (int) $received_delta;
-		$given_delta = (int) $given_delta;
-
-		if (!$user_id || (!$received_delta && !$given_delta))
-		{
-			return true;
-		}
-
-		$set = [];
-		if ($received_delta)
-		{
-			$set[] = 'received_count = ' . $this->get_thanks_counter_expression('received_count', $received_delta);
-		}
-		if ($given_delta)
-		{
-			$set[] = 'given_count = ' . $this->get_thanks_counter_expression('given_count', $given_delta);
-		}
-
-		$update_sql = 'UPDATE ' . $this->thanks_stats_table . '
-			SET ' . implode(', ', $set) . '
-			WHERE user_id = ' . $user_id . '
-				AND forum_id = ' . $forum_id;
-		$this->db->sql_query($update_sql);
-
-		if (!$this->db->sql_affectedrows() && ($received_delta > 0 || $given_delta > 0))
-		{
-			$insert_sql = 'INSERT INTO ' . $this->thanks_stats_table . ' ' . $this->db->sql_build_array('INSERT', [
-				'user_id'			=> $user_id,
-				'forum_id'			=> $forum_id,
-				'received_count'	=> 0,
-				'given_count'		=> 0,
-			]);
-
-			if ($return_on_error)
-			{
-				// A concurrent request may have created the row between our
-				// UPDATE and INSERT. Suppress the duplicate-key error so the
-				// caller can retry the whole operation.
-				$this->db->sql_return_on_error(true);
-				$insert_result = $this->db->sql_query($insert_sql);
-				$this->db->sql_return_on_error(false);
-
-				if ($insert_result === false)
-				{
-					return false;
-				}
-			}
-			else
-			{
-				$this->db->sql_query($insert_sql);
-			}
-
-			// The row now exists: apply the delta once for this request.
-			$this->db->sql_query($update_sql);
-		}
-
-		return true;
-	}
-
-	/**
-	 * Adjust both sides of a single thanks relation.
-	 *
-	 * Rows are updated in ascending user_id order to reduce the chance of
-	 * deadlocks when two users thank each other at the same time.
-	 *
-	 * @param int  $poster_id
-	 * @param int  $user_id
-	 * @param int  $forum_id
-	 * @param int  $delta
-	 * @param bool $return_on_error Whether a duplicate-key insert may be retried by the caller
-	 * @return bool True when the counters were updated, false when the caller should retry
-	 */
-	protected function adjust_thanks_stats_pair($poster_id, $user_id, $forum_id, $delta, $return_on_error = true)
-	{
-		$poster_id = (int) $poster_id;
-		$user_id = (int) $user_id;
-		$forum_id = (int) $forum_id;
-		$delta = (int) $delta;
-
-		if ($poster_id === $user_id)
-		{
-			return $this->adjust_thanks_stats($poster_id, $forum_id, $delta, $delta, $return_on_error);
-		}
-
-		if ($poster_id < $user_id)
-		{
-			if (!$this->adjust_thanks_stats($poster_id, $forum_id, $delta, 0, $return_on_error))
-			{
-				return false;
-			}
-
-			return $this->adjust_thanks_stats($user_id, $forum_id, 0, $delta, $return_on_error);
-		}
-
-		if (!$this->adjust_thanks_stats($user_id, $forum_id, 0, $delta, $return_on_error))
-		{
-			return false;
-		}
-
-		return $this->adjust_thanks_stats($poster_id, $forum_id, $delta, 0, $return_on_error);
 	}
 
 	/**
@@ -547,222 +416,23 @@ class helper
 	}
 
 	/**
-	 * Return a portable SQL expression for incrementing/decrementing a counter.
-	 *
-	 * @param string $column
-	 * @param int $delta
-	 * @return string
-	 */
-	protected function get_thanks_counter_expression($column, $delta)
-	{
-		$delta = (int) $delta;
-
-		if ($delta > 0)
-		{
-			return $column . ' + ' . $delta;
-		}
-
-		$decrement = abs($delta);
-
-		return 'CASE WHEN ' . $column . ' >= ' . $decrement . ' THEN ' . $column . ' - ' . $decrement . ' ELSE 0 END';
-	}
-
-	/**
-	 * Delete thanks rows matching the given WHERE clause and adjust counters.
-	 *
-	 * The matching rows are aggregated before deletion so that the counters can
-	 * be changed in a fixed number of UPDATE statements rather than one per row.
+	 * Delete thanks rows matching the given WHERE clause.
 	 *
 	 * @param string $where_sql Already escaped/validated WHERE clause
 	 * @return int Number of deleted thanks rows
 	 */
-	protected function delete_thanks_with_stats($where_sql)
+	protected function delete_thanks_rows($where_sql)
 	{
 		$this->db->sql_transaction('begin');
-
-		$sql = 'SELECT poster_id, user_id, forum_id, COUNT(*) AS thanks_count
-			FROM ' . $this->thanks_table . '
-			WHERE ' . $where_sql . '
-			GROUP BY poster_id, user_id, forum_id';
-		$result = $this->db->sql_query($sql);
-
-		$rows = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$rows[] = $row;
-		}
-		$this->db->sql_freeresult($result);
-
-		if (!count($rows))
-		{
-			$this->db->sql_transaction('commit');
-
-			return 0;
-		}
 
 		$sql = 'DELETE FROM ' . $this->thanks_table . '
 			WHERE ' . $where_sql;
 		$this->db->sql_query($sql);
 		$affected = $this->db->sql_affectedrows();
 
-		if (!$affected)
-		{
-			$this->db->sql_transaction('commit');
-
-			return 0;
-		}
-
-		$received_changes = $given_changes = [];
-		foreach ($rows as $row)
-		{
-			$key = (int) $row['poster_id'] . ':' . (int) $row['forum_id'];
-			$received_changes[$key] = ($received_changes[$key] ?? 0) + (int) $row['thanks_count'];
-
-			$key = (int) $row['user_id'] . ':' . (int) $row['forum_id'];
-			$given_changes[$key] = ($given_changes[$key] ?? 0) + (int) $row['thanks_count'];
-		}
-
-		foreach ($received_changes as $key => $count)
-		{
-			list($user_id, $forum_id) = array_map('intval', explode(':', $key));
-			$this->adjust_thanks_stats($user_id, $forum_id, -$count, 0);
-		}
-
-		foreach ($given_changes as $key => $count)
-		{
-			list($user_id, $forum_id) = array_map('intval', explode(':', $key));
-			$this->adjust_thanks_stats($user_id, $forum_id, 0, -$count);
-		}
-
 		$this->db->sql_transaction('commit');
 
 		return $affected;
-	}
-
-	/**
-	 * Return the highest user ID that has thanks or existing stats rows.
-	 *
-	 * @return int
-	 */
-	protected function get_max_thanks_user_id()
-	{
-		$max_user_id = 0;
-
-		$sql = 'SELECT MAX(poster_id) AS max_user_id
-			FROM ' . $this->thanks_table;
-		$result = $this->db->sql_query($sql);
-		$max_user_id = max($max_user_id, (int) $this->db->sql_fetchfield('max_user_id'));
-		$this->db->sql_freeresult($result);
-
-		$sql = 'SELECT MAX(user_id) AS max_user_id
-			FROM ' . $this->thanks_table;
-		$result = $this->db->sql_query($sql);
-		$max_user_id = max($max_user_id, (int) $this->db->sql_fetchfield('max_user_id'));
-		$this->db->sql_freeresult($result);
-
-		$sql = 'SELECT MAX(user_id) AS max_user_id
-			FROM ' . $this->thanks_stats_table;
-		$result = $this->db->sql_query($sql);
-		$max_user_id = max($max_user_id, (int) $this->db->sql_fetchfield('max_user_id'));
-		$this->db->sql_freeresult($result);
-
-		return $max_user_id;
-	}
-
-	/**
-	 * Rebuild the materialized counters from the thanks table.
-	 *
-	 * Used by the ACP refresh tool to repair counters after bulk changes,
-	 * moved posts, deleted users/forums, or legacy data. Each user ID range is
-	 * deleted and rebuilt in its own transaction. The method keeps working
-	 * until the request time budget is reached and returns the next range to
-	 * continue from, so large boards can be rebuilt over multiple requests.
-	 *
-	 * @param int|null $start       First user ID to rebuild, null for a new rebuild
-	 * @param int|null $max_user_id Last user ID to rebuild, null to detect it
-	 * @param float    $time_limit  Maximum time to spend in this call, in seconds
-	 * @return array{done: bool, next: int, max: int}
-	 */
-	public function rebuild_thanks_stats($start = null, $max_user_id = null, $time_limit = self::REBUILD_TIME_LIMIT)
-	{
-		$first_run = ($start === null);
-
-		if ($first_run || $max_user_id === null)
-		{
-			$max_user_id = $this->get_max_thanks_user_id();
-		}
-
-		$start = ($start === null) ? 0 : max(0, (int) $start);
-		$max_user_id = max(0, (int) $max_user_id);
-		$time_limit = max(1, (float) $time_limit);
-		$started = microtime(true);
-
-		if ($first_run)
-		{
-			// Do not serve stale aggregates while a rebuild is in progress.
-			$this->cache->destroy('sql', $this->thanks_stats_table);
-		}
-
-		if ($start > $max_user_id)
-		{
-			$this->cache->destroy('sql', $this->thanks_stats_table);
-			$this->invalidate_thanks_cache();
-
-			return [
-				'done'	=> true,
-				'next'	=> $start,
-				'max'	=> $max_user_id,
-			];
-		}
-
-		$done = false;
-
-		while (!$done)
-		{
-			$end = min($start + self::REBUILD_BATCH_SIZE - 1, $max_user_id);
-
-			$sql = 'DELETE FROM ' . $this->thanks_stats_table . '
-				WHERE user_id BETWEEN ' . (int) $start . ' AND ' . (int) $end;
-			$this->db->sql_transaction('begin');
-			$this->db->sql_query($sql);
-
-			$sql = 'INSERT INTO ' . $this->thanks_stats_table . ' (user_id, forum_id, received_count, given_count)
-				SELECT user_id, forum_id, SUM(received_count), SUM(given_count)
-				FROM (
-					SELECT poster_id AS user_id, forum_id, COUNT(*) AS received_count, 0 AS given_count
-					FROM ' . $this->thanks_table . '
-					WHERE poster_id BETWEEN ' . (int) $start . ' AND ' . (int) $end . '
-					GROUP BY poster_id, forum_id
-					UNION ALL
-					SELECT user_id, forum_id, 0 AS received_count, COUNT(*) AS given_count
-					FROM ' . $this->thanks_table . '
-					WHERE user_id BETWEEN ' . (int) $start . ' AND ' . (int) $end . '
-					GROUP BY user_id, forum_id
-				) thanks_stats_data
-				GROUP BY user_id, forum_id';
-			$this->db->sql_query($sql);
-			$this->db->sql_transaction('commit');
-
-			$start = $end + 1;
-			$done = ($end >= $max_user_id);
-
-			if (!$done && (microtime(true) - $started) >= $time_limit)
-			{
-				break;
-			}
-		}
-
-		if ($done)
-		{
-			$this->cache->destroy('sql', $this->thanks_stats_table);
-			$this->invalidate_thanks_cache();
-		}
-
-		return [
-			'done'	=> $done,
-			'next'	=> $start,
-			'max'	=> $max_user_id,
-		];
 	}
 
 	// Output thanks list
@@ -1027,34 +697,10 @@ class helper
 					'forum_id'		=> (int) $row['forum_id'],
 					'thanks_time'	=> time(),
 				];
-				$stats_saved = false;
-
-				for ($attempt = 0; $attempt < 2; $attempt++)
-				{
-					$this->db->sql_transaction('begin');
-
-					$sql = 'INSERT INTO ' . $this->thanks_table . ' ' . $this->db->sql_build_array('INSERT', $thanks_data);
-					$this->db->sql_query($sql);
-
-					// A duplicate-key error on the stats row rolls back this
-					// transaction and is retried once. On the retry the row
-					// already exists, so only the UPDATE is executed.
-					$stats_saved = $this->adjust_thanks_stats_pair($thanks_data['poster_id'], $thanks_data['user_id'], $thanks_data['forum_id'], 1, $attempt === 0);
-
-					if ($stats_saved)
-					{
-						$this->db->sql_transaction('commit');
-						break;
-					}
-				}
-
-				if (!$stats_saved)
-				{
-					trigger_error($this->language->lang('INCORRECT_THANKS'));
-				}
+				$sql = 'INSERT INTO ' . $this->thanks_table . ' ' . $this->db->sql_build_array('INSERT', $thanks_data);
+				$this->db->sql_query($sql);
 
 				$this->cache->destroy('sql', $this->thanks_table);
-				$this->cache->destroy('sql', $this->thanks_stats_table);
 				$this->bump_thanks_maxima($thanks_data['post_id'], $thanks_data['topic_id'], $thanks_data['forum_id']);
 				$lang_act = 'GIVE';
 				$thanks_data = array_merge($thanks_data, [
@@ -1132,9 +778,8 @@ class helper
 
 		if (confirm_box(true))
 		{
-			$this->delete_thanks_with_stats($field_act . ' = ' . (int) $object_id);
+			$this->delete_thanks_rows($field_act . ' = ' . (int) $object_id);
 			$this->cache->destroy('sql', $this->thanks_table);
-			$this->cache->destroy('sql', $this->thanks_stats_table);
 			$this->invalidate_thanks_cache();
 
 			if ($this->config['thanks_info_page'])
@@ -1219,17 +864,11 @@ class helper
 		$this->db->sql_query($sql);
 		$affected = $this->db->sql_affectedrows();
 
-		if ($affected && $thanks_row)
-		{
-			$this->adjust_thanks_stats_pair($thanks_row['poster_id'], $thanks_row['user_id'], $thanks_row['forum_id'], -1);
-		}
-
 		$this->db->sql_transaction('commit');
 
 		if ($affected && $thanks_row)
 		{
 			$this->cache->destroy('sql', $this->thanks_table);
-			$this->cache->destroy('sql', $this->thanks_stats_table);
 			// Do not invalidate the cached maxima for a single removal: they
 			// are allowed to stay slightly high until their short TTL expires.
 			$thanks_data = [
@@ -1594,9 +1233,8 @@ class helper
 			return;
 		}
 
-		$this->delete_thanks_with_stats($this->db->sql_in_set('post_id', $post_ids));
+		$this->delete_thanks_rows($this->db->sql_in_set('post_id', $post_ids));
 		$this->cache->destroy('sql', $this->thanks_table);
-		$this->cache->destroy('sql', $this->thanks_stats_table);
 		$this->invalidate_thanks_cache();
 	}
 
@@ -1605,7 +1243,6 @@ class helper
 	 *
 	 * The thanks table is added to the core update list so all thanks rows of
 	 * the moved topics get the new forum_id together with the topics and posts.
-	 * Counters are transferred before that bulk update runs.
 	 *
 	 * @param array $topic_ids Moved topic IDs
 	 * @param int   $forum_id  Target forum ID
@@ -1627,10 +1264,7 @@ class helper
 			$table_ary[] = $this->thanks_table;
 		}
 
-		$this->transfer_thanks_stats($this->db->sql_in_set('topic_id', $topic_ids), $forum_id);
-
 		$this->cache->destroy('sql', $this->thanks_table);
-		$this->cache->destroy('sql', $this->thanks_stats_table);
 		$this->invalidate_thanks_cache();
 
 		return $table_ary;
@@ -1658,7 +1292,6 @@ class helper
 		$where_sql = $this->db->sql_in_set('post_id', $post_ids);
 
 		$this->db->sql_transaction('begin');
-		$this->transfer_thanks_stats($where_sql, $forum_id);
 
 		$sql = 'UPDATE ' . $this->thanks_table . '
 			SET forum_id = ' . $forum_id . ', topic_id = ' . $topic_id . '
@@ -1668,12 +1301,11 @@ class helper
 		$this->db->sql_transaction('commit');
 
 		$this->cache->destroy('sql', $this->thanks_table);
-		$this->cache->destroy('sql', $this->thanks_stats_table);
 		$this->invalidate_thanks_cache();
 	}
 
 	/**
-	 * Remove thanks rows and stats of deleted users and adjust other counters.
+	 * Remove thanks rows of deleted users.
 	 *
 	 * @param array $user_ids Deleted user IDs
 	 * @return void
@@ -1690,75 +1322,10 @@ class helper
 		$poster_in_sql = $this->db->sql_in_set('poster_id', $user_ids);
 		$user_in_sql = $this->db->sql_in_set('user_id', $user_ids);
 
-		$this->db->sql_transaction('begin');
-		$this->delete_thanks_with_stats('(' . $poster_in_sql . ' OR ' . $user_in_sql . ')');
-
-		$sql = 'DELETE FROM ' . $this->thanks_stats_table . '
-			WHERE ' . $user_in_sql;
-		$this->db->sql_query($sql);
-
-		$this->db->sql_transaction('commit');
+		$this->delete_thanks_rows('(' . $poster_in_sql . ' OR ' . $user_in_sql . ')');
 
 		$this->cache->destroy('sql', $this->thanks_table);
-		$this->cache->destroy('sql', $this->thanks_stats_table);
 		$this->invalidate_thanks_cache();
-	}
-
-	/**
-	 * Transfer received/given counters to the target forum for matching rows.
-	 *
-	 * Rows already pointing to the target forum (e.g. posts merged within the
-	 * same forum) do not change counters.
-	 *
-	 * @param string $where_sql    Condition selecting thanks rows to inspect
-	 * @param int    $new_forum_id Target forum ID
-	 * @return void
-	 */
-	protected function transfer_thanks_stats($where_sql, $new_forum_id)
-	{
-		$new_forum_id = (int) $new_forum_id;
-
-		$sql = 'SELECT poster_id, user_id, forum_id, COUNT(*) AS thanks_count
-			FROM ' . $this->thanks_table . '
-			WHERE ' . $where_sql . '
-			GROUP BY poster_id, user_id, forum_id';
-		$result = $this->db->sql_query($sql);
-
-		$received_changes = $given_changes = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$old_forum_id = (int) $row['forum_id'];
-			if ($old_forum_id === $new_forum_id)
-			{
-				continue;
-			}
-
-			$thanks_count = (int) $row['thanks_count'];
-			$poster_id = (int) $row['poster_id'];
-			$user_id = (int) $row['user_id'];
-
-			$received_changes[$poster_id][$old_forum_id] = ($received_changes[$poster_id][$old_forum_id] ?? 0) + $thanks_count;
-			$given_changes[$user_id][$old_forum_id] = ($given_changes[$user_id][$old_forum_id] ?? 0) + $thanks_count;
-		}
-		$this->db->sql_freeresult($result);
-
-		foreach ($received_changes as $user_id => $forums)
-		{
-			foreach ($forums as $old_forum_id => $thanks_count)
-			{
-				$this->adjust_thanks_stats($user_id, $old_forum_id, -$thanks_count, 0);
-				$this->adjust_thanks_stats($user_id, $new_forum_id, $thanks_count, 0);
-			}
-		}
-
-		foreach ($given_changes as $user_id => $forums)
-		{
-			foreach ($forums as $old_forum_id => $thanks_count)
-			{
-				$this->adjust_thanks_stats($user_id, $old_forum_id, 0, -$thanks_count);
-				$this->adjust_thanks_stats($user_id, $new_forum_id, 0, $thanks_count);
-			}
-		}
 	}
 
 	// Create an array of all thanks info

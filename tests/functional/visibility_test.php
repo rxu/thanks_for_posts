@@ -70,10 +70,6 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->insert_thanks((int) $unapproved_reply['post_id'], (int) $topic['topic_id'], 2, $author_id, $hidden_giver_id);
 			$this->insert_thanks((int) $hidden_topic['post_id'], (int) $hidden_topic['topic_id'], 2, $author_id, $hidden_giver_id);
 
-			// Stats are populated so the inline profile lists are rendered in the test.
-			$this->insert_stats($author_id, 2, 1, 0);
-			$this->insert_stats($ok_giver_id, 2, 0, 1);
-			$this->insert_stats($hidden_giver_id, 2, 0, 3);
 			$this->purge_cache();
 
 			// Hidden thanks must not affect the toplist totals (pagination counts).
@@ -217,8 +213,6 @@ class visibility_test extends thanksforposts_functional_test_case
 		$this->logout();
 
 		$this->insert_thanks((int) $topic['post_id'], (int) $topic['topic_id'], 2, $author_id, $giver_id);
-		$this->insert_stats($author_id, 2, 1, 0);
-		$this->insert_stats($giver_id, 2, 0, 1);
 
 		$old_password = $this->get_forum_password(2);
 		$rating_config = $this->save_rating_config();
@@ -289,8 +283,6 @@ class visibility_test extends thanksforposts_functional_test_case
 		$this->logout();
 
 		$this->insert_thanks((int) $topic['post_id'], (int) $topic['topic_id'], 2, $author_id, $giver_id);
-		$this->insert_stats($author_id, 2, 1, 0);
-		$this->insert_stats($giver_id, 2, 0, 1);
 
 		$option_id = $this->get_acl_option_id('f_read');
 		$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
@@ -434,8 +426,6 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->logout();
 
 			$this->insert_thanks((int) $topic['post_id'], $topic_id, 2, $author_id, $giver_id);
-			$this->insert_stats($author_id, 2, 1, 0);
-			$this->insert_stats($giver_id, 2, 0, 1);
 
 			$this->set_config_value('thanks_show_count', 1);
 			$this->set_config_value('thanks_counters_view', 1);
@@ -762,8 +752,6 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->logout();
 
 			$this->insert_thanks($author_reply_id, $topic_id, 2, $author_id, $giver_id);
-			$this->insert_stats($author_id, 2, 1, 0);
-			$this->insert_stats($giver_id, 2, 0, 1);
 
 			$this->set_config_value('thanks_post_reput_view', 1);
 			$this->set_config_value('thanks_topic_reput_view', 1);
@@ -824,12 +812,6 @@ class visibility_test extends thanksforposts_functional_test_case
 			if ($topic_id)
 			{
 				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE topic_id = ' . (int) $topic_id);
-			}
-			$user_ids = [$author_id, $giver_id];
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats
-				WHERE ' . $this->db->sql_in_set('user_id', $user_ids));
-			if ($topic_id)
-			{
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
 			}

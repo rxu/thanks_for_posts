@@ -40,9 +40,6 @@ class acp_thanks_truncate_module
 		/** @var string $thanks_table _thanks database table */
 		$thanks_table = $phpbb_container->getParameter('tables.thanks');
 
-		/** @var string $thanks_stats_table _thanks statistics database table */
-		$thanks_stats_table = $phpbb_container->getParameter('tables.thanks_stats');
-
 		/** @var \gfksx\thanksforposts\core\helper $helper Extension helper */
 		$helper = $phpbb_container->get('gfksx.thanksforposts.helper');
 
@@ -76,16 +73,12 @@ class acp_thanks_truncate_module
 				$db->sql_transaction('begin');
 				$sql = 'DELETE FROM ' . $thanks_table;
 				$db->sql_query($sql);
-
-				$sql = 'DELETE FROM ' . $thanks_stats_table;
-				$db->sql_query($sql);
 				$db->sql_transaction('commit');
 
 				$helper->invalidate_thanks_cache();
 
 				$cache = $phpbb_container->get('cache.driver');
 				$cache->destroy('sql', $thanks_table);
-				$cache->destroy('sql', $thanks_stats_table);
 
 				$sql = 'SELECT COUNT(post_id) as total_match_count
 					FROM ' . $thanks_table;

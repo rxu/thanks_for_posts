@@ -717,7 +717,7 @@ class thankslist
 						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
 						GROUP BY t.user_id
-					) thanks_stats_data
+					) thanks_tally_data
 					GROUP BY user_id
 					HAVING SUM(received_count) > 0 OR SUM(given_count) > 0
 					ORDER BY ' . $stats_field . ' ' . $sort_dir_sql . ', user_id ASC';

@@ -24,12 +24,10 @@ class empty_state_test extends thanksforposts_functional_test_case
 		$this->get_db();
 
 		$saved_thanks = $this->fetch_all('phpbb_thanks');
-		$saved_stats = $this->fetch_all('phpbb_thanks_stats');
 
 		try
 		{
 			$this->db->sql_query('DELETE FROM phpbb_thanks');
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats');
 			$this->purge_cache();
 
 			$this->login();
@@ -55,14 +53,9 @@ class empty_state_test extends thanksforposts_functional_test_case
 		finally
 		{
 			$this->db->sql_query('DELETE FROM phpbb_thanks');
-			$this->db->sql_query('DELETE FROM phpbb_thanks_stats');
 			foreach ($saved_thanks as $row)
 			{
 				$this->db->sql_query('INSERT INTO phpbb_thanks ' . $this->db->sql_build_array('INSERT', $row));
-			}
-			foreach ($saved_stats as $row)
-			{
-				$this->db->sql_query('INSERT INTO phpbb_thanks_stats ' . $this->db->sql_build_array('INSERT', $row));
 			}
 			$this->purge_cache();
 		}

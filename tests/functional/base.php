@@ -166,47 +166,6 @@ abstract class thanksforposts_functional_test_case extends \phpbb_functional_tes
 	}
 
 	/**
-	 * @param int $user_id
-	 * @param int $forum_id
-	 * @param int $received_count
-	 * @param int $given_count
-	 * @return void
-	 */
-	protected function insert_stats($user_id, $forum_id, $received_count, $given_count)
-	{
-		$db = $this->get_db();
-		$sql = 'INSERT INTO phpbb_thanks_stats ' . $db->sql_build_array('INSERT', [
-			'user_id'			=> (int) $user_id,
-			'forum_id'			=> (int) $forum_id,
-			'received_count'	=> (int) $received_count,
-			'given_count'		=> (int) $given_count,
-		]);
-		$db->sql_query($sql);
-	}
-
-	/**
-	 * @param int $user_id
-	 * @param int $forum_id
-	 * @return array
-	 */
-	protected function get_stats_row($user_id, $forum_id)
-	{
-		$db = $this->get_db();
-		$sql = 'SELECT received_count, given_count
-			FROM phpbb_thanks_stats
-			WHERE user_id = ' . (int) $user_id . '
-				AND forum_id = ' . (int) $forum_id;
-		$result = $db->sql_query($sql);
-		$row = $db->sql_fetchrow($result);
-		$db->sql_freeresult($result);
-
-		return $row ?: [
-			'received_count'	=> 0,
-			'given_count'		=> 0,
-		];
-	}
-
-	/**
 	 * @param string $table
 	 * @param string $where_sql
 	 * @return int

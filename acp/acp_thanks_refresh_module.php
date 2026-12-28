@@ -55,18 +55,12 @@ class acp_thanks_refresh_module
 		add_form_key('acp_thanks_refresh');
 
 		$posts_delete_us = [];
-		$del_thanks = $end_thanks = $del_uthanks = $end_posts_thanks = $end_users_thanks = $thanks_update = 0;
+		$del_thanks = $end_thanks = $end_posts_thanks = $end_users_thanks = $thanks_update = 0;
 		$all_users_thanks = $all_thanks = $all_posts_number = $all_posts_thanks = 0;
-		$rebuild = false;
-		$rebuild_done = false;
-		$rebuild_next = 0;
-		$rebuild_max = 0;
-		$rebuild_percent = 0;
 
 		$refresh = $request->variable('refresh', false);
-		$rebuild_continue = $request->variable('rebuild_continue', false);
 
-		if (!$refresh && !$rebuild_continue)
+		if (!$refresh)
 		{
 			$cache->destroy('_all_posts_thanks');
 			$cache->destroy('_all_users_thanks');
@@ -125,31 +119,8 @@ class acp_thanks_refresh_module
 				'S_REFRESH'	=> false,
 			]);
 		}
-
-		// Continue a rebuild started by a previous request.
-		if ($rebuild_continue)
-		{
-			if (!check_form_key('acp_thanks_refresh'))
-			{
-				trigger_error($language->lang('FORM_INVALID') . adm_back_link($this->u_action));
-			}
-
-			$all_users_thanks = (int) $cache->get('_all_users_thanks');
-			$all_thanks = (int) $cache->get('_all_thanks');
-			$all_posts_thanks = (int) $cache->get('_all_posts_thanks');
-			$all_posts_number = (int) $cache->get('_all_posts_number');
-
-			$rebuild_next = max(0, $request->variable('rebuild_start', 0));
-			$rebuild_max = max(0, $request->variable('rebuild_max', 0));
-			$result = $helper->rebuild_thanks_stats($rebuild_next, $rebuild_max);
-
-			$rebuild = true;
-			$rebuild_done = $result['done'];
-			$rebuild_next = $result['next'];
-			$rebuild_max = $result['max'];
-		}
 		// Update
-		else if ($refresh)
+		else
 		{
 			if (confirm_box(true))
 			{
@@ -165,8 +136,6 @@ class acp_thanks_refresh_module
 					$sql = 'DELETE FROM ' . $thanks_table . '
 						WHERE ' . $db->sql_in_set('post_id', $all_posts, false);
 					$db->sql_query($sql);
-					$del_thanks = (int) $db->sql_affectedrows();
-					$end_thanks = $all_thanks - $del_thanks;
 				}
 
 				// Update deleted users thanks
@@ -191,7 +160,6 @@ class acp_thanks_refresh_module
 
 				if (!empty($posts_delete_us))
 				{
-					$del_uthanks = count($posts_delete_us);
 					$sql = 'DELETE FROM ' . $thanks_table . '
 						WHERE ' . $db->sql_in_set('post_id', $posts_delete_us);
 					$db->sql_query($sql);
@@ -250,9 +218,6 @@ class acp_thanks_refresh_module
 					$db->sql_query($sql);
 				}
 
-				$end_thanks = $end_thanks - $del_uthanks;
-				$del_thanks = $del_thanks + $del_uthanks;
-
 				// Delete topic first posts thanks
 				if (isset($config['thanks_only_first_post']) ? $config['thanks_only_first_post'] : false)
 				{
@@ -270,9 +235,6 @@ class acp_thanks_refresh_module
 						$sql = 'DELETE FROM ' . $thanks_table . '
 							WHERE ' . $db->sql_in_set('post_id', $all_first_posts, true);
 						$db->sql_query($sql);
-						$del_nofirst_thanks = $db->sql_affectedrows();
-						$end_thanks = $end_thanks - $del_nofirst_thanks;
-						$del_thanks = $del_thanks + $del_nofirst_thanks;
 					}
 				}
 
@@ -294,9 +256,6 @@ class acp_thanks_refresh_module
 						$sql = 'DELETE FROM ' . $thanks_table . '
 							WHERE ' . $db->sql_in_set('topic_id', $all_global_posts, false);
 						$db->sql_query($sql);
-						$del_global_thanks = $db->sql_affectedrows();
-						$end_thanks = $end_thanks - $del_global_thanks;
-						$del_thanks = $del_thanks + $del_global_thanks;
 					}
 				}
 
@@ -304,19 +263,29 @@ class acp_thanks_refresh_module
 				$sql = 'DELETE FROM ' . $thanks_table .'
 					WHERE poster_id = user_id';
 				$db->sql_query($sql);
-				$del_selfthanks = $db->sql_affectedrows();
 
-				$del_thanks = $del_thanks + $del_selfthanks;
-				$end_thanks = $end_thanks - $del_selfthanks;
-
-				// Rebuild materialized counters after all thanks fixes above
 				$cache->destroy('sql', $thanks_table);
-				$result = $helper->rebuild_thanks_stats();
+				$helper->invalidate_thanks_cache();
 
-				$rebuild = true;
-				$rebuild_done = $result['done'];
-				$rebuild_next = $result['next'];
-				$rebuild_max = $result['max'];
+				$sql = 'SELECT COUNT(post_id) as end_thanks
+					FROM ' . $thanks_table;
+				$result = $db->sql_query($sql);
+				$end_thanks = (int) $db->sql_fetchfield('end_thanks');
+				$db->sql_freeresult($result);
+
+				$sql = 'SELECT COUNT(DISTINCT post_id) as end_posts_thanks
+					FROM ' . $thanks_table;
+				$result = $db->sql_query($sql);
+				$end_posts_thanks = (int) $db->sql_fetchfield('end_posts_thanks');
+				$db->sql_freeresult($result);
+
+				$sql = 'SELECT COUNT(DISTINCT user_id) as end_users_thanks
+					FROM ' . $thanks_table;
+				$result = $db->sql_query($sql);
+				$end_users_thanks = (int) $db->sql_fetchfield('end_users_thanks');
+				$db->sql_freeresult($result);
+
+				$del_thanks = max(0, $all_thanks - $end_thanks);
 			}
 			else
 			{
@@ -328,33 +297,6 @@ class acp_thanks_refresh_module
 				confirm_box(false, 'REFRESH_THANKS', $s_hidden_fields);
 				trigger_error($language->lang('TRUNCATE_NO_THANKS') . adm_back_link($this->u_action));
 			}
-		}
-
-		if ($rebuild && $rebuild_done)
-		{
-			$sql = 'SELECT COUNT(post_id) as end_thanks
-				FROM ' . $thanks_table;
-			$result = $db->sql_query($sql);
-			$end_thanks = (int) $db->sql_fetchfield('end_thanks');
-			$db->sql_freeresult($result);
-
-			$sql = 'SELECT COUNT(DISTINCT post_id) as end_posts_thanks
-				FROM ' . $thanks_table;
-			$result = $db->sql_query($sql);
-			$end_posts_thanks = (int) $db->sql_fetchfield('end_posts_thanks');
-			$db->sql_freeresult($result);
-
-			$sql = 'SELECT COUNT(DISTINCT user_id) as end_users_thanks
-				FROM ' . $thanks_table;
-			$result = $db->sql_query($sql);
-			$end_users_thanks = (int) $db->sql_fetchfield('end_users_thanks');
-			$db->sql_freeresult($result);
-
-			$del_thanks = max(0, $all_thanks - $end_thanks);
-		}
-		else if ($rebuild)
-		{
-			$rebuild_percent = ($rebuild_max > 0) ? min(100, (int) floor(($rebuild_next / ($rebuild_max + 1)) * 100)) : 0;
 		}
 
 		$template->assign_vars([
@@ -371,11 +313,7 @@ class acp_thanks_refresh_module
 			'USERSEND'		=> $end_users_thanks,
 			'THANKSEND'		=> $end_thanks,
 
-			'S_REFRESH'				=> (bool) ($rebuild && $rebuild_done),
-			'S_REBUILD_PROGRESS'	=> (bool) ($rebuild && !$rebuild_done),
-			'REBUILD_START'			=> (int) $rebuild_next,
-			'REBUILD_MAX'			=> (int) $rebuild_max,
-			'REBUILD_PERCENT'		=> (int) $rebuild_percent,
+			'S_REFRESH'		=> (bool) $refresh,
 		]);
 	}
 }
