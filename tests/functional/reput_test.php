@@ -171,6 +171,94 @@ class reput_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_toplist_post_applies_return_chars_and_formats_bbcode()
+	{
+		$this->get_db();
+
+		$prefix = 'rc' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$rating_config = $this->save_rating_config();
+		$topic_id = $post_id = 0;
+		$title = 'Toplist return chars ' . uniqid('', true);
+		$tail = $prefix . 'tailend';
+		$message = '[url=http://example.com/' . $prefix . ']' . $prefix . 'link[/url] :) '
+			. str_repeat('longword ', 80) . $tail;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->enable_ratings();
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, $message);
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+			$this->purge_cache();
+
+			$this->login();
+			$row = $this->get_toplist_post_row($title, -1);
+			$this->assertNotNull($row);
+			$this->assertStringContainsString('http://example.com/' . $prefix, $row->html());
+			$this->assertGreaterThan(0, $row->filter('img.smilies')->count());
+			$this->assertStringContainsString($tail, $row->text());
+
+			$row = $this->get_toplist_post_row($title, 0);
+			$this->assertNotNull($row);
+			$this->assertStringContainsString($tail, $row->text());
+
+			foreach ([300, null] as $ch)
+			{
+				$row = $this->get_toplist_post_row($title, $ch);
+				$this->assertNotNull($row);
+				$text = $row->text();
+				$this->assertStringContainsString($prefix . 'link', $text);
+				$this->assertStringContainsString('...', $text);
+				$this->assertStringNotContainsString($tail, $text);
+			}
+		}
+		finally
+		{
+			$this->restore_rating_config($rating_config);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->cleanup_topic($post_id, $topic_id);
+			$this->purge_cache();
+		}
+	}
+
+	private function get_toplist_post_row($title, $ch = null)
+	{
+		$url = 'app.php/toplist?mode=post';
+		if ($ch !== null)
+		{
+			$url .= '&ch=' . (int) $ch;
+		}
+
+		$crawler = self::request('GET', $url);
+		$html = $crawler->filter('html')->text();
+		$this->assertStringNotContainsString('Warning:', $html);
+		$this->assertStringNotContainsString('Undefined array key', $html);
+
+		$rows = $crawler->filter('li.row');
+		for ($i = 0, $count = $rows->count(); $i < $count; $i++)
+		{
+			$row = $rows->eq($i);
+			if (strpos($row->text(), $title) !== false)
+			{
+				return $row;
+			}
+		}
+
+		return null;
+	}
+
 	private function truncate_all_thanks()
 	{
 		$this->login();

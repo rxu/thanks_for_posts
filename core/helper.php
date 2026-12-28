@@ -1329,6 +1329,124 @@ class helper
 	}
 
 	/**
+	 * Update thanks data when a post's author changes through MCP.
+	 *
+	 * @param int $post_id       Post ID
+	 * @param int $new_poster_id New post author ID
+	 * @return void
+	 */
+	public function change_poster_thanks($post_id, $new_poster_id)
+	{
+		$post_id = (int) $post_id;
+		$new_poster_id = (int) $new_poster_id;
+
+		if (!$post_id || !$new_poster_id)
+		{
+			return;
+		}
+
+		$this->db->sql_transaction('begin');
+
+		$sql = 'UPDATE ' . $this->thanks_table . '
+			SET poster_id = ' . $new_poster_id . '
+			WHERE post_id = ' . $post_id;
+		$this->db->sql_query($sql);
+
+		$this->db->sql_transaction('commit');
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->invalidate_thanks_cache();
+
+		$this->delete_thanks_notifications([$post_id]);
+		$post = $this->get_post_info($post_id);
+		if (!count($post))
+		{
+			return;
+		}
+
+		$thankers = $this->get_post_thankers($post_id);
+		if (!count($thankers))
+		{
+			return;
+		}
+
+		$this->add_notification([
+			'user_id'		=> (int) $thankers[0]['user_id'],
+			'post_id'		=> $post_id,
+			'poster_id'		=> $new_poster_id,
+			'topic_id'		=> (int) $post['topic_id'],
+			'forum_id'		=> (int) $post['forum_id'],
+			'lang_act'		=> 'GIVE',
+			'post_subject'	=> $post['post_subject'],
+		]);
+	}
+
+	/**
+	 * Update thanks data when ACP moves all content of a forum.
+	 *
+	 * @param array $table_ary Tables updated by move_forum_content()
+	 * @return array
+	 */
+	public function move_forum_content_thanks($table_ary)
+	{
+		$table_ary = (array) $table_ary;
+
+		if (!in_array($this->thanks_table, $table_ary, true))
+		{
+			$table_ary[] = $this->thanks_table;
+		}
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->invalidate_thanks_cache();
+
+		return $table_ary;
+	}
+
+	/**
+	 * Clean up thanks data when ACP deletes all content of a forum.
+	 *
+	 * @param int   $forum_id  Forum ID
+	 * @param array $table_ary Tables deleted by delete_forum_content()
+	 * @return array
+	 */
+	public function delete_forum_content_thanks($forum_id, $table_ary)
+	{
+		$forum_id = (int) $forum_id;
+		$table_ary = (array) $table_ary;
+
+		if (!$forum_id)
+		{
+			return $table_ary;
+		}
+
+		$sql = 'SELECT post_id
+			FROM ' . $this->posts_table . '
+			WHERE forum_id = ' . $forum_id;
+		$result = $this->db->sql_query($sql);
+		$post_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$post_ids[] = (int) $row['post_id'];
+		}
+		$this->db->sql_freeresult($result);
+
+		if (count($post_ids))
+		{
+			$this->delete_thanks_notifications($post_ids);
+		}
+
+		if (!in_array($this->thanks_table, $table_ary, true))
+		{
+			$table_ary[] = $this->thanks_table;
+		}
+
+		$this->cache->destroy('sql', $this->thanks_table);
+		$this->invalidate_thanks_cache();
+
+		return $table_ary;
+	}
+
+	/**
 	 * Remove thanks rows of deleted users.
 	 *
 	 * @param array $user_ids Deleted user IDs
@@ -1343,14 +1461,18 @@ class helper
 			return;
 		}
 
-		$poster_in_sql = $this->db->sql_in_set('poster_id', $user_ids);
-		$user_in_sql = $this->db->sql_in_set('user_id', $user_ids);
-		$where_sql = '(' . $poster_in_sql . ' OR ' . $user_in_sql . ')';
-		$post_ids = $this->get_thanks_post_ids($where_sql);
+		$poster_where_sql = $this->db->sql_in_set('poster_id', $user_ids);
+		$giver_where_sql = $this->db->sql_in_set('user_id', $user_ids) . '
+			AND ' . $this->db->sql_in_set('poster_id', $user_ids, true);
 
-		$this->delete_thanks_rows($where_sql);
+		$poster_post_ids = $this->get_thanks_post_ids($poster_where_sql);
+		$giver_post_ids = $this->get_thanks_post_ids($giver_where_sql);
+
+		$this->delete_thanks_rows($poster_where_sql);
+		$this->delete_thanks_rows($giver_where_sql);
 		$this->delete_user_thanks_notifications($user_ids);
-		$this->delete_thanks_notifications($post_ids);
+		$this->delete_thanks_notifications($poster_post_ids);
+		$this->sync_thanks_notifications($giver_post_ids);
 
 		$this->cache->destroy('sql', $this->thanks_table);
 		$this->invalidate_thanks_cache();
@@ -1830,7 +1952,7 @@ class helper
 
 		if (!$post || !count($thankers))
 		{
-			$this->delete_thanks_notifications($post_id, [$thanks_type]);
+			$this->delete_thanks_notifications($post_id);
 			return;
 		}
 

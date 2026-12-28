@@ -320,6 +320,7 @@ class toplist
 
 					if ($row['display_text_only'])
 					{
+						$row['post_text'] = get_context($row['post_text'], [], $return_chars);
 						$row['post_text'] = bbcode_nl2br($row['post_text']);
 					}
 					else
