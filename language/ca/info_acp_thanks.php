@@ -173,5 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Previsualització de la valoració',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Una previsualització en directe de l\'estil, la icona, la mida i els colors seleccionats al 60%.',
 	'REFRESH_THANKS'					=> 'Actualitza els comptadors d\'agraïments',
-	'THANKS_REQUIRES_PHPBB'			=> 'Agraïments requereix phpBB %1$s o superior.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Agraïments requereixen phpBB %1$s o superior.',
 ]);

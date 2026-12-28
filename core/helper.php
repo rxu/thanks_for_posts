@@ -1667,11 +1667,39 @@ class helper
 
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')
 	{
-		$opposite_type = ($notification_type_name === 'gfksx.thanksforposts.notification.type.thanks_remove')
-			? 'gfksx.thanksforposts.notification.type.thanks'
-			: 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$post_id = (int) $notification_data['post_id'];
+		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
+		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
 
-		$this->notification_manager->delete_notifications($opposite_type, (int) $notification_data['post_id']);
+		if ($notification_type_name === $remove_type)
+		{
+			$remaining_thankers = $this->get_post_thankers($post_id);
+			if (count($remaining_thankers))
+			{
+				$thanks_data = array_merge($notification_data, [
+					'lang_act'	=> 'GIVE',
+					'thankers'	=> $remaining_thankers,
+				]);
+
+				if ($this->notification_exists($thanks_data, $thanks_type))
+				{
+					$this->notification_manager->update_notifications($thanks_type, $thanks_data);
+				}
+				else
+				{
+					$this->notification_manager->add_notifications($thanks_type, $thanks_data);
+				}
+			}
+			else
+			{
+				$this->notification_manager->delete_notifications($thanks_type, $post_id);
+			}
+		}
+		else
+		{
+			$this->notification_manager->delete_notifications($remove_type, $post_id);
+			$notification_data['thankers'] = $this->get_post_thankers($post_id);
+		}
 
 		if ($this->notification_exists($notification_data, $notification_type_name))
 		{
@@ -1681,6 +1709,29 @@ class helper
 		{
 			$this->notification_manager->add_notifications($notification_type_name, $notification_data);
 		}
+	}
+
+	/**
+	 * Return current thankers for a post.
+	 *
+	 * @param int $post_id
+	 * @return array
+	 */
+	protected function get_post_thankers($post_id)
+	{
+		$sql = 'SELECT user_id
+			FROM ' . $this->thanks_table . '
+			WHERE post_id = ' . (int) $post_id . '
+			ORDER BY thanks_time DESC, user_id ASC';
+		$result = $this->db->sql_query($sql);
+		$thankers = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$thankers[] = ['user_id' => (int) $row['user_id']];
+		}
+		$this->db->sql_freeresult($result);
+
+		return $thankers;
 	}
 
 	public function notification_exists($thanks_data, $notification_type_name)

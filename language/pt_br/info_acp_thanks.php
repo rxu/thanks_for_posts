@@ -173,5 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Pré-visualização da avaliação',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Uma pré-visualização em tempo real do estilo, ícone, tamanho e cores selecionados a 60%.',
 	'REFRESH_THANKS'					=> 'Atualizar contadores de agradecimentos',
-	'THANKS_REQUIRES_PHPBB'			=> 'Agradecimentos requer phpBB %1$s ou superior.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Agradecimentos requerem phpBB %1$s ou superior.',
 ]);

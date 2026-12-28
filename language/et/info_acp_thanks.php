@@ -172,5 +172,5 @@ $lang = array_merge($lang, [
 	'REFRESH_THANKS_CONFIRM'			=> 'Kas oled kindel, et soovid tänude loendureid värskendada?',
 	'TRUNCATE_THANKS_CONFIRM'			=> 'Kas oled kindel, et soovid tänude loendurid tühjendada?',
 	'TRUNCATE_NO_THANKS'				=> 'Toiming tühistatud',
-	'THANKS_REQUIRES_PHPBB'			=> 'Tänud vajab phpBB %1$s või uuemat.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Tänud vajavad phpBB %1$s või uuemat.',
 ]);

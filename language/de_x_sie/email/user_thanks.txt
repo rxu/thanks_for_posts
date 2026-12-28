@@ -2,7 +2,7 @@ Subject: {THANKS_SUBG} — "{POST_SUBJECT}"
 
 Guten Tag {POSTER_NAME},
 
-Sie erhalten diese Benachrichtigung, weil {USERNAME} {POST_THANKS} "{POST_SUBJECT}" auf "{SITENAME}".
+Sie erhalten diese Benachrichtigung, denn {USERNAME} {POST_THANKS} "{POST_SUBJECT}" auf "{SITENAME}".
 
 Wenn Sie sich den Beitrag ansehen wollen, klicken Sie auf folgenden Link:
 {U_POST_THANKS}

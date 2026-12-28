@@ -171,5 +171,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Pretpregled ocjene',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Pretpregled odabranog stila, ikone, veličine i boja uživo pri 60 %.',
 	'REFRESH_THANKS'					=> 'Ažuriraj brojače zahvala',
-	'THANKS_REQUIRES_PHPBB'			=> 'Zahvale zahtijeva phpBB %1$s ili noviji.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Zahvale zahtijevaju phpBB %1$s ili noviji.',
 ]);

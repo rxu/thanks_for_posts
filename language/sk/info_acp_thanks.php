@@ -173,5 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Náhľad hodnotenia',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Živý náhľad vybraného štýlu, ikony, veľkosti a farieb pri 60 %.',
 	'REFRESH_THANKS'					=> 'Aktualizovať počítadlá poďakovaní',
-	'THANKS_REQUIRES_PHPBB'			=> 'Poďakovania vyžaduje phpBB %1$s alebo novšie.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Poďakovania vyžadujú phpBB %1$s alebo novšie.',
 ]);

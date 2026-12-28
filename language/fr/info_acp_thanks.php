@@ -177,5 +177,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Aperçu du classement',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Un aperçu en direct du style, de l’icône, de la taille et des couleurs sélectionnés à 60 %.',
 	'REFRESH_THANKS'					=> 'Mettre à jour les compteurs de remerciements',
-	'THANKS_REQUIRES_PHPBB'			=> 'Remerciements requiert phpBB %1$s ou une version plus récente.',
+	'THANKS_REQUIRES_PHPBB'			=> 'Remerciements requièrent phpBB %1$s ou une version plus récente.',
 ]);

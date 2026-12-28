@@ -977,6 +977,87 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_thanks_notifications_keep_other_thankers_on_remove()
+	{
+		$this->get_db();
+
+		$prefix = 'nk' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_a_name = $prefix . 'ga';
+		$giver_b_name = $prefix . 'gb';
+		$this->create_registered_user($author_name);
+		$giver_a_id = $this->create_registered_user($giver_a_name);
+		$giver_b_id = $this->create_registered_user($giver_b_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification multi thanker topic ' . uniqid('', true), 'Notification multi thanker body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+
+			$this->login($giver_b_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+			$this->login($giver_a_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+
+			// Removing one thanks keeps the thanks notification for the other thanker.
+			$this->login($giver_a_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(2, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_a_id], $this->get_notification_thanker_ids($rows[1]));
+
+			// Re-adding clears the removal notice and restores the full thanker list.
+			$this->login($giver_a_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
 	public function test_delete_topic_removes_thanks_notifications()
 	{
 		$this->get_db();
@@ -1073,6 +1154,18 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->db->sql_freeresult($result);
 
 		return $rows;
+	}
+
+	/**
+	 * Return user IDs listed in a notification's thankers data.
+	 *
+	 * @param array $row Notification row from get_post_notifications()
+	 * @return int[]
+	 */
+	private function get_notification_thanker_ids($row)
+	{
+		$thankers = $row['notification_data']['thankers'] ?? [];
+		return array_map('intval', array_column($thankers, 'user_id'));
 	}
 
 	private function ensure_unthanked_post($user_id)
