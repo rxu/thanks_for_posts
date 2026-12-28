@@ -57,7 +57,11 @@ phpbb.addAjaxCallback('handle_thanks', function(res) {
 	}
 
 	thanksLink.each(function() {
-		this.href = this.href.replace(mode == 'insert' ? 'thanks' : 'rthanks', mode == 'insert' ? 'rthanks' : 'thanks');
+		if (mode == 'insert') {
+			this.href = this.href.replace(/([?&])thanks=/, '$1rthanks=');
+		} else {
+			this.href = this.href.replace(/([?&])rthanks=/, '$1thanks=');
+		}
 		this.title = this.title.replace((mode == 'insert') ? res.l_thank_post : res.l_remove_thanks, (mode == 'insert') ? res.l_remove_thanks : res.l_thank_post);
 	})
 

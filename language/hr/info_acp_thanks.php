@@ -43,7 +43,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Brisanje liste zahvala',
 	'ACP_ALLTHANKS'						=> 'Prihvaćenih zahvala na račun korisnika',
 	'ACP_THANKSEND'						=> 'Preostale zahvale koje treba prihvatiti na račun',
-	'ACP_THANKS_REPUT'					=> 'Opcije ocjena',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Opcije ocjena',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Podesi zadana podešenja za ocjene postova, tema i foruma baziranih na ovom sustavu zahvala. <br /> Predmet (post, tema ili forum) koja ima najveći ukupni broj zahvala dobiva ocjenu 100%.',
 	'ACP_THANKS_SETTINGS'				=> 'Podešenja Zahvala',
@@ -172,4 +171,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Pretpregled odabranog stila, ikone, veličine i boja uživo pri 60 %.',
 	'REFRESH_THANKS'					=> 'Ažuriraj brojače zahvala',
 	'THANKS_REQUIRES_PHPBB'			=> 'Zahvale zahtijevaju phpBB %1$s ili noviji.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Zahvale nije kompatibilan s phpBB %1$s ili novijim.',
 ]);

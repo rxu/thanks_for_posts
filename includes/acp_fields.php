@@ -173,7 +173,7 @@ trait acp_fields
 	{
 		$value = trim((string) $value);
 
-		return preg_match('/^fa-[a-z0-9-]+$/', $value) ? $value : $fallback;
+		return (strlen($value) <= 50 && preg_match('/^fa-[a-z0-9-]+$/', $value)) ? $value : $fallback;
 	}
 
 	/**

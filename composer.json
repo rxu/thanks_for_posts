@@ -23,7 +23,7 @@
    "extra": {
         "display-name": "Thanks for posts",
         "soft-require": {
-           "phpbb/phpbb": ">=3.3.11"
+           "phpbb/phpbb": ">=3.3.11,<4.0.0"
         },
         "version-check": {
             "host": "rxu.github.io",

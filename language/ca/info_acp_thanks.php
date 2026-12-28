@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Esborra la llista de gràcies',
 	'ACP_ALLTHANKS'						=> 'Gràcies tingudes en compte',
 	'ACP_THANKSEND'						=> 'Gràcies per tenir en compte',
-	'ACP_THANKS_REPUT'					=> 'Opcions de valoració',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Opcions de valoració',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Aquí pot establir la configuració per defecte per a la valoració de missatges, temes i fòrums, basada en el sistema de gràcies. <br /> L\'objecte (missatge, tema o fòrum) que tingui un major nombre de gràcies comptarà com el 100%.',
 	'ACP_THANKS_SETTINGS'				=> 'Configuració de gràcies',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Una previsualització en directe de l\'estil, la icona, la mida i els colors seleccionats al 60%.',
 	'REFRESH_THANKS'					=> 'Actualitza els comptadors d\'agraïments',
 	'THANKS_REQUIRES_PHPBB'			=> 'Agraïments requereixen phpBB %1$s o superior.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Agraïments no és compatible amb phpBB %1$s o versions posteriors.',
 ]);

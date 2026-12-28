@@ -91,7 +91,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Témata s nejvíce poděkováními',
 	'RATING_TOPIC'				=> 'Téma',
 
-	'THANK'						=> 'krát',
 	'THANK_FROM'				=> 'od',
 	'THANK_TEXT_1'				=> 'Tito uživatelé poděkovali autorovi ',
 	'THANK_TEXT_2'				=> ' za příspěvek: ',

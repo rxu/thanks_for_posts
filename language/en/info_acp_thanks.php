@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Clear the list of thanks',
 	'ACP_ALLTHANKS'						=> 'Thanks taken into account',
 	'ACP_THANKSEND'						=> 'Thanks remaining to take into account',
-	'ACP_THANKS_REPUT'					=> 'Rating Options',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Rating Options',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Set the default settings for the rating of posts, topics and forums, based on the thanks system here. <br /> Subject (post, topic or forum) which has the largest total number of thanks is given 100% rating.',
 	'ACP_THANKS_SETTINGS'				=> 'Thanks Settings',
@@ -173,4 +172,5 @@ $lang = array_merge($lang, [
 	'TRUNCATE_THANKS_CONFIRM'			=> 'Do you really want to clear the Thanks counters?',
 	'TRUNCATE_NO_THANKS'				=> 'Operation canceled',
 	'THANKS_REQUIRES_PHPBB'			=> 'Thanks for posts requires phpBB %1$s or newer.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Thanks for posts is not compatible with phpBB %1$s or newer.',
 ]);

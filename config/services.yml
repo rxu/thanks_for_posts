@@ -41,6 +41,7 @@ services:
             - '%tables.users%'
             - '%tables.posts%'
             - '%tables.notifications%'
+            - '%tables.notification_emails%'
     gfksx.thanksforposts.controller.thankslist:
         class: gfksx\thanksforposts\controller\thankslist
         arguments:

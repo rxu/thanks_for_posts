@@ -91,7 +91,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Teemade reiting',
 	'RATING_TOPIC'				=> 'Teema',
 
-	'THANK'						=> 'kord',
 	'THANK_FROM'				=> 'alates',
 	'THANK_TEXT_1'				=> 'Postituse autorile ',
 	'THANK_TEXT_2'				=> ' avaldasid tänu:',

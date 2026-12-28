@@ -232,7 +232,7 @@ class thankslist
 			'TOTAL_LABEL'		=> $total_label,
 			'THANKS_ICON'		=> $thanks_icon,
 			'THANKS_ICON_COLOR'	=> $thanks_icon_color,
-			'POST_SUBJECT'		=> $post['post_subject'],
+			'POST_SUBJECT'		=> censor_text($post['post_subject']),
 			'POST_AUTHOR_FULL'	=> get_username_string('full', (int) $post['poster_id'], $post['username'], $post['user_colour'], $post['post_username'] ?? ''),
 			'U_VIEW_POST'		=> append_sid("{$this->phpbb_root_path}viewtopic.{$this->php_ext}", 'p=' . $post_id . '#p' . $post_id),
 			'U_THANKS'			=> $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller'),
@@ -464,7 +464,7 @@ class thankslist
 			login_box('', $this->language->lang('LOGIN_EXPLAIN_THANKS'));
 		}
 
-		$top = $this->request->variable('top', 0);
+		$top = max(0, (int) $this->request->variable('top', 0));
 		$start = $this->request->variable('start', 0);
 		$default_key = 'e';
 		$sort_key = $this->request->variable('sk', $default_key);
@@ -475,7 +475,6 @@ class thankslist
 		$sort_dir = $this->request->variable('sd', 'd');
 		$topic_id = $this->request->variable('t', 0);
 		$return_chars = $this->request->variable('ch', ($topic_id) ? -1 : 300);
-		$order_by = '';
 
 		switch ($mode)
 		{
@@ -533,7 +532,7 @@ class thankslist
 					$start = $this->pagination->validate_start($start, $per_page, $total_match_count);
 
 					$sql_array = [
-						'SELECT'	=> 'u.username, u.user_colour, p.poster_id, p.post_id, p.topic_id, p.forum_id, p.post_time, p.post_subject, p.post_username, p.bbcode_bitfield, p.bbcode_uid, p.post_attachment, p.enable_bbcode, p.enable_smilies, p.enable_magic_url',
+						'SELECT'	=> 'u.username, u.user_colour, p.poster_id, p.post_id, p.topic_id, p.forum_id, p.post_time, p.post_subject, p.post_username, p.bbcode_bitfield, p.bbcode_uid, p.enable_bbcode, p.enable_smilies, p.enable_magic_url',
 						'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
 						'LEFT_JOIN' => [
 							[
@@ -559,82 +558,81 @@ class thankslist
 					}
 					$this->db->sql_freeresult($result);
 
-					if (empty($rowset))
+					if (!empty($rowset))
 					{
-						break;
-					}
-
-					// post_text is ntext on MSSQL and cannot be used in SELECT DISTINCT,
-					// so fetch it separately.
-					$post_ids = [];
-					foreach ($rowset as $row)
-					{
-						$post_ids[] = (int) $row['post_id'];
-					}
-					$sql = 'SELECT post_id, post_text
-						FROM ' . $this->posts_table . '
-						WHERE ' . $this->db->sql_in_set('post_id', $post_ids);
-					$result = $this->db->sql_query($sql);
-					$post_texts = [];
-					while ($row = $this->db->sql_fetchrow($result))
-					{
-						$post_texts[(int) $row['post_id']] = $row['post_text'];
-					}
-					$this->db->sql_freeresult($result);
-
-					$text_only_message = '';
-					foreach ($rowset as $row)
-					{
-						$row['post_text'] = $post_texts[(int) $row['post_id']] ?? '';
-						// We pre-process some variables here for later usage
-						$row['post_text'] = censor_text($row['post_text']);
-						$text_only_message = $row['post_text'];
-
-						// Make list items visible as such
-						if ($row['bbcode_uid'])
+						// post_text is ntext on MSSQL and cannot be used in SELECT DISTINCT,
+						// so fetch it separately.
+						$post_ids = [];
+						foreach ($rowset as $row)
 						{
-							// No BBCode in text only message
-							strip_bbcode($text_only_message, $row['bbcode_uid']);
+							$post_ids[] = (int) $row['post_id'];
 						}
+						$sql = 'SELECT post_id, post_text
+							FROM ' . $this->posts_table . '
+							WHERE ' . $this->db->sql_in_set('post_id', $post_ids);
+						$result = $this->db->sql_query($sql);
+						$post_texts = [];
+						while ($row = $this->db->sql_fetchrow($result))
+						{
+							$post_texts[(int) $row['post_id']] = $row['post_text'];
+						}
+						$this->db->sql_freeresult($result);
 
-						if ($return_chars == -1 || utf8_strlen($text_only_message) < ($return_chars + 3))
+						$text_only_message = '';
+						foreach ($rowset as $row)
 						{
-							$row['display_text_only'] = false;
-						}
-						else
-						{
-							$row['post_text'] = $text_only_message;
-							$row['display_text_only'] = true;
-						}
-						unset($text_only_message);
+							$row['post_text'] = $post_texts[(int) $row['post_id']] ?? '';
+							$post_subject = censor_text($row['post_subject']);
+							// We pre-process some variables here for later usage
+							$row['post_text'] = censor_text($row['post_text']);
+							$text_only_message = $row['post_text'];
 
-						if ($row['display_text_only'])
-						{
-							// Limit the message length to return_chars value
-							$row['post_text'] = get_context($row['post_text'], [], $return_chars);
-							$row['post_text'] = bbcode_nl2br($row['post_text']);
-						}
-						else
-						{
-							$flags = (($row['enable_bbcode']) ? OPTION_FLAG_BBCODE : 0) + (($row['enable_smilies']) ? OPTION_FLAG_SMILIES : 0) + (($row['enable_magic_url']) ? OPTION_FLAG_LINKS : 0);
-							$row['post_text'] =	generate_text_for_display($row['post_text'], $row['bbcode_uid'], $row['bbcode_bitfield'], $flags);
-						}
+							// Make list items visible as such
+							if ($row['bbcode_uid'])
+							{
+								// No BBCode in text only message
+								strip_bbcode($text_only_message, $row['bbcode_uid']);
+							}
 
-						$this->template->assign_block_vars('searchresults', [
-							'POST_AUTHOR_FULL'	=> get_username_string('full', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
-							'POST_AUTHOR_COLOUR'=> get_username_string('colour', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
-							'POST_AUTHOR'		=> get_username_string('username', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
-							'U_POST_AUTHOR'		=> get_username_string('profile', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
-							'POST_SUBJECT'		=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['post_subject'] : ((!empty($row['forum_id'])) ? '' : $row['post_subject']),
-							'POST_DATE'			=> (!empty($row['post_time'])) ? $this->user->format_date($row['post_time']) : '',
-							'MESSAGE'			=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['post_text'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : $row['post_text']),
-							'FORUM_ID'			=> $row['forum_id'],
-							'TOPIC_ID'			=> $row['topic_id'],
-							'POST_ID'			=> $row['post_id'],
-							'U_VIEW_TOPIC'		=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 't=' . $row['topic_id']),
-							'U_VIEW_FORUM'		=> append_sid("{$this->phpbb_root_path}viewforum.$this->php_ext", 'f=' . $row['forum_id']),
-							'U_VIEW_POST'		=> (!empty($row['post_id'])) ? append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", "t=" . $row['topic_id'] . '&amp;p=' . $row['post_id']) . '#p' . $row['post_id'] : '',
-						]);
+							if ($return_chars == -1 || utf8_strlen($text_only_message) < ($return_chars + 3))
+							{
+								$row['display_text_only'] = false;
+							}
+							else
+							{
+								$row['post_text'] = $text_only_message;
+								$row['display_text_only'] = true;
+							}
+							unset($text_only_message);
+
+							if ($row['display_text_only'])
+							{
+								// Limit the message length to return_chars value
+								$row['post_text'] = get_context($row['post_text'], [], $return_chars);
+								$row['post_text'] = bbcode_nl2br($row['post_text']);
+							}
+							else
+							{
+								$flags = (($row['enable_bbcode']) ? OPTION_FLAG_BBCODE : 0) + (($row['enable_smilies']) ? OPTION_FLAG_SMILIES : 0) + (($row['enable_magic_url']) ? OPTION_FLAG_LINKS : 0);
+								$row['post_text'] =	generate_text_for_display($row['post_text'], $row['bbcode_uid'], $row['bbcode_bitfield'], $flags);
+							}
+
+							$this->template->assign_block_vars('searchresults', [
+								'POST_AUTHOR_FULL'	=> get_username_string('full', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
+								'POST_AUTHOR_COLOUR'=> get_username_string('colour', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
+								'POST_AUTHOR'		=> get_username_string('username', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
+								'U_POST_AUTHOR'		=> get_username_string('profile', $row['poster_id'], $row['username'], $row['user_colour'], $row['post_username']),
+								'POST_SUBJECT'		=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $post_subject : ((!empty($row['forum_id'])) ? '' : $post_subject),
+								'POST_DATE'			=> (!empty($row['post_time'])) ? $this->user->format_date($row['post_time']) : '',
+								'MESSAGE'			=> ($this->auth->acl_get('f_read', $row['forum_id'])) ? $row['post_text'] : ((!empty($row['forum_id'])) ? $this->language->lang('SORRY_AUTH_READ') : $row['post_text']),
+								'FORUM_ID'			=> $row['forum_id'],
+								'TOPIC_ID'			=> $row['topic_id'],
+								'POST_ID'			=> $row['post_id'],
+								'U_VIEW_TOPIC'		=> append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", 't=' . $row['topic_id']),
+								'U_VIEW_FORUM'		=> append_sid("{$this->phpbb_root_path}viewforum.$this->php_ext", 'f=' . $row['forum_id']),
+								'U_VIEW_POST'		=> (!empty($row['post_id'])) ? append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", "t=" . $row['topic_id'] . '&amp;p=' . $row['post_id']) . '#p' . $row['post_id'] : '',
+							]);
+						}
 					}
 				}
 

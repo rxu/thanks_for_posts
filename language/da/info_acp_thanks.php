@@ -45,7 +45,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Nulstil listen med syntes godt om',
 	'ACP_ALLTHANKS'						=> 'Synten godt om der er taget hensyn til',
 	'ACP_THANKSEND'						=> 'Tilbageværende antal syntes godt om der er taget hensyn til',
-	'ACP_THANKS_REPUT'					=> 'Rangering Muligheder',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Rangering Muligheder',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Sæt standard indstillinger for rangering af indlæg, emner og fora, baseret på dette syntes godt om system. <br /> Emne (imdlæg, emne eller forum) med det højeste antal syntes godt om får 100% rangering.',
 	'ACP_THANKS_SETTINGS'				=> 'Syntes godty om Indstillinger',
@@ -175,4 +174,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'En live forhåndsvisning af den valgte stil, ikon, størrelse og farver ved 60%.',
 	'REFRESH_THANKS'					=> 'Opdater tællere for syntes godt om',
 	'THANKS_REQUIRES_PHPBB'			=> 'Tak for indlæg kræver phpBB %1$s eller nyere.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Tak for indlæg er ikke kompatibel med phpBB %1$s eller nyere.',
 ]);

@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Teşekkür listesini temizle',
 	'ACP_ALLTHANKS'						=> 'Teşekkürler dikkate alındı',
 	'ACP_THANKSEND'						=> 'Dikkate almak için kalan teşekkürler',
-	'ACP_THANKS_REPUT'					=> 'Değerlendirme Seçenekleri',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Değerlendirme Seçenekleri',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Buradaki teşekkür sistemine dayanarak gönderilerin, konuların ve forumların derecelendirmesine ilişkin varsayılan ayarları yapın. <br /> Toplam teşekkür sayısına en çok sahip olan konu (gönderim, konu veya forum) %100 puan alır.',
 	'ACP_THANKS_SETTINGS'				=> 'Teşekkür ayarları',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Seçili stilin, simgenin, boyutun ve renklerin %60\'ta canlı önizlemesi.',
 	'REFRESH_THANKS'					=> 'Teşekkür sayaçlarını güncelle',
 	'THANKS_REQUIRES_PHPBB'			=> 'Teşekkürler phpBB %1$s veya daha yeni bir sürüm gerektirir.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Teşekkürler phpBB %1$s veya daha yeni sürümlerle uyumlu değildir.',
 ]);

@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'נקה את רשימת התודות',
 	'ACP_ALLTHANKS'						=> 'תודות שנכללו בספירה',
 	'ACP_THANKSEND'						=> 'תודות שנותרו לספירה',
-	'ACP_THANKS_REPUT'					=> 'אפשרויות דירוג',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'אפשרויות דירוג',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'הגדר כאן את הגדרות ברירת המחדל לדירוג הודעות, נושאים ופורומים, בהתבסס על מערכת התודות. <br /> לפריט (הודעה, נושא או פורום) בעל מספר התודות הכולל הגדול ביותר יינתן דירוג של 100%.',
 	'ACP_THANKS_SETTINGS'				=> 'הגדרות תודות',
@@ -173,4 +172,5 @@ $lang = array_merge($lang, [
 	'TRUNCATE_THANKS_CONFIRM'			=> 'האם אתה בטוח שברצונך לנקות את מוני התודות?',
 	'TRUNCATE_NO_THANKS'				=> 'הפעולה בוטלה',
 	'THANKS_REQUIRES_PHPBB'			=> 'תודות מחייב phpBB %1$s או חדש יותר.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'תודות אינו תואם ל-phpBB %1$s או חדש יותר.',
 ]);

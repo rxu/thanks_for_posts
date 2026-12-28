@@ -50,6 +50,16 @@ class helper_icon_settings_test extends thanksforposts_test_case
 		$this->assertSame('fa-star', $helper->get_thanks_icon(false));
 	}
 
+	public function test_too_long_custom_icon_falls_back_to_selected_icon()
+	{
+		$helper = $this->create_helper([
+			'thanks_icon'			=> 'fa-star',
+			'thanks_icon_custom'	=> 'fa-' . str_repeat('a', 48),
+		]);
+
+		$this->assertSame('fa-star', $helper->get_thanks_icon(false));
+	}
+
 	public function test_thanked_icon_can_be_configured_independently()
 	{
 		$helper = $this->create_helper([

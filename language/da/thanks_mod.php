@@ -92,7 +92,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Ragnering emner',
 	'RATING_TOPIC'				=> 'Emne',
 
-	'THANK'						=> 'tid',
 	'THANK_FROM'				=> 'fra',
 	'THANK_TEXT_1'				=> 'Disse brugere syntes godt om ',
 	'THANK_TEXT_2'				=> '&apos;s indlæg: ',

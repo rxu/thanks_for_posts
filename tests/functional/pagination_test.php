@@ -129,6 +129,10 @@ class pagination_test extends thanksforposts_functional_test_case
 			$last_page_names = $this->get_thankslist_usernames($crawler);
 			$this->assertCount(2, $last_page_names);
 			$this->assertSame(array_slice($expected_default, 50), $last_page_names);
+
+			$crawler = self::request('GET', 'app.php/thankslist?top=-5');
+			$this->assertCount(25, $this->get_thankslist_usernames($crawler));
+			$this->assertStringNotContainsString('-5', $crawler->filter('div.pagination')->text());
 		}
 		finally
 		{
@@ -340,6 +344,7 @@ class pagination_test extends thanksforposts_functional_test_case
 		$this->get_db();
 
 		$old_topics_per_page = $this->get_config_value('topics_per_page');
+		$old_number_row_reput = $this->get_config_value('thanks_number_row_reput');
 		$old_flood_interval = $this->get_config_value('flood_interval');
 		$rating_config = [];
 		foreach (['thanks_post_reput_view', 'thanks_topic_reput_view', 'thanks_forum_reput_view'] as $name)
@@ -399,10 +404,17 @@ class pagination_test extends thanksforposts_functional_test_case
 			$html = $crawler->filter('html')->text();
 			$this->assertNotContainsLang('RATING_VIEW_TOPLIST_NO', $html);
 			$this->assertGreaterThan(0, $crawler->filter('li.row')->count());
+
+			$this->set_config_value('thanks_number_row_reput', 0);
+			$crawler = self::request('GET', 'app.php/toplist');
+			$html = $crawler->filter('html')->text();
+			$this->assertNotContainsLang('RATING_VIEW_TOPLIST_NO', $html);
+			$this->assertGreaterThan(0, $crawler->filter('li.row')->count());
 		}
 		finally
 		{
 			$this->set_config_value('topics_per_page', $old_topics_per_page);
+			$this->set_config_value('thanks_number_row_reput', $old_number_row_reput);
 			$this->set_config_value('flood_interval', $old_flood_interval);
 			foreach ($rating_config as $name => $value)
 			{

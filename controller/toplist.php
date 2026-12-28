@@ -234,7 +234,7 @@ class toplist
 		// Post rating
 		if (!$full_forum_rating && !$full_topic_rating && $this->config['thanks_post_reput_view'])
 		{
-			$end = ($full_post_rating) ?  $this->config['topics_per_page'] : $this->config['thanks_number_row_reput'];
+			$end = ($full_post_rating) ? max(1, (int) $this->config['topics_per_page']) : max(1, (int) $this->config['thanks_number_row_reput']);
 
 			// Aggregate thanks per post over existing, visible posts and topics.
 			$sql = 'SELECT t.post_id, COUNT(*) AS post_thanks
@@ -258,7 +258,7 @@ class toplist
 			else
 			{
 				$notoplist = false;
-				$bbcode_bitfield = $text_only_message = '';
+				$text_only_message = '';
 				do
 				{
 					$rowset[(int) $row['post_id']] = $row;
@@ -296,7 +296,6 @@ class toplist
 					if ($return_chars == -1 || utf8_strlen($text_only_message) < ($return_chars + 3))
 					{
 						$row['display_text_only'] = false;
-						$bbcode_bitfield = $bbcode_bitfield | base64_decode($row['bbcode_bitfield']);
 					}
 					else
 					{
@@ -352,7 +351,7 @@ class toplist
 		// Topic rating
 		if (!$full_forum_rating && !$full_post_rating && $this->config['thanks_topic_reput_view'])
 		{
-			$end = ($full_topic_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
+			$end = ($full_topic_rating) ? max(1, (int) $this->config['topics_per_page']) : max(1, (int) $this->config['thanks_number_row_reput']);
 
 			// Aggregate thanks per topic over existing, visible posts and topics.
 			$sql = 'SELECT tt.topic_id, COUNT(*) AS topic_thanks
@@ -443,7 +442,7 @@ class toplist
 		// Forum rating
 		if (!$full_topic_rating && !$full_post_rating && $this->config['thanks_forum_reput_view'])
 		{
-			$end = ($full_forum_rating) ?  (int) $this->config['topics_per_page'] : (int) $this->config['thanks_number_row_reput'];
+			$end = ($full_forum_rating) ? max(1, (int) $this->config['topics_per_page']) : max(1, (int) $this->config['thanks_number_row_reput']);
 
 			$sql = 'SELECT f.forum_name, f.forum_id, COUNT(*) AS forum_thanks
 				FROM ' . $this->thanks_table . ' t

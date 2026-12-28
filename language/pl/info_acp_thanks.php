@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Wyczyść listę podziękowań',
 	'ACP_ALLTHANKS'						=> 'Podziękowania uwzględnione',
 	'ACP_THANKSEND'						=> 'Pozostałe podziękowania do uwzględnienia',
-	'ACP_THANKS_REPUT'					=> 'Opcje oceny',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Opcje oceny',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Ustaw tutaj domyślne opcje oceny postów, tematów i forów, oparte na systemie podziękowań. <br /> Element (post, temat, forum) z największą łączną liczbą podziękowań otrzymuje ocenę 100%.',
 	'ACP_THANKS_SETTINGS'				=> 'Ustawienia podziękowań',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Podgląd na żywo wybranego stylu, ikony, rozmiaru i kolorów przy 60%.',
 	'REFRESH_THANKS'					=> 'Zaktualizuj liczniki podziękowań',
 	'THANKS_REQUIRES_PHPBB'			=> 'Podziękowania wymagają phpBB %1$s lub nowszej.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Podziękowania nie są kompatybilne z phpBB %1$s lub nowszym.',
 ]);

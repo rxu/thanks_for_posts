@@ -276,12 +276,29 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->insert_thanks($victim_post_id, $topic_id, 2, $victim_id, $other_id);
 			$this->insert_thanks($other_post_id, $topic_id, 2, $other_id, $victim_id);
+			$thanks_type_ids = $this->get_thanks_notification_type_ids();
+			foreach ($post_ids as $post_id)
+			{
+				foreach ($thanks_type_ids as $type_id)
+				{
+					$this->db->sql_query('INSERT INTO ' . NOTIFICATIONS_TABLE . ' ' . $this->db->sql_build_array('INSERT', [
+						'notification_type_id'	=> $type_id,
+						'item_id'				=> $post_id,
+						'item_parent_id'		=> $topic_id,
+						'user_id'				=> $other_id,
+						'notification_time'		=> time(),
+						'notification_read'		=> 0,
+						'notification_data'		=> serialize(['thankers' => [['user_id' => $victim_id]]]),
+					]));
+				}
+			}
 
 			$this->delete_user_via_acp($victim_id, 'retain');
 
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $victim_id));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', '(poster_id = ' . $victim_id . ' OR user_id = ' . $victim_id . ')'));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', $this->db->sql_in_set('post_id', $post_ids)));
+			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, $this->db->sql_in_set('item_id', $post_ids) . ' AND ' . $this->db->sql_in_set('notification_type_id', $thanks_type_ids)));
 			$this->assertSame(1, $this->count_rows(POSTS_TABLE, 'post_id = ' . $victim_post_id . ' AND poster_id = ' . ANONYMOUS));
 
 			foreach ([false, true] as $give)
@@ -347,6 +364,25 @@ class data_sync_test extends thanksforposts_functional_test_case
 		{
 			$this->cleanup_test_data(0, $topic_id, [$victim_id, $other_id], $post_ids);
 		}
+	}
+
+	private function get_thanks_notification_type_ids()
+	{
+		$sql = 'SELECT notification_type_id
+			FROM ' . NOTIFICATION_TYPES_TABLE . "
+			WHERE notification_type_name IN (
+				'gfksx.thanksforposts.notification.type.thanks',
+				'gfksx.thanksforposts.notification.type.thanks_remove'
+			)";
+		$result = $this->db->sql_query($sql);
+		$type_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$type_ids[] = (int) $row['notification_type_id'];
+		}
+		$this->db->sql_freeresult($result);
+
+		return $type_ids;
 	}
 
 	private function get_thanks_rows_by_topic($topic_id)
@@ -550,6 +586,14 @@ class data_sync_test extends thanksforposts_functional_test_case
 		{
 			$sql = 'DELETE FROM phpbb_thanks
 				WHERE ' . $this->db->sql_in_set('post_id', $post_ids);
+			$this->db->sql_query($sql);
+
+			$sql = 'DELETE FROM ' . NOTIFICATIONS_TABLE . '
+				WHERE ' . $this->db->sql_in_set('item_id', $post_ids);
+			$this->db->sql_query($sql);
+
+			$sql = 'DELETE FROM phpbb_notification_emails
+				WHERE ' . $this->db->sql_in_set('item_id', $post_ids);
 			$this->db->sql_query($sql);
 		}
 

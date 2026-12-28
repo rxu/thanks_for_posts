@@ -17,6 +17,26 @@ namespace gfksx\thanksforposts\tests;
  */
 class language_keys_test extends \phpbb_test_case
 {
+	public function test_phpbb_version_unsupported_key_exists_in_all_languages()
+	{
+		$language_dir = realpath(__DIR__ . '/../language');
+		$this->assertNotFalse($language_dir);
+
+		foreach (glob($language_dir . '/*', GLOB_ONLYDIR) as $directory)
+		{
+			$language_code = basename($directory);
+			$file = $directory . '/info_acp_thanks.php';
+			$this->assertFileExists($file, 'Missing info_acp_thanks.php for language ' . $language_code);
+
+			$lang = [];
+			include $file;
+
+			$this->assertArrayHasKey('THANKS_PHPBB_VERSION_UNSUPPORTED', $lang, 'Missing THANKS_PHPBB_VERSION_UNSUPPORTED for language ' . $language_code);
+			$this->assertIsString($lang['THANKS_PHPBB_VERSION_UNSUPPORTED']);
+			$this->assertNotSame('', trim($lang['THANKS_PHPBB_VERSION_UNSUPPORTED']));
+		}
+	}
+
 	public function test_thanks_list_empty_key_exists_in_all_languages()
 	{
 		$language_dir = realpath(__DIR__ . '/../language');

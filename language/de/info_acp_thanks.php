@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Die Liste der Danksagungen löschen',
 	'ACP_ALLTHANKS'						=> 'Zu löschende Danksagungen',
 	'ACP_THANKSEND'						=> 'Verbleibende zu löschende Danksagungen',
-	'ACP_THANKS_REPUT'					=> 'Bewertungseinstellungen',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Bewertungseinstellungen',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Setze die Standardeinstellungen für die Bewertung von Beiträgen, Themen und Foren, für die Erweiterung "Danksagungen für Beiträge".<br />Der betreffende Typ (Beitrag, Thema, Forum) mit der höchsten Anzahl an Danksagungen erhält eine 100% Bewertung.',
 	'ACP_THANKS_SETTINGS'				=> 'Danksagungseinstellungen',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Eine Live-Vorschau des ausgewählten Stils, Symbols, der Größe und Farben bei 60 %.',
 	'REFRESH_THANKS'					=> 'Danksagungszähler aktualisieren',
 	'THANKS_REQUIRES_PHPBB'			=> 'Danksagungen erfordern phpBB %1$s oder neuer.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Danksagungen ist nicht mit phpBB %1$s oder neuer kompatibel.',
 ]);

@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Vymazat seznam poděkování',
 	'ACP_ALLTHANKS'						=> 'Poděkování vzatá v úvahu',
 	'ACP_THANKSEND'						=> 'Poděkování, která zbývá vzít v úvahu',
-	'ACP_THANKS_REPUT'					=> 'Volby hodnocení',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Volby hodnocení',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Zde můžete nastavit výchozí nastavení pro hodnocení příspěvků, témat a fór na základě systému poděkování.<br /> Předmět (příspěvek, téma nebo fórum) s největším počtem poděkování bude mít 100 % hodnocení.',
 	'ACP_THANKS_SETTINGS'				=> 'Nastavení poděkování',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Živý náhled vybraného stylu, ikony, velikosti a barev při 60 %.',
 	'REFRESH_THANKS'					=> 'Aktualizovat počítadla poděkování',
 	'THANKS_REQUIRES_PHPBB'			=> 'Poděkování vyžaduje phpBB %1$s nebo novější.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Poděkování není kompatibilní s phpBB %1$s nebo novějším.',
 ]);

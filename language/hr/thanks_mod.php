@@ -84,7 +84,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Ocjenjene teme',
 	'RATING_TOPIC'				=> 'Tema',
 
-	'THANK'						=> 'vrijeme',
 	'THANK_FROM'				=> 'od',
 	'THANK_TEXT_1'				=> 'Ovi su korisnici zahvalili autoru ',
 	'THANK_TEXT_2'				=> ' za post: ',

@@ -91,7 +91,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Рейтинг тем',
 	'RATING_TOPIC'				=> 'Тема',
 
-	'THANK'						=> 'раз.',
 	'THANK_POST'				=> 'Подякувати за повідомлення автора: ',
 	'THANK_POST_SHORT'			=> 'Подякувати',
 	'THANK_FROM'				=> 'від',

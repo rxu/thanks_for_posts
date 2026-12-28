@@ -1126,6 +1126,98 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_clear_list_updates_and_removes_thanks_notifications()
+	{
+		$this->get_db();
+
+		$prefix = 'nc' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_a_name = $prefix . 'ga';
+		$giver_b_name = $prefix . 'gb';
+		$this->create_registered_user($author_name);
+		$giver_a_id = $this->create_registered_user($giver_a_name);
+		$giver_b_id = $this->create_registered_user($giver_b_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification clear topic ' . uniqid('', true), 'Notification clear body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+
+			foreach ([$giver_b_name, $giver_a_name] as $giver_name)
+			{
+				$this->login($giver_name);
+				self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+				$this->logout();
+			}
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+
+			// Clearing one user's given thanks keeps the notification for the other thanker.
+			$this->login();
+			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_a_id . '&list_thanks=give&sid=' . $this->sid);
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			self::submit($form);
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+
+			// Clearing the remaining given thanks removes the notification.
+			$this->login();
+			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_b_id . '&list_thanks=give&sid=' . $this->sid);
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			self::submit($form);
+			$this->logout();
+			$this->assertCount(0, $this->get_post_notifications($post_id));
+
+			// Clearing the post thanks also removes a fresh notification.
+			$this->login($giver_a_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+			$this->assertCount(1, $this->get_post_notifications($post_id));
+
+			$this->login();
+			$crawler = self::request('GET', 'viewtopic.php?f=2&t=' . $topic_id . '&p=' . $post_id . '&list_thanks=post&sid=' . $this->sid);
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			self::submit($form);
+			$this->logout();
+
+			$this->assertSame(0, $this->get_thanks_count('post_id', $post_id, 2));
+			$this->assertCount(0, $this->get_post_notifications($post_id));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
 	private function get_thanks_action_url($topic_id, $post_id)
 	{
 		$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");

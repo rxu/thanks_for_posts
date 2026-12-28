@@ -22,6 +22,7 @@ class empty_state_test extends thanksforposts_functional_test_case
 	public function test_empty_thanks_pages_use_dedicated_language_key()
 	{
 		$this->get_db();
+		$this->add_lang('search');
 
 		$saved_thanks = $this->fetch_all('phpbb_thanks');
 
@@ -45,6 +46,10 @@ class empty_state_test extends thanksforposts_functional_test_case
 
 			$data = $this->request_profile_data($admin_id, false);
 			$this->assertSame($this->lang('THANKS_LIST_EMPTY'), $data['empty_label']);
+
+			$crawler = self::request('GET', 'app.php/thankslist/givens/' . $admin_id . '/false');
+			$this->assertNotSame('', trim($crawler->filter('h2')->text()));
+			$this->assertContainsLang('NO_SEARCH_RESULTS', $crawler->filter('html')->text());
 
 			// NO_USER is still used when the profile user does not exist.
 			$crawler = self::request('GET', 'app.php/thankslist/profile/999999/false');

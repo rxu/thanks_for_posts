@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Tühjenda tänude nimekiri',
 	'ACP_ALLTHANKS'						=> 'Arvesse võetud tänud',
 	'ACP_THANKSEND'						=> 'Arvesse võtmata jäänud tänud',
-	'ACP_THANKS_REPUT'					=> 'Reitingu seaded',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Reitingu seaded',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Määra siin tänusüsteemi põhjal postituste, teemade ja foorumite reitingu vaikeseaded. <br /> Objektile (postitus, teema või foorum), millel on suurim tänude koguarv, antakse 100% reiting.',
 	'ACP_THANKS_SETTINGS'				=> 'Tänude seaded',
@@ -173,4 +172,5 @@ $lang = array_merge($lang, [
 	'TRUNCATE_THANKS_CONFIRM'			=> 'Kas oled kindel, et soovid tänude loendurid tühjendada?',
 	'TRUNCATE_NO_THANKS'				=> 'Toiming tühistatud',
 	'THANKS_REQUIRES_PHPBB'			=> 'Tänud vajavad phpBB %1$s või uuemat.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Tänud ei ühildu phpBB %1$s või uuemaga.',
 ]);

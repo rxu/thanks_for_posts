@@ -44,7 +44,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Limpar a lista de agradecimentos',
 	'ACP_ALLTHANKS'						=> 'Agradecimentos considerados',
 	'ACP_THANKSEND'						=> 'Agradecimentos restantes a considerar',
-	'ACP_THANKS_REPUT'					=> 'Opções de avaliação',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Opções de avaliação',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Defina aqui as configurações padrão para a avaliação de posts, tópicos e fóruns, com base no sistema de agradecimentos. <br /> O item (post, tópico ou fórum) com o maior número total de agradecimentos recebe 100% de avaliação.',
 	'ACP_THANKS_SETTINGS'				=> 'Configurações dos agradecimentos',
@@ -174,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Uma pré-visualização em tempo real do estilo, ícone, tamanho e cores selecionados a 60%.',
 	'REFRESH_THANKS'					=> 'Atualizar contadores de agradecimentos',
 	'THANKS_REQUIRES_PHPBB'			=> 'Agradecimentos requerem phpBB %1$s ou superior.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Agradecimentos não é compatível com phpBB %1$s ou superior.',
 ]);

@@ -264,7 +264,7 @@ class acp_thanks_module
 
 			$cfg_array[$key] = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
 
-			if ($cfg_array[$key] !== '' && !preg_match('/^fa-[a-z0-9-]+$/', $cfg_array[$key]))
+			if ($cfg_array[$key] !== '' && (strlen($cfg_array[$key]) > 50 || !preg_match('/^fa-[a-z0-9-]+$/', $cfg_array[$key])))
 			{
 				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
 			}
@@ -361,6 +361,7 @@ class acp_thanks_module
 			'THANKS_FIELD_COLOR_VALUE'		=> $this->escape($color_value),
 			'THANKS_FIELD_COLOR_PICKER'		=> $picker_value,
 			'THANKS_FIELD_COLOR_PICKER_ID'	=> $color_key . '_picker',
+			'THANKS_FIELD_COLOR_EXPLAIN'	=> $this->language->lang($is_thanked ? 'THANKS_ICON_COLOR_THANKED_EXPLAIN' : 'THANKS_ICON_COLOR_EXPLAIN'),
 		]);
 	}
 

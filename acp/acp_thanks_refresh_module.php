@@ -52,9 +52,9 @@ class acp_thanks_refresh_module
 		$this->tpl_name = 'acp_thanks_refresh';
 		$this->page_title = 'ACP_THANKS_REFRESH';
 
-		add_form_key('acp_thanks_refresh');
-
 		$posts_delete_us = [];
+		$clear_notification_post_ids = [];
+		$sync_notification_post_ids = [];
 		$del_thanks = $end_thanks = $end_posts_thanks = $end_users_thanks = $thanks_update = 0;
 		$all_users_thanks = $all_thanks = $all_posts_number = $all_posts_thanks = 0;
 
@@ -136,6 +136,7 @@ class acp_thanks_refresh_module
 					$sql = 'DELETE FROM ' . $thanks_table . '
 						WHERE ' . $db->sql_in_set('post_id', $all_posts, false);
 					$db->sql_query($sql);
+					$clear_notification_post_ids = array_merge($clear_notification_post_ids, $all_posts);
 				}
 
 				// Update deleted users thanks
@@ -163,6 +164,7 @@ class acp_thanks_refresh_module
 					$sql = 'DELETE FROM ' . $thanks_table . '
 						WHERE ' . $db->sql_in_set('post_id', $posts_delete_us);
 					$db->sql_query($sql);
+					$clear_notification_post_ids = array_merge($clear_notification_post_ids, $posts_delete_us);
 				}
 
 				// Update moved posts /topics /forums and changed posters data
@@ -183,6 +185,14 @@ class acp_thanks_refresh_module
 				while ($row = $db->sql_fetchrow($result))
 				{
 					$update_post_ids[] = (int) $row['post_id'];
+				}
+				$db->sql_freeresult($result);
+
+				$sql_ary['WHERE'] = 'p.poster_id <> t.poster_id';
+				$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
+				while ($row = $db->sql_fetchrow($result))
+				{
+					$clear_notification_post_ids[] = (int) $row['post_id'];
 				}
 				$db->sql_freeresult($result);
 
@@ -221,6 +231,7 @@ class acp_thanks_refresh_module
 				// Delete topic first posts thanks
 				if (isset($config['thanks_only_first_post']) ? $config['thanks_only_first_post'] : false)
 				{
+					$all_first_posts = [];
 					$sql = 'SELECT topic_first_post_id 
 						FROM ' . TOPICS_TABLE;
 					$result = $db->sql_query($sql);
@@ -232,6 +243,16 @@ class acp_thanks_refresh_module
 
 					if (!empty($all_first_posts))
 					{
+						$sql = 'SELECT DISTINCT post_id
+							FROM ' . $thanks_table . '
+							WHERE ' . $db->sql_in_set('post_id', $all_first_posts, true);
+						$result = $db->sql_query($sql);
+						while ($row = $db->sql_fetchrow($result))
+						{
+							$clear_notification_post_ids[] = (int) $row['post_id'];
+						}
+						$db->sql_freeresult($result);
+
 						$sql = 'DELETE FROM ' . $thanks_table . '
 							WHERE ' . $db->sql_in_set('post_id', $all_first_posts, true);
 						$db->sql_query($sql);
@@ -241,6 +262,7 @@ class acp_thanks_refresh_module
 				// Delete global announces thanks
 				if (isset($config['thanks_global_post']) ? !$config['thanks_global_post'] : false)
 				{
+					$all_global_posts = [];
 					$sql = 'SELECT topic_id 
 						FROM ' . TOPICS_TABLE .'
 						WHERE topic_type = '. POST_GLOBAL;
@@ -253,6 +275,16 @@ class acp_thanks_refresh_module
 
 					if (!empty($all_global_posts))
 					{
+						$sql = 'SELECT DISTINCT post_id
+							FROM ' . $thanks_table . '
+							WHERE ' . $db->sql_in_set('topic_id', $all_global_posts, false);
+						$result = $db->sql_query($sql);
+						while ($row = $db->sql_fetchrow($result))
+						{
+							$clear_notification_post_ids[] = (int) $row['post_id'];
+						}
+						$db->sql_freeresult($result);
+
 						$sql = 'DELETE FROM ' . $thanks_table . '
 							WHERE ' . $db->sql_in_set('topic_id', $all_global_posts, false);
 						$db->sql_query($sql);
@@ -260,10 +292,22 @@ class acp_thanks_refresh_module
 				}
 
 				// Delete selfthanks
+				$sql = 'SELECT DISTINCT post_id
+					FROM ' . $thanks_table . '
+					WHERE poster_id = user_id';
+				$result = $db->sql_query($sql);
+				while ($row = $db->sql_fetchrow($result))
+				{
+					$sync_notification_post_ids[] = (int) $row['post_id'];
+				}
+				$db->sql_freeresult($result);
+
 				$sql = 'DELETE FROM ' . $thanks_table .'
 					WHERE poster_id = user_id';
 				$db->sql_query($sql);
 
+				$helper->delete_thanks_notifications($clear_notification_post_ids);
+				$helper->sync_thanks_notifications($sync_notification_post_ids);
 				$cache->destroy('sql', $thanks_table);
 				$helper->invalidate_thanks_cache();
 

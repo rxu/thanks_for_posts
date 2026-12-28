@@ -101,6 +101,9 @@ class helper
 	/** @var string NOTIFICATIONS_TABLE */
 	protected $notifications_table;
 
+	/** @var string NOTIFICATION_EMAILS_TABLE */
+	protected $notification_emails_table;
+
 	/**
 	 * Constructor
 	 *
@@ -121,8 +124,9 @@ class helper
 	 * @param string								$php_ext				phpEx
 	 * @param string								$thanks_table			THANKS_TABLE
 	 * @param string								$users_table			USERS_TABLE
-	 * @param string								$posts_table			POSTS_TABLE
-	 * @param string								$notifications_table	NOTIFICATIONS_TABLE
+	 * @param string								$posts_table				POSTS_TABLE
+	 * @param string								$notifications_table		NOTIFICATIONS_TABLE
+	 * @param string								$notification_emails_table	NOTIFICATION_EMAILS_TABLE
 	 * @access public
 	 */
 	public function __construct(
@@ -139,7 +143,7 @@ class helper
 		\phpbb\language\language $language,
 		\phpbb\user_loader $user_loader,
 		\phpbb\content_visibility $content_visibility,
-		$phpbb_root_path, $php_ext, $thanks_table, $users_table, $posts_table, $notifications_table
+		$phpbb_root_path, $php_ext, $thanks_table, $users_table, $posts_table, $notifications_table, $notification_emails_table
 	)
 	{
 		$this->config = $config;
@@ -161,6 +165,7 @@ class helper
 		$this->users_table = $users_table;
 		$this->posts_table = $posts_table;
 		$this->notifications_table = $notifications_table;
+		$this->notification_emails_table = $notification_emails_table;
 	}
 
 	/**
@@ -641,7 +646,7 @@ class helper
 	{
 		$value = trim((string) $value);
 
-		return preg_match('/^fa-[a-z0-9-]+$/', $value) ? $value : $fallback;
+		return (strlen($value) <= 50 && preg_match('/^fa-[a-z0-9-]+$/', $value)) ? $value : $fallback;
 	}
 
 	/**
@@ -783,7 +788,17 @@ class helper
 
 		if (confirm_box(true))
 		{
-			$this->delete_thanks_rows($field_act . ' = ' . (int) $object_id);
+			$where_sql = $field_act . ' = ' . (int) $object_id;
+			$post_ids = $this->get_thanks_post_ids($where_sql);
+			$this->delete_thanks_rows($where_sql);
+			if ($mode === 'give')
+			{
+				$this->sync_thanks_notifications($post_ids);
+			}
+			else
+			{
+				$this->delete_thanks_notifications($post_ids);
+			}
 			$this->cache->destroy('sql', $this->thanks_table);
 			$this->invalidate_thanks_cache();
 
@@ -1137,7 +1152,6 @@ class helper
 		$l_poster_receive_count = ($poster_receive_count) ? $this->language->lang('THANKS', $poster_receive_count) : '';
 		$l_poster_give_count = ($poster_give_count) ? $this->language->lang('THANKS', $poster_give_count) : '';
 		$this->template->assign_vars([
-			'DELETE_IMG' 					=> $this->user->img('icon_post_delete', $this->language->lang('CLEAR_LIST_THANKS')),
 			'POSTER_RECEIVE_COUNT'			=> $l_poster_receive_count,
 			'POSTER_GIVE_COUNT'				=> $l_poster_give_count,
 			'THANKS_PROFILELIST_VIEW'		=> $this->config['thanks_profilelist_view'],
@@ -1216,8 +1230,6 @@ class helper
 				'THANKS_ICON_COLOR'			=> $this->get_thanks_icon_color(false),
 				'THANKS_ICON_COLOR_THANKED'	=> $this->get_thanks_icon_color(true),
 				'S_THANKS_SHOW_COUNT'		=> (bool) $this->config['thanks_show_count'],
-				'THANK_IMG' 				=> ($already_thanked) ? $this->user->img('removethanks', $this->language->lang('REMOVE_THANKS') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])) : $this->user->img('thankposts', $this->language->lang('THANK_POST') . get_username_string('username', $poster_id, $row['username'], $row['user_colour'], $row['post_username'])),
-				'DELETE_IMG' 				=> $this->user->img('icon_post_delete', $this->language->lang('CLEAR_LIST_THANKS')),
 				'THANKS_POSTLIST_VIEW'		=> $inline_list,
 				'THANKS_COUNTERS_VIEW'		=> $this->config['thanks_counters_view'],
 				'S_ALREADY_THANKED'			=> $already_thanked,
@@ -1245,6 +1257,7 @@ class helper
 		}
 
 		$this->delete_thanks_rows($this->db->sql_in_set('post_id', $post_ids));
+		$this->delete_thanks_notifications($post_ids);
 		$this->cache->destroy('sql', $this->thanks_table);
 		$this->invalidate_thanks_cache();
 	}
@@ -1332,8 +1345,12 @@ class helper
 
 		$poster_in_sql = $this->db->sql_in_set('poster_id', $user_ids);
 		$user_in_sql = $this->db->sql_in_set('user_id', $user_ids);
+		$where_sql = '(' . $poster_in_sql . ' OR ' . $user_in_sql . ')';
+		$post_ids = $this->get_thanks_post_ids($where_sql);
 
-		$this->delete_thanks_rows('(' . $poster_in_sql . ' OR ' . $user_in_sql . ')');
+		$this->delete_thanks_rows($where_sql);
+		$this->delete_user_thanks_notifications($user_ids);
+		$this->delete_thanks_notifications($post_ids);
 
 		$this->cache->destroy('sql', $this->thanks_table);
 		$this->invalidate_thanks_cache();
@@ -1663,6 +1680,175 @@ class helper
 		$this->db->sql_freeresult($result);
 
 		return $max_forum_thanks;
+	}
+
+	/**
+	 * Return notification types used by the extension.
+	 *
+	 * @return string[]
+	 */
+	protected function get_thanks_notification_types()
+	{
+		return [
+			'gfksx.thanksforposts.notification.type.thanks',
+			'gfksx.thanksforposts.notification.type.thanks_remove',
+		];
+	}
+
+	/**
+	 * Return distinct post IDs matching a thanks table WHERE clause.
+	 *
+	 * @param string $where_sql Already escaped/validated WHERE clause
+	 * @return int[]
+	 */
+	protected function get_thanks_post_ids($where_sql)
+	{
+		$sql = 'SELECT DISTINCT post_id
+			FROM ' . $this->thanks_table . '
+			WHERE ' . $where_sql;
+		$result = $this->db->sql_query($sql);
+		$post_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$post_ids[] = (int) $row['post_id'];
+		}
+		$this->db->sql_freeresult($result);
+
+		return $post_ids;
+	}
+
+	/**
+	 * Delete extension notifications from the board and email notification tables.
+	 *
+	 * @param int[]|null $post_ids Post IDs, or null to delete all notifications of the types
+	 * @param string[]|null $types Notification types, or null for all extension types
+	 * @return void
+	 */
+	public function delete_thanks_notifications($post_ids = null, $types = null)
+	{
+		$types = ($types === null) ? $this->get_thanks_notification_types() : array_values((array) $types);
+		if (!count($types))
+		{
+			return;
+		}
+
+		$type_ids = array_values($this->notification_manager->get_notification_type_ids($types));
+		if (!count($type_ids))
+		{
+			return;
+		}
+
+		$ids = null;
+		if ($post_ids !== null)
+		{
+			$ids = array_values(array_unique(array_filter(array_map('intval', (array) $post_ids))));
+			if (!count($ids))
+			{
+				return;
+			}
+		}
+
+		foreach ([$this->notifications_table, $this->notification_emails_table] as $table)
+		{
+			if ($ids === null)
+			{
+				$sql = 'DELETE FROM ' . $table . '
+					WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
+				$this->db->sql_query($sql);
+				continue;
+			}
+
+			foreach (array_chunk($ids, 500) as $chunk)
+			{
+				$sql = 'DELETE FROM ' . $table . '
+					WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
+						AND ' . $this->db->sql_in_set('item_id', $chunk);
+				$this->db->sql_query($sql);
+			}
+		}
+	}
+
+	/**
+	 * Delete extension notifications addressed to the given users.
+	 *
+	 * @param int[] $user_ids
+	 * @return void
+	 */
+	public function delete_user_thanks_notifications($user_ids)
+	{
+		$user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
+		if (!count($user_ids))
+		{
+			return;
+		}
+
+		$type_ids = array_values($this->notification_manager->get_notification_type_ids($this->get_thanks_notification_types()));
+		if (!count($type_ids))
+		{
+			return;
+		}
+
+		foreach ([$this->notifications_table, $this->notification_emails_table] as $table)
+		{
+			foreach (array_chunk($user_ids, 500) as $chunk)
+			{
+				$sql = 'DELETE FROM ' . $table . '
+					WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
+						AND ' . $this->db->sql_in_set('user_id', $chunk);
+				$this->db->sql_query($sql);
+			}
+		}
+	}
+
+	/**
+	 * Rebuild or remove thanks notifications for the given posts.
+	 *
+	 * @param int[] $post_ids
+	 * @return void
+	 */
+	public function sync_thanks_notifications($post_ids)
+	{
+		$post_ids = array_values(array_unique(array_filter(array_map('intval', (array) $post_ids))));
+		foreach ($post_ids as $post_id)
+		{
+			$this->sync_thanks_notification($post_id);
+		}
+	}
+
+	/**
+	 * Rebuild or remove the thanks notification for one post.
+	 *
+	 * @param int $post_id
+	 * @return void
+	 */
+	protected function sync_thanks_notification($post_id)
+	{
+		$post_id = (int) $post_id;
+		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
+		$post = $this->get_post_info($post_id);
+		$thankers = $post ? $this->get_post_thankers($post_id) : [];
+
+		if (!$post || !count($thankers))
+		{
+			$this->delete_thanks_notifications($post_id, [$thanks_type]);
+			return;
+		}
+
+		if (!$this->notification_exists(['post_id' => $post_id], $thanks_type))
+		{
+			return;
+		}
+
+		$this->notification_manager->update_notifications($thanks_type, [
+			'user_id'		=> (int) $thankers[0]['user_id'],
+			'post_id'		=> $post_id,
+			'poster_id'		=> (int) $post['poster_id'],
+			'topic_id'		=> (int) $post['topic_id'],
+			'forum_id'		=> (int) $post['forum_id'],
+			'lang_act'		=> 'GIVE',
+			'post_subject'	=> $post['post_subject'],
+			'thankers'		=> $thankers,
+		]);
 	}
 
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')

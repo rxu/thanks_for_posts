@@ -75,6 +75,7 @@ class acp_thanks_truncate_module
 				$db->sql_query($sql);
 				$db->sql_transaction('commit');
 
+				$helper->delete_thanks_notifications();
 				$helper->invalidate_thanks_cache();
 
 				$cache = $phpbb_container->get('cache.driver');

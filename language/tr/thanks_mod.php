@@ -91,7 +91,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'Konuların reytingleri',
 	'RATING_TOPIC'				=> 'Konu',
 
-	'THANK'						=> 'time',
 	'THANK_FROM'				=> 'from',
 	'THANK_TEXT_1'				=> 'Bu kullanıcılar yazara teşekkür etti ',
 	'THANK_TEXT_2'				=> ' mesaj için: ',

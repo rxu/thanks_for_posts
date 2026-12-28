@@ -34,14 +34,20 @@ class ext extends \phpbb\extension\base
 	 */
 	public function is_enableable()
 	{
-		$is_enableable = phpbb_version_compare(PHPBB_VERSION, '3.3.11', '>=');
+		$supports_min_version = phpbb_version_compare(PHPBB_VERSION, '3.3.11', '>=');
+		$supports_max_version = phpbb_version_compare(PHPBB_VERSION, '4.0.0', '<');
 
-		if (!$is_enableable)
+		if (!$supports_min_version || !$supports_max_version)
 		{
 			$language = $this->container->get('language');
 			$language->add_lang('info_acp_thanks', 'gfksx/thanksforposts');
 
-			return [$language->lang('THANKS_REQUIRES_PHPBB', '3.3.11')];
+			if (!$supports_min_version)
+			{
+				return [$language->lang('THANKS_REQUIRES_PHPBB', '3.3.11')];
+			}
+
+			return [$language->lang('THANKS_PHPBB_VERSION_UNSUPPORTED', '4.0.0')];
 		}
 
 		return true;

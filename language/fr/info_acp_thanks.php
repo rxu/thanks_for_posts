@@ -48,7 +48,6 @@ $lang = array_merge($lang, [
 	'ACP_THANKS_TRUNCATE'				=> 'Purge de la liste',
 	'ACP_ALLTHANKS'						=> 'Nombre de remerciements pris en compte',
 	'ACP_THANKSEND'						=> 'Nombre de remerciements restants à prendre en compte',
-	'ACP_THANKS_REPUT'					=> 'Options du classement',
 	'ACP_THANKS_REPUT_SETTINGS'			=> 'Options du classement',
 	'ACP_THANKS_REPUT_SETTINGS_EXPLAIN'	=> 'Sur cette page il est possible de modifier les paramètres par défaut du classement des remerciements pour les messages, les sujets et les forums concernés par ce système.<br />Un message, un sujet, ou un forum ayant le plus grand nombre de remerciements obtient la note de 100%.',
 	'ACP_THANKS_SETTINGS'				=> 'Paramètres',
@@ -178,4 +177,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Un aperçu en direct du style, de l’icône, de la taille et des couleurs sélectionnés à 60 %.',
 	'REFRESH_THANKS'					=> 'Mettre à jour les compteurs de remerciements',
 	'THANKS_REQUIRES_PHPBB'			=> 'Remerciements requièrent phpBB %1$s ou une version plus récente.',
+	'THANKS_PHPBB_VERSION_UNSUPPORTED'	=> 'Version phpBB %1$s ou ultérieure non prise en charge par Remerciements.',
 ]);

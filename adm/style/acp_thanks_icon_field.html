@@ -10,6 +10,7 @@
 			<input type="color" id="{{ THANKS_FIELD_COLOR_PICKER_ID }}" class="thanks-color-input" value="{{ THANKS_FIELD_COLOR_PICKER }}" aria-label="{{ lang('THANKS_ICON_COLOR') }}" />
 		</label>
 		<input type="text" id="{{ THANKS_FIELD_COLOR_KEY }}" name="config[{{ THANKS_FIELD_COLOR_KEY }}]" value="{{ THANKS_FIELD_COLOR_VALUE }}" size="8" maxlength="7" class="thanks-color-hex" autocomplete="off" spellcheck="false" />
+		<span class="thanks-color-hint">{{ THANKS_FIELD_COLOR_EXPLAIN }}</span>
 		<span class="thanks-icon-hint">{{ lang('THANKS_ICON_COLOR_HEX') }}</span>
 	{% elseif THANKS_FIELD_COLOR_PICKER %}
 		<label class="thanks-icon-preview thanks-color-trigger" for="{{ THANKS_FIELD_COLOR_PICKER }}" title="{{ lang('THANKS_ICON_COLOR') }}">

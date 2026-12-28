@@ -65,7 +65,7 @@ class acp_thanks_reput_module
 				'thanks_topic_reput_view'	=> ['lang' => 'THANKS_TOPIC_REPUT_VIEW', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_forum_reput_view'	=> ['lang' => 'THANKS_FORUM_REPUT_VIEW', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_number_digits'		=> ['lang' => 'THANKS_NUMBER_DIGITS', 'validate' => 'int:0', 'type' => 'text:4:4', 'explain' => true],
-				'thanks_number_row_reput'	=> ['lang' => 'THANKS_NUMBER_ROW_REPUT', 'validate' => 'int:0', 'type' => 'text:4:6', 'explain' => true],
+				'thanks_number_row_reput'	=> ['lang' => 'THANKS_NUMBER_ROW_REPUT', 'validate' => 'int:1', 'type' => 'text:4:6', 'explain' => true],
 				'legend1'					=> 'GRAPHIC_OPTIONS',
 				'thanks_reput_graphic'		=> ['lang' => 'THANKS_REPUT_GRAPHIC', 'validate' => 'bool', 'type' => 'radio:yes_no', 'explain' => true],
 				'thanks_reput_style'		=> ['lang' => 'THANKS_REPUT_STYLE', 'validate' => 'string', 'type' => 'custom', 'method' => 'build_style_field', 'explain' => true],
@@ -224,7 +224,7 @@ class acp_thanks_reput_module
 		{
 			$value = is_array($cfg_array['thanks_reput_icon_custom']) ? '' : trim((string) $cfg_array['thanks_reput_icon_custom']);
 
-			if ($value !== '' && !preg_match('/^fa-[a-z0-9-]+$/', $value))
+			if ($value !== '' && (strlen($value) > 50 || !preg_match('/^fa-[a-z0-9-]+$/', $value)))
 			{
 				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
 			}

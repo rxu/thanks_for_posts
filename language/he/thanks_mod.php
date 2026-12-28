@@ -91,7 +91,6 @@ $lang = array_merge($lang, [
 	'RATING_TOP_TOPIC'			=> 'דירוג נושאים',
 	'RATING_TOPIC'				=> 'נושא',
 
-	'THANK'						=> 'זמן',
 	'THANK_FROM'				=> 'מאת',
 	'THANK_TEXT_1'				=> 'משתמשים אלו מודים למחבר ',
 	'THANK_TEXT_2'				=> ' עבור ההודעה: ',
