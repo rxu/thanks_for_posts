@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Zobraziť poďakovania v profile',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Pokiaľ je táto možnosť povolená, bude zobrazený úplný zoznam poďakovaní vrátane počtu poďakovaní a za ktoré prispevky bolo uživateľovi paďakované.',
 	'THANKS_REFRESH'					=> 'Obnoviť počítadlá poďakovaní',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Tu môžete aktualizovať počítadlá poďakovaní po hromadnom odstránení príspevkov / tém / užívateľov, rozdelení / spojení tém, nastavení / odstránení globálneho oznámenia, povolenie / zakázanie voľby "Iba prvý príspevok v téme", zmene vlastníkov príspevku a podobne. Toto môže nejaký čas trvať.<br/><strong>Dôležité : Aby funkcia obnovenia počítadiel fungovala správne, je potrebné mať verziue MySQL 4.1 alebo vyššiu!<br/>Upozornenie !<br/> - Obnovenie vymaže všetky poďakovania príspevkov od hostí !<br /> - Obnovenie vymaže všetky poďakovania v globálnych oznámeniach ak je voľba `Poďakovania v globálnych oznámeniach` vypnutá !<br/> - Obnovenie odstráni všetky poďakovania s výnimkou poďakovania za prvý príspevok ak je zapnutá volba `Poďakovať iba za prvý príspevok v téme`!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Tu môžete aktualizovať počítadlá poďakovaní po hromadnom odstránení príspevkov / tém / užívateľov, rozdelení / spojení tém, nastavení / odstránení globálneho oznámenia, povolenie / zakázanie voľby "Iba prvý príspevok v téme", zmene vlastníkov príspevku a podobne. Toto môže nejaký čas trvať.<br /><strong>Upozornenie !<br/> - Obnovenie vymaže všetky poďakovania príspevkov od hostí !<br /> - Obnovenie vymaže všetky poďakovania v globálnych oznámeniach ak je voľba `Poďakovania v globálnych oznámeniach` vypnutá !<br/> - Obnovenie odstráni všetky poďakovania s výnimkou poďakovania za prvý príspevok ak je zapnutá volba `Poďakovať iba za prvý príspevok v téme`!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Toto môže trvať niekoľko minút. Všetky nesprávne poďakovania budu vymazané <br/> Akcie je nenávratné !',
 	'THANKS_REFRESHED_MSG'				=> 'Počítadlá aktualizované',
 	'THANKS_REPUT_GRAPHIC'				=> 'Grafické zobrazenie hodnotení',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Náhľad hodnotenia',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Živý náhľad vybraného štýlu, ikony, veľkosti a farieb pri 60 %.',
 	'REFRESH_THANKS'					=> 'Aktualizovať počítadlá poďakovaní',
+	'THANKS_REQUIRES_PHPBB'			=> 'Poďakovania vyžaduje phpBB %1$s alebo novšie.',
 ]);

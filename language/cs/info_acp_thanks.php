@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Zobrazit poděkování v profilu',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Pokud je povoleno, bude zobrazen úplný seznam poděkování včetně počtu poděkování a za které příspěvky bylo uživateli poděkováno.',
 	'THANKS_REFRESH'					=> 'Obnovit počítadla poděkování',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Tady můžete aktualizovat počítadla poděkování po hromadném odstranění příspěvků/témat/uživatelů, rozdělení/spojení témat, nastavení/odstranění globálního oznámení, povolení/zakázání volby "Pouze první příspěvek v tématu", změně vlastníků příspěvků atd. Toto může nějaký čas trvat.<br /><strong>Důležité: Aby funkce obnovení počítadel fungovala správně, je třeba verze MySQL 4.1 nebo vyšší!<br />Upozornění!<br /> - Obnovení vymaže všechna poděkování příspěvkům od hostů!<br /> - Obnovení vymaže všechna poděkování v globálních oznámeních pokud je volba `Poděkování v globálních oznámeních` vypnuta!<br /> - Obnovení odstraní všechna poděkování s výjimou poděkování za první příspěvek pokud je zapnuta volba `Děkovat pouze za první příspěvek v tématu`!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Tady můžete aktualizovat počítadla poděkování po hromadném odstranění příspěvků/témat/uživatelů, rozdělení/spojení témat, nastavení/odstranění globálního oznámení, povolení/zakázání volby "Pouze první příspěvek v tématu", změně vlastníků příspěvků atd. Toto může nějaký čas trvat.<br /><strong>Upozornění!<br /> - Obnovení vymaže všechna poděkování příspěvkům od hostů!<br /> - Obnovení vymaže všechna poděkování v globálních oznámeních pokud je volba `Poděkování v globálních oznámeních` vypnuta!<br /> - Obnovení odstraní všechna poděkování s výjimou poděkování za první příspěvek pokud je zapnuta volba `Děkovat pouze za první příspěvek v tématu`!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Toto může trvat několik minut. Všechna nesprávná poděkování budou vymazána! <br /> Akce je nevratná!',
 	'THANKS_REFRESHED_MSG'				=> 'Počítadla aktualizována',
 	'THANKS_REPUT_GRAPHIC'				=> 'Grafické zobrazení hodnocení',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Náhled hodnocení',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Živý náhled vybraného stylu, ikony, velikosti a barev při 60 %.',
 	'REFRESH_THANKS'					=> 'Aktualizovat počítadla poděkování',
+	'THANKS_REQUIRES_PHPBB'			=> 'Poděkování vyžaduje phpBB %1$s nebo novější.',
 ]);

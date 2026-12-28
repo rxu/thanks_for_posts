@@ -217,14 +217,15 @@ class helper
 	}
 
 	/**
-	 * Check whether the current user may view a post.
+	 * Check whether the current user may view a post and its topic.
 	 *
-	 * @param array $post Post data containing forum_id, poster_id and post_visibility
+	 * @param array $post Post data containing forum_id, poster_id, topic_poster,
+	 *                    post_visibility and topic_visibility
 	 * @return bool
 	 */
 	public function can_view_post($post)
 	{
-		if (empty($post) || !isset($post['forum_id'], $post['post_visibility']))
+		if (empty($post) || !isset($post['forum_id'], $post['post_visibility'], $post['topic_visibility'], $post['topic_poster']))
 		{
 			return false;
 		}
@@ -236,7 +237,8 @@ class helper
 			return false;
 		}
 
-		return $this->content_visibility->is_visible('post', $forum_id, $post);
+		return $this->content_visibility->is_visible('post', $forum_id, $post)
+			&& $this->content_visibility->is_visible('topic', $forum_id, $post);
 	}
 
 	/**
@@ -369,7 +371,9 @@ class helper
 
 		$value = (int) $value;
 		$post_visibility_sql = $this->get_visibility_sql('post', 'p.');
+		$topic_visibility_sql = $this->get_visibility_sql('topic', 'tt.');
 		$post_join = ' INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
 			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id';
 
@@ -378,7 +382,8 @@ class helper
 			$sql = 'SELECT COUNT(*) AS thanks_count
 				FROM ' . $this->thanks_table . ' t' . $post_join . '
 				WHERE t.post_id = ' . $value . '
-					AND ' . $post_visibility_sql;
+					AND ' . $post_visibility_sql . '
+					AND ' . $topic_visibility_sql;
 		}
 		else if ($column === 'topic_id')
 		{
@@ -961,14 +966,17 @@ class helper
 		}
 
 		$visibility_sql = $this->get_visibility_sql('post', 'p.');
+		$topic_visibility_sql = $this->get_visibility_sql('topic', 'tt.');
 
 		$sql = 'SELECT t.poster_id AS user_id, COUNT(*) AS received_count
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 			WHERE ' . $this->db->sql_in_set('t.poster_id', $user_ids) . '
 				AND ' . $visibility_sql . '
+				AND ' . $topic_visibility_sql . '
 			GROUP BY t.poster_id';
 		$result = $this->db->sql_query($sql);
 		while ($row = $this->db->sql_fetchrow($result))
@@ -980,10 +988,12 @@ class helper
 		$sql = 'SELECT t.user_id, COUNT(*) AS given_count
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 			WHERE ' . $this->db->sql_in_set('t.user_id', $user_ids) . '
 				AND ' . $visibility_sql . '
+				AND ' . $topic_visibility_sql . '
 			GROUP BY t.user_id';
 		$result = $this->db->sql_query($sql);
 		while ($row = $this->db->sql_fetchrow($result))
@@ -1023,10 +1033,11 @@ class helper
 		if (!$profile_modal)
 		{
 			$visibility_sql = $this->get_visibility_sql('post', 'p.');
+			$topic_visibility_sql = $this->get_visibility_sql('topic', 'tt.');
 			$sql_array = [
 				'SELECT'	=> 't.user_id, t.post_id, u.username, u.user_colour',
-				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p'],
-				'WHERE' 	=> 't.poster_id =' . (int) $user_id . ' AND u.user_id = t.user_id AND p.post_id = t.post_id AND ' . $visibility_sql,
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
+				'WHERE' 	=> 't.poster_id =' . (int) $user_id . ' AND u.user_id = t.user_id AND p.post_id = t.post_id AND tt.topic_id = p.topic_id AND ' . $visibility_sql . ' AND ' . $topic_visibility_sql,
 				'ORDER_BY'	=> 't.post_id DESC, t.user_id ASC',
 			];
 			$sql = $this->db->sql_build_query('SELECT', $sql_array);
@@ -1073,8 +1084,8 @@ class helper
 
 			$sql_array = [
 				'SELECT'	=> 't.poster_id, t.post_id, u.username, u.user_colour',
-				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p'],
-				'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND p.post_id = t.post_id AND ' . $visibility_sql,
+				'FROM'		=> [$this->thanks_table => 't', $this->users_table => 'u', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
+				'WHERE'		=> 't.user_id =' . (int) $user_id . ' AND u.user_id = t.poster_id AND p.post_id = t.post_id AND tt.topic_id = p.topic_id AND ' . $visibility_sql . ' AND ' . $topic_visibility_sql,
 				'ORDER_BY'	=> 't.post_id DESC, t.poster_id ASC',
 			];
 			$sql = $this->db->sql_build_query('SELECT', $sql_array);
@@ -1518,9 +1529,11 @@ class helper
 		$sql = 'SELECT COUNT(t.post_id) AS max_post_thanks
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' tu ON tu.user_id = t.user_id
 			INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 			WHERE ' . $this->get_visibility_sql('post', 'p.') . '
+				AND ' . $this->get_visibility_sql('topic', 'tt.') . '
 			GROUP BY t.post_id
 			ORDER BY max_post_thanks DESC';
 
@@ -1537,9 +1550,11 @@ class helper
 		$sql = 'SELECT t.poster_id AS poster_id, COUNT(*) AS tally
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 			INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 			WHERE ' . $this->get_visibility_sql('post', 'p.') . '
+				AND ' . $this->get_visibility_sql('topic', 'tt.') . '
 			GROUP BY t.poster_id
 			HAVING COUNT(*) > 0
 			ORDER BY tally DESC';
@@ -1652,6 +1667,12 @@ class helper
 
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')
 	{
+		$opposite_type = ($notification_type_name === 'gfksx.thanksforposts.notification.type.thanks_remove')
+			? 'gfksx.thanksforposts.notification.type.thanks'
+			: 'gfksx.thanksforposts.notification.type.thanks_remove';
+
+		$this->notification_manager->delete_notifications($opposite_type, (int) $notification_data['post_id']);
+
 		if ($this->notification_exists($notification_data, $notification_type_name))
 		{
 			$this->notification_manager->update_notifications($notification_type_name, $notification_data);
@@ -1692,7 +1713,7 @@ class helper
 		}
 
 		$sql_array = [
-			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_visibility, p.post_subject, p.post_username, u.username, u.user_colour, t.topic_type, t.topic_first_post_id',
+			'SELECT'	=> 'p.post_id, p.poster_id, p.topic_id, p.forum_id, p.post_visibility, p.post_subject, p.post_username, u.username, u.user_colour, t.topic_type, t.topic_poster, t.topic_first_post_id, t.topic_visibility',
 			'FROM'		=> [$this->posts_table => 'p'],
 			'LEFT_JOIN' => [
 				[

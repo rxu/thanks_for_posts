@@ -135,7 +135,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Kuva tänud profiilis',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Kui lubatud, kuvatakse täielik tänude nimekiri, sealhulgas tänude arv ja postitused, mille eest kasutajat on tänatud.',
 	'THANKS_REFRESH'					=> 'Uuenda tänude loendureid',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Siin saad tänude loendureid uuendada pärast postituste/teemade/kasutajate hulgi eemaldamist, teemade tükeldamist/ühendamist, globaalse teadaande määramist/eemaldamist, valiku „Ainult teema esimene postitus” lubamist/keelamist, postituste autorite muutmist jne. See võib võtta veidi aega.<br /><strong>Tähtis: loendurite värskendamiseks on vaja MySQL versiooni 4.1 või uuemat!<br />Tähelepanu!<br /> - Värskendamine kustutab kõik külaliste postituste tänud!<br /> - Värskendamine kustutab kõik globaalsete teadaannete tänud, kui valik „Tänud globaalsetes teadaannetes” on välja lülitatud!<br /> - Värskendamine kustutab kõik tänud kõikidele postitustele peale teema esimese postituse, kui valik „Ainult teema esimene postitus” on sisse lülitatud!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Siin saad tänude loendureid uuendada pärast postituste/teemade/kasutajate hulgi eemaldamist, teemade tükeldamist/ühendamist, globaalse teadaande määramist/eemaldamist, valiku „Ainult teema esimene postitus” lubamist/keelamist, postituste autorite muutmist jne. See võib võtta veidi aega.<br /><strong>Tähelepanu!<br /> - Värskendamine kustutab kõik külaliste postituste tänud!<br /> - Värskendamine kustutab kõik globaalsete teadaannete tänud, kui valik „Tänud globaalsetes teadaannetes” on välja lülitatud!<br /> - Värskendamine kustutab kõik tänud kõikidele postitustele peale teema esimese postituse, kui valik „Ainult teema esimene postitus” on sisse lülitatud!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Selle toimingu lõpuleviimine võib võtta mitu minutit. Kõik vigased tänukirjed kustutatakse! <br /> Toimingut ei saa tagasi võtta!',
 	'THANKS_REFRESHED_MSG'				=> 'Loendurid uuendatud',
 	'THANKS_REPUT_GRAPHIC'				=> 'Reitingu graafiline kuvamine',
@@ -172,4 +172,5 @@ $lang = array_merge($lang, [
 	'REFRESH_THANKS_CONFIRM'			=> 'Kas oled kindel, et soovid tänude loendureid värskendada?',
 	'TRUNCATE_THANKS_CONFIRM'			=> 'Kas oled kindel, et soovid tänude loendurid tühjendada?',
 	'TRUNCATE_NO_THANKS'				=> 'Toiming tühistatud',
+	'THANKS_REQUIRES_PHPBB'			=> 'Tänud vajab phpBB %1$s või uuemat.',
 ]);

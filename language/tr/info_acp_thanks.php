@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Profilde teşekkür listesi',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Etkinleştirilirse, teşekkür sayısı ve bir kullanıcının teşekkür ettiği mesajları içeren eksiksiz bir teşekkür listesi görüntülenir.',
 	'THANKS_REFRESH'					=> 'Teşekkür sayaçlarını güncelle',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Burada, gönderilerin/ konuların/ kullanıcıların toplu olarak kaldırılması, konuların bölünmesi/ birleştirilmesi, Global Duyurunun ayarlanması/ kaldırılması, "Yalnızca bu konudaki ilk yazı için" seçeneğinin etkinleştirilmesi/ devre dışı bırakılması, yayın sahiplerinin değiştirilmesi vb. işlemlerden sonra teşekkür sayaçlarını güncelleyebilirsiniz. Bu biraz zaman alabilir.<br /><strong>Önemli: Düzgün çalışabilmesi için sayaç yenileme işlevinin MySQL sürüm 4.1 veya daha yüksek sürümüne ihtiyacı var!<br />Dikkat!<br /> - Yenileme, konuk gönderileriniz için tüm teşekkürleri silecek!<br /> - Global Duyurularda Teşekkürler seçeneği KAPALI ise, yenileme Genel Duyurular için tüm teşekkürleri siler!<br /> - Yalnızca konudaki ilk yazı için seçeneği AÇIK ise, yenileme, konudaki ilk hariç tüm konumlar için tüm teşekkürleri siler!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Burada, gönderilerin/ konuların/ kullanıcıların toplu olarak kaldırılması, konuların bölünmesi/ birleştirilmesi, Global Duyurunun ayarlanması/ kaldırılması, "Yalnızca bu konudaki ilk yazı için" seçeneğinin etkinleştirilmesi/ devre dışı bırakılması, yayın sahiplerinin değiştirilmesi vb. işlemlerden sonra teşekkür sayaçlarını güncelleyebilirsiniz. Bu biraz zaman alabilir.<br /><strong>Dikkat!<br /> - Yenileme, konuk gönderileriniz için tüm teşekkürleri silecek!<br /> - Global Duyurularda Teşekkürler seçeneği KAPALI ise, yenileme Genel Duyurular için tüm teşekkürleri siler!<br /> - Yalnızca konudaki ilk yazı için seçeneği AÇIK ise, yenileme, konudaki ilk hariç tüm konumlar için tüm teşekkürleri siler!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Bu işlemin tamamlanması birkaç dakika sürebilir. Tüm yanlış teşekkürler girişleri silinecek!<br />İşlem iptal edildi!',
 	'THANKS_REFRESHED_MSG'				=> 'Sayaçlar güncellendi',
 	'THANKS_REPUT_GRAPHIC'				=> 'Derecelendirmenin grafik görüntüsü',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Değerlendirme önizlemesi',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Seçili stilin, simgenin, boyutun ve renklerin %60\'ta canlı önizlemesi.',
 	'REFRESH_THANKS'					=> 'Teşekkür sayaçlarını güncelle',
+	'THANKS_REQUIRES_PHPBB'			=> 'Teşekkürler phpBB %1$s veya daha yeni bir sürüm gerektirir.',
 ]);

@@ -92,7 +92,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Vis syntes godt om i profiler',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Hvis slået til, så vises en komplet liste af syntes godt om inclusiv antal syntes godt om og hvilke indlæg en bruger har fået syntes godt om fra.',
 	'THANKS_REFRESH'					=> 'Opdater syntes godt om tællere',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Herkan du opdatere syntes godt om tællere efter en bulk fjernelse af indlæg/emner/brugere, opdeling/sammenlægning af emner, opslag af eller fjernelse af globale meddelelser, slå muligheden til/fra for ’Kun det første indlæg i emnet’, ændre indlæg osv. Dette kan tage noget tid.<br /><strong>Vigtigt: For at det skal virke korrekt, så skal opdater tæller funktionen anvende MySQL version 4.1 eller senere!<br />Bemærk!<br /> - Opdatering vil slette alle syntes godt om for gæste indlæg!<br /> - Opdatering vil slette alle syntes godt om for globale meddelelser, hvis muligheden ’Syntes godt om i globale meddelelser’ er OFF!<br /> - Opdatering vil slette alle syntes godt om for alle indlæg undtagen det første indlæg i et emne, hvis muligheden ’Kun for det første indlæg i et emne’ er ON!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Herkan du opdatere syntes godt om tællere efter en bulk fjernelse af indlæg/emner/brugere, opdeling/sammenlægning af emner, opslag af eller fjernelse af globale meddelelser, slå muligheden til/fra for ’Kun det første indlæg i emnet’, ændre indlæg osv. Dette kan tage noget tid.<br /><strong>Bemærk!<br /> - Opdatering vil slette alle syntes godt om for gæste indlæg!<br /> - Opdatering vil slette alle syntes godt om for globale meddelelser, hvis muligheden ’Syntes godt om i globale meddelelser’ er OFF!<br /> - Opdatering vil slette alle syntes godt om for alle indlæg undtagen det første indlæg i et emne, hvis muligheden ’Kun for det første indlæg i et emne’ er ON!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Dette kan tage et par minutter at fuldføre. Alle inkorrekte poster vil blive slettet! <br /> Handlingen kan ikke fortrydes!',
 	'THANKS_REFRESHED_MSG'				=> 'Tøllere opdateret',
 	'THANKS_REPUT_GRAPHIC'				=> 'Grafisk visning af rangeringen',
@@ -174,4 +174,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Forhåndsvisning af rangering',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'En live forhåndsvisning af den valgte stil, ikon, størrelse og farver ved 60%.',
 	'REFRESH_THANKS'					=> 'Opdater tællere for syntes godt om',
+	'THANKS_REQUIRES_PHPBB'			=> 'Tak for indlæg kræver phpBB %1$s eller nyere.',
 ]);

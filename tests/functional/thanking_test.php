@@ -908,6 +908,173 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_thanks_notifications_replace_opposite_type()
+	{
+		$this->get_db();
+
+		$prefix = 'nt' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification replace topic ' . uniqid('', true), 'Notification replace body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertSame([$giver_id], array_map('intval', array_column($rows[0]['notification_data']['thankers'], 'user_id')));
+
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[0]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+
+			// Re-adding thanks must replace the removal notice and keep a fresh thanker list.
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_id], array_map('intval', array_column($rows[0]['notification_data']['thankers'], 'user_id')));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
+	public function test_delete_topic_removes_thanks_notifications()
+	{
+		$this->get_db();
+
+		$prefix = 'nd' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$this->create_registered_user($author_name);
+		$this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$topic_id = 0;
+		$post_ids = [];
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification delete topic ' . uniqid('', true), 'Notification delete body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+			$reply = $this->create_post(2, $topic_id, 'Re: Notification delete topic', 'Notification delete reply');
+			$post_ids[] = (int) $reply['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . '
+				WHERE ' . $this->db->sql_in_set('item_id', $post_ids));
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_ids[0]));
+			// Add and remove thanks on the reply to leave a removal notification.
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_ids[1]));
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_ids[1]));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_ids);
+			$types = array_column($rows, 'notification_type_name');
+			$this->assertContains('gfksx.thanksforposts.notification.type.thanks', $types);
+			$this->assertContains('gfksx.thanksforposts.notification.type.thanks_remove', $types);
+
+			$this->login();
+			$this->delete_topic($topic_id);
+			$topic_id = 0;
+
+			$this->assertCount(0, $this->get_post_notifications($post_ids));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			if (count($post_ids))
+			{
+				$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . '
+					WHERE ' . $this->db->sql_in_set('item_id', $post_ids));
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
+	private function get_thanks_action_url($topic_id, $post_id)
+	{
+		$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+		$link = $crawler->filter('a[id="lnk_thanks_post' . $post_id . '"]');
+		$this->assertCount(1, $link, 'Expected a thanks action for post ' . $post_id);
+
+		return str_replace('./', '', html_entity_decode($link->attr('href')));
+	}
+
+	private function get_post_notifications($post_ids)
+	{
+		$post_ids = (array) $post_ids;
+		$sql = 'SELECT n.user_id, n.item_id, n.notification_data, nt.notification_type_name
+			FROM ' . NOTIFICATIONS_TABLE . ' n
+			INNER JOIN ' . NOTIFICATION_TYPES_TABLE . ' nt
+				ON nt.notification_type_id = n.notification_type_id
+			WHERE ' . $this->db->sql_in_set('n.item_id', $post_ids) . '
+			ORDER BY n.item_id ASC, nt.notification_type_name ASC';
+		$result = $this->db->sql_query($sql);
+		$rows = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$row['notification_data'] = $row['notification_data'] ? unserialize($row['notification_data']) : [];
+			$rows[] = $row;
+		}
+		$this->db->sql_freeresult($result);
+
+		return $rows;
+	}
+
 	private function ensure_unthanked_post($user_id)
 	{
 		// Look for an existing post in forum 2 by another user that user1 has not thanked yet.

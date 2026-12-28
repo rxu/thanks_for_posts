@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Listar agradecimentos no perfil',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Se ativado, será exibida uma lista completa de agradecimentos, incluindo o número de agradecimentos e por quais posts o usuário foi agradecido.',
 	'THANKS_REFRESH'					=> 'Atualizar contadores de agradecimentos',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Aqui você pode atualizar os contadores de agradecimentos após uma remoção em massa de posts/tópicos/usuários, divisão/junção de tópicos, definição/remoção de anúncio global, ativação/desativação da opção ’Somente para o primeiro post do tópico’, alteração dos autores dos posts etc. Isso pode demorar algum tempo.<br /><strong>Importante: para funcionar corretamente, a função de atualização dos contadores requer MySQL 4.1 ou superior!<br />Atenção!<br /> - A atualização apagará todos os agradecimentos dos posts de visitantes!<br /> - A atualização apagará todos os agradecimentos dos anúncios globais, se a opção ’Agradecimentos em anúncios globais’ estiver DESATIVADA!<br /> - A atualização apagará todos os agradecimentos de todos os posts, exceto o primeiro post do tópico, se a opção ’Somente para o primeiro post do tópico’ estiver ATIVADA!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Aqui você pode atualizar os contadores de agradecimentos após uma remoção em massa de posts/tópicos/usuários, divisão/junção de tópicos, definição/remoção de anúncio global, ativação/desativação da opção ’Somente para o primeiro post do tópico’, alteração dos autores dos posts etc. Isso pode demorar algum tempo.<br /><strong>Atenção!<br /> - A atualização apagará todos os agradecimentos dos posts de visitantes!<br /> - A atualização apagará todos os agradecimentos dos anúncios globais, se a opção ’Agradecimentos em anúncios globais’ estiver DESATIVADA!<br /> - A atualização apagará todos os agradecimentos de todos os posts, exceto o primeiro post do tópico, se a opção ’Somente para o primeiro post do tópico’ estiver ATIVADA!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Isso pode levar alguns minutos para ser concluído. Todos os registros de agradecimentos incorretos serão excluídos! <br /> A ação não pode ser desfeita!',
 	'THANKS_REFRESHED_MSG'				=> 'Contadores atualizados',
 	'THANKS_REPUT_GRAPHIC'				=> 'Exibição gráfica da avaliação',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Pré-visualização da avaliação',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Uma pré-visualização em tempo real do estilo, ícone, tamanho e cores selecionados a 60%.',
 	'REFRESH_THANKS'					=> 'Atualizar contadores de agradecimentos',
+	'THANKS_REQUIRES_PHPBB'			=> 'Agradecimentos requer phpBB %1$s ou superior.',
 ]);

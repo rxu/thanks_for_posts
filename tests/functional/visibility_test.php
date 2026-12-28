@@ -819,6 +819,153 @@ class visibility_test extends thanksforposts_functional_test_case
 		}
 	}
 
+	public function test_approved_post_in_hidden_topic_is_hidden()
+	{
+		$this->get_db();
+
+		$prefix = 'vh' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$reader_name = $prefix . 'r';
+		$title = 'Hidden topic approved post ' . uniqid('', true);
+		$reply_subject = 'Hidden topic approved reply ' . uniqid('', true);
+
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$this->create_registered_user($reader_name);
+
+		$post_id = $topic_id = 0;
+		$saved_config = [];
+		$config_names = [
+			'thanks_list_modal',
+			'thanks_profilelist_view',
+			'thanks_top_number',
+			'topics_per_page',
+		];
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$rating_config = $this->save_rating_config();
+
+		try
+		{
+			foreach ($config_names as $config_name)
+			{
+				$saved_config[$config_name] = $this->get_config_value($config_name);
+			}
+
+			$this->set_config_value('flood_interval', 0);
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Hidden topic body');
+			$topic_id = (int) $topic['topic_id'];
+			$reply = $this->create_post(2, $topic_id, $reply_subject, 'Approved reply in hidden topic body');
+			$post_id = (int) $reply['post_id'];
+			$this->logout();
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+
+			$this->set_config_value('thanks_list_modal', 1);
+			$this->set_config_value('thanks_profilelist_view', 1);
+			$this->set_config_value('thanks_top_number', 100);
+			$this->set_config_value('topics_per_page', 100);
+			$this->enable_ratings();
+
+			foreach ([ITEM_UNAPPROVED, ITEM_DELETED] as $topic_visibility)
+			{
+				$this->db->sql_query('UPDATE ' . TOPICS_TABLE . '
+					SET topic_visibility = ' . (int) $topic_visibility . '
+					WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('UPDATE ' . POSTS_TABLE . '
+					SET post_visibility = ' . ITEM_APPROVED . '
+					WHERE post_id = ' . $post_id);
+				$this->purge_cache();
+
+				$this->login($reader_name);
+
+				$crawler = self::request('GET', 'app.php/thankslist/post/' . $post_id);
+				$this->assertContainsLang('THANKS_POST_NOT_FOUND', $crawler->filter('html')->text());
+
+				foreach ([
+					[$author_id, false, $giver_name],
+					[$giver_id, true, $author_name],
+				] as [$profile_id, $give, $hidden_name])
+				{
+					$data = $this->request_profile_data($profile_id, $give);
+					$this->assertSame(0, (int) $data['total']);
+					$this->assertStringNotContainsString($hidden_name, $data['html']);
+				}
+
+				foreach ([
+					[$author_id, false],
+					[$giver_id, true],
+				] as [$profile_id, $give])
+				{
+					$crawler = self::request('GET', 'app.php/thankslist/givens/' . $profile_id . '/' . ($give ? 'true' : 'false'));
+					$this->assertSame(0, $crawler->filter('div[class*="search post"]')->count());
+				}
+
+				$crawler = self::request('GET', 'app.php/toplist?mode=post');
+				$toplist_html = $crawler->filter('html')->text();
+				$this->assertStringNotContainsString($reply_subject, $toplist_html);
+				$this->assertStringNotContainsString($title, $toplist_html);
+
+				$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $author_id);
+				$this->assertCount(0, $crawler->filter('dd.thanks-profile-stats'));
+
+				$crawler = self::request('GET', 'index.php');
+				$toplist_text = $crawler->filter('.stat-block.thanks-list')->count()
+					? $crawler->filter('.stat-block.thanks-list')->text()
+					: '';
+				$this->assertStringNotContainsString($author_name, $toplist_text);
+
+				$this->set_config_value('thanks_list_modal', 0);
+				$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $author_id);
+				$this->assertCount(0, $crawler->filter('#show_thanked'));
+				$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_id);
+				$this->assertCount(0, $crawler->filter('#show_thanks'));
+				$this->set_config_value('thanks_list_modal', 1);
+
+				// Moderators with m_approve still see the content according to phpBB visibility rules.
+				$this->logout();
+				$this->login();
+
+				$crawler = self::request('GET', 'app.php/thankslist/post/' . $post_id);
+				$post_html = $crawler->filter('html')->text();
+				$this->assertNotContainsLang('THANKS_POST_NOT_FOUND', $post_html);
+				$this->assertStringContainsString($reply_subject, $post_html);
+
+				$data = $this->request_profile_data($author_id, false);
+				$this->assertSame(1, (int) $data['total']);
+				$this->assertStringContainsString($giver_name, $data['html']);
+
+				$crawler = self::request('GET', 'app.php/toplist?mode=post');
+				$this->assertStringContainsString($reply_subject, $crawler->filter('html')->text());
+
+				$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $author_id);
+				$this->assertCount(1, $crawler->filter('dd.thanks-profile-stats'));
+
+				$this->logout();
+			}
+		}
+		finally
+		{
+			foreach ($saved_config as $config_name => $config_value)
+			{
+				$this->set_config_value($config_name, $config_value);
+			}
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->restore_rating_config($rating_config);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
 	private function assertVisibleThanksSurfaces($author_id, $author_name, $giver_id, $giver_name, $topic_id, $title, $visible, $topic_visible = true)
 	{
 		$author_data = $this->request_profile_data($author_id, false);

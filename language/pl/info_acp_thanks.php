@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Lista podziękowań w profilu',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Jeśli włączone, podczas przeglądania profilu będzie wyświetlana pełna lista podziękowań, łącznie z liczbą podziękowań i postami, za które użytkownik otrzymał podziękowania.',
 	'THANKS_REFRESH'					=> 'Zaktualizuj liczniki podziękowań',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Tutaj możesz zaktualizować liczniki podziękowań po masowym usuwaniu postów, tematów lub użytkowników, dzieleniu lub scalaniu tematów, ustawianiu lub usuwaniu Ogłoszenia globalnego, włączaniu lub wyłączaniu opcji „Tylko pierwszy post w temacie”, zmianie właścicieli postów itp. Może to chwilę potrwać.<br /><strong>Ważne: aby działało poprawnie, funkcja odświeżania liczników wymaga MySQL w wersji 4.1 lub nowszej!<br />Uwaga!<br /> - Odświeżanie usunie wszystkie podziękowania za posty gości!<br /> - Odświeżanie usunie wszystkie podziękowania za Ogłoszenia globalne, jeśli opcja „Podziękowania w ogłoszeniach globalnych” jest wyłączona!<br /> - Odświeżanie usunie wszystkie podziękowania za wszystkie posty poza pierwszym postem w temacie, jeśli opcja „Tylko pierwszy post w temacie” jest włączona!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Tutaj możesz zaktualizować liczniki podziękowań po masowym usuwaniu postów, tematów lub użytkowników, dzieleniu lub scalaniu tematów, ustawianiu lub usuwaniu Ogłoszenia globalnego, włączaniu lub wyłączaniu opcji „Tylko pierwszy post w temacie”, zmianie właścicieli postów itp. Może to chwilę potrwać.<br /><strong>Uwaga!<br /> - Odświeżanie usunie wszystkie podziękowania za posty gości!<br /> - Odświeżanie usunie wszystkie podziękowania za Ogłoszenia globalne, jeśli opcja „Podziękowania w ogłoszeniach globalnych” jest wyłączona!<br /> - Odświeżanie usunie wszystkie podziękowania za wszystkie posty poza pierwszym postem w temacie, jeśli opcja „Tylko pierwszy post w temacie” jest włączona!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'To może potrwać kilka minut. Wszystkie nieprawidłowe wpisy podziękowań zostaną usunięte! <br /> Ta operacja jest nieodwracalna!',
 	'THANKS_REFRESHED_MSG'				=> 'Liczniki zaktualizowane',
 	'THANKS_REPUT_GRAPHIC'				=> 'Graficzne wyświetlanie oceny',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Podgląd oceny',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Podgląd na żywo wybranego stylu, ikony, rozmiaru i kolorów przy 60%.',
 	'REFRESH_THANKS'					=> 'Zaktualizuj liczniki podziękowań',
+	'THANKS_REQUIRES_PHPBB'			=> 'Podziękowania wymagają phpBB %1$s lub nowszej.',
 ]);

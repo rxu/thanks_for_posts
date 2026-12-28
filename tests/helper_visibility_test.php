@@ -86,6 +86,8 @@ class helper_visibility_test extends thanksforposts_test_case
 			'forum_id'			=> 7,
 			'poster_id'			=> 2,
 			'post_visibility'	=> 1,
+			'topic_poster'		=> 2,
+			'topic_visibility'	=> 1,
 		];
 
 		$this->assertFalse($helper->can_view_post($post));
@@ -93,13 +95,14 @@ class helper_visibility_test extends thanksforposts_test_case
 
 	public function test_can_view_post_delegates_visibility_check()
 	{
+		$calls = [];
 		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
-		$content_visibility->expects($this->once())
+		$content_visibility->expects($this->exactly(2))
 			->method('is_visible')
-			->with('post', 5, $this->callback(function ($post) {
-				return isset($post['post_visibility']) && (int) $post['post_visibility'] === 1;
-			}))
-			->willReturn(true);
+			->willReturnCallback(function ($mode, $forum_id, $post) use (&$calls) {
+				$calls[] = [$mode, $forum_id, (int) $post['post_visibility'], (int) $post['topic_visibility']];
+				return true;
+			});
 
 		$helper = $this->create_helper();
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
@@ -109,9 +112,39 @@ class helper_visibility_test extends thanksforposts_test_case
 			'forum_id'			=> 5,
 			'poster_id'			=> 2,
 			'post_visibility'	=> 1,
+			'topic_poster'		=> 2,
+			'topic_visibility'	=> 1,
 		];
 
 		$this->assertTrue($helper->can_view_post($post));
+		$this->assertSame([
+			['post', 5, 1, 1],
+			['topic', 5, 1, 1],
+		], $calls);
+	}
+
+	public function test_can_view_post_rejects_hidden_topic()
+	{
+		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
+		$content_visibility->expects($this->exactly(2))
+			->method('is_visible')
+			->willReturnCallback(function ($mode) {
+				return $mode === 'post';
+			});
+
+		$helper = $this->create_helper();
+		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
+		$this->set_helper_property($helper, 'excluded_forum_ids', []);
+
+		$post = [
+			'forum_id'			=> 5,
+			'poster_id'			=> 2,
+			'post_visibility'	=> 1,
+			'topic_poster'		=> 2,
+			'topic_visibility'	=> 0,
+		];
+
+		$this->assertFalse($helper->can_view_post($post));
 	}
 
 	public function test_can_view_post_rejects_incomplete_data()
@@ -125,6 +158,12 @@ class helper_visibility_test extends thanksforposts_test_case
 
 		$this->assertFalse($helper->can_view_post([]));
 		$this->assertFalse($helper->can_view_post(['forum_id' => 5, 'poster_id' => 2]));
+		$this->assertFalse($helper->can_view_post([
+			'forum_id'			=> 5,
+			'poster_id'			=> 2,
+			'post_visibility'	=> 1,
+			'topic_poster'		=> 2,
+		]));
 	}
 
 	public function test_visibility_sql_uses_excluded_forums_and_alias()

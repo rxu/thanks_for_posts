@@ -89,7 +89,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Lista zahvala u profilu',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Ako je omogućeno, biti će prikazana potpuna lista zahvala uključujući broj zahvala i koji su postovi i korisnici bili pohvaljeni.',
 	'THANKS_REFRESH'					=> 'Ažuriraj brojače zahvala',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Ovdje možeš ažurirati brojače zahvala nakon masovnog uklanjanja postova/tema/korisnika, razdvajanja/spajanja tema, postavljanja/uklanjanja globalnih obavijesti, omogućavanja/onemogućavanja opcije "Samo na prvom postu u temi", promjene autora postova itd. Izvršavanje ovoga može potrajati neko vrijeme.<br /><strong>Važno: Kako bi se ispravno izvršilo, funkcija ažuriranja brojača treba mySQL 4.1 ili više!<br />Pažnja!<br /> - Ažuriranje će obrisati sve zahvale na postovima gostiju!<br /> - Ažuriranje će obrisati sve zahvale na globalnim obavijestima ako je opcija `Zahvale u globalnim obavijestima` postavljena na OFF!<br /> - Ažuriranje će obrisati sve zahvale na svim pozicijama osim u prvom postu teme ako je opcija `Samo u prvom postu u temi` podešena na ON!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Ovdje možeš ažurirati brojače zahvala nakon masovnog uklanjanja postova/tema/korisnika, razdvajanja/spajanja tema, postavljanja/uklanjanja globalnih obavijesti, omogućavanja/onemogućavanja opcije "Samo na prvom postu u temi", promjene autora postova itd. Izvršavanje ovoga može potrajati neko vrijeme.<br /><strong>Pažnja!<br /> - Ažuriranje će obrisati sve zahvale na postovima gostiju!<br /> - Ažuriranje će obrisati sve zahvale na globalnim obavijestima ako je opcija `Zahvale u globalnim obavijestima` postavljena na OFF!<br /> - Ažuriranje će obrisati sve zahvale na svim pozicijama osim u prvom postu teme ako je opcija `Samo u prvom postu u temi` podešena na ON!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Izvršavanje će potrajati nekoliko minuta. Sve neispravne zahvale biti će obrisane! <br /> Ova akcija se ne može poništiti!',
 	'THANKS_REFRESHED_MSG'				=> 'Brojači su ažurirani',
 	'THANKS_REPUT_GRAPHIC'				=> 'Grafički prikaz ocjena',
@@ -171,4 +171,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Pretpregled ocjene',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Pretpregled odabranog stila, ikone, veličine i boja uživo pri 60 %.',
 	'REFRESH_THANKS'					=> 'Ažuriraj brojače zahvala',
+	'THANKS_REQUIRES_PHPBB'			=> 'Zahvale zahtijeva phpBB %1$s ili noviji.',
 ]);

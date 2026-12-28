@@ -173,7 +173,7 @@ class thankslist
 		$forum_id = (int) $post['forum_id'];
 
 		$per_page = max(1, (int) $this->config['thanks_modal_per_page']);
-		$start = max(0, $this->request->variable('start', 0));
+		$start = $this->request->variable('start', 0);
 
 		$sql = 'SELECT COUNT(*) AS total_thanks
 			FROM ' . $this->thanks_table . ' t
@@ -184,7 +184,7 @@ class thankslist
 		$total = (int) $this->db->sql_fetchfield('total_thanks');
 		$this->db->sql_freeresult($result);
 
-		$start = min($start, $total);
+		$start = $this->pagination->validate_start($start, $per_page, $total);
 
 		$sql = 'SELECT t.user_id, t.thanks_time
 			FROM ' . $this->thanks_table . ' t
@@ -326,29 +326,34 @@ class thankslist
 		$listed_field = $give ? 'poster_id' : 'user_id';
 		$owner_field = $give ? 'user_id' : 'poster_id';
 		$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
+		$topic_visibility_sql = $this->helper->get_visibility_sql('topic', 'tt.');
 
 		$per_page = max(1, (int) $this->config['thanks_modal_per_page']);
-		$start = max(0, $this->request->variable('start', 0));
+		$start = $this->request->variable('start', 0);
 
 		$sql = 'SELECT COUNT(*) AS total_thanks
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
 			WHERE t.' . $owner_field . ' = ' . $user_id . '
-				AND ' . $visibility_sql;
+				AND ' . $visibility_sql . '
+				AND ' . $topic_visibility_sql;
 		$result = $this->db->sql_query($sql);
 		$total = (int) $this->db->sql_fetchfield('total_thanks');
 		$this->db->sql_freeresult($result);
 
-		$start = min($start, $total);
+		$start = $this->pagination->validate_start($start, $per_page, $total);
 
 		$sql = 'SELECT t.' . $listed_field . ' AS listed_id, t.post_id, t.thanks_time
 			FROM ' . $this->thanks_table . ' t
 			INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+			INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 			INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.' . $listed_field . '
 			WHERE t.' . $owner_field . ' = ' . $user_id . '
 				AND ' . $visibility_sql . '
-			ORDER BY t.thanks_time DESC, t.post_id DESC';
+				AND ' . $topic_visibility_sql . '
+			ORDER BY t.thanks_time DESC, t.post_id DESC, t.' . $listed_field . ' ASC';
 		$result = $this->db->sql_query_limit($sql, $per_page, $start);
 
 		$user_ids = $thanks_users = [];
@@ -479,6 +484,7 @@ class thankslist
 				$page_title = $this->language->lang('SEARCH');
 				$template_html = '@gfksx_thanksforposts/thanks_results.html';
 				$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
+				$topic_visibility_sql = $this->helper->get_visibility_sql('topic', 'tt.');
 
 				switch ($give)
 				{
@@ -488,10 +494,12 @@ class thankslist
 						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
 							FROM ' . $this->thanks_table . ' t
 							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 							INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 							INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 							WHERE t.user_id = ' . (int) $author_id . '
-								AND ' . $visibility_sql;
+								AND ' . $visibility_sql . '
+								AND ' . $topic_visibility_sql;
 						$where = 'user_id';
 					break;
 
@@ -502,10 +510,12 @@ class thankslist
 						$sql = 'SELECT COUNT(DISTINCT t.post_id) AS total_match_count
 							FROM ' . $this->thanks_table . ' t
 							INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+							INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 							INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 							INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 							WHERE t.poster_id = ' . (int) $author_id . '
-								AND ' . $visibility_sql;
+								AND ' . $visibility_sql . '
+								AND ' . $topic_visibility_sql;
 						$where = 'poster_id';
 					break;
 				}
@@ -520,9 +530,11 @@ class thankslist
 					$total_match_count = (int) $row['total_match_count'];
 					$this->db->sql_freeresult($result);
 
+					$start = $this->pagination->validate_start($start, $per_page, $total_match_count);
+
 					$sql_array = [
 						'SELECT'	=> 'u.username, u.user_colour, p.poster_id, p.post_id, p.topic_id, p.forum_id, p.post_time, p.post_subject, p.post_username, p.bbcode_bitfield, p.bbcode_uid, p.post_attachment, p.enable_bbcode, p.enable_smilies, p.enable_magic_url',
-						'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p'],
+						'FROM'		=> [$this->thanks_table => 't', $this->posts_table => 'p', TOPICS_TABLE => 'tt'],
 						'LEFT_JOIN' => [
 							[
 								'FROM'	=> [$this->users_table => 'u'],
@@ -533,8 +545,8 @@ class thankslist
 								'ON'	=> 't.user_id = ut.user_id',
 							],
 						],
-						'WHERE'		=> 't.post_id = p.post_id AND t.' . $where . ' = ' . (int) $author_id . '
-							AND u.user_id = t.poster_id AND ut.user_id = t.user_id AND ' . $visibility_sql,
+						'WHERE'		=> 't.post_id = p.post_id AND tt.topic_id = p.topic_id AND t.' . $where . ' = ' . (int) $author_id . '
+							AND u.user_id = t.poster_id AND ut.user_id = t.user_id AND ' . $visibility_sql . ' AND ' . $topic_visibility_sql,
 						'ORDER_BY'	=> 'p.post_time DESC, p.post_id DESC',
 					];
 					$sql = $this->db->sql_build_query('SELECT_DISTINCT', $sql_array);
@@ -649,22 +661,27 @@ class thankslist
 				$page_title = $this->language->lang('THANKS_USER');
 				$template_html = 'thankslist_body.html';
 				$visibility_sql = $this->helper->get_visibility_sql('post', 'p.');
+				$topic_visibility_sql = $this->helper->get_visibility_sql('topic', 'tt.');
 
 				$sql = 'SELECT COUNT(*) AS total_users
 					FROM (
 						SELECT t.poster_id AS user_id
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
+							AND ' . $topic_visibility_sql . '
 						UNION
 						SELECT t.user_id
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
+							AND ' . $topic_visibility_sql . '
 					) thanks_users';
 				$result = $this->db->sql_query($sql);
 				$total_users = (int) $this->db->sql_fetchfield('total_users') ?: 0;
@@ -705,17 +722,21 @@ class thankslist
 						SELECT t.poster_id AS user_id, COUNT(*) AS received_count, 0 AS given_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
+							AND ' . $topic_visibility_sql . '
 						GROUP BY t.poster_id
 						UNION ALL
 						SELECT t.user_id, 0 AS received_count, COUNT(*) AS given_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 						INNER JOIN ' . $this->users_table . ' up ON up.user_id = t.poster_id
 						INNER JOIN ' . $this->users_table . ' ut ON ut.user_id = t.user_id
 						WHERE ' . $visibility_sql . '
+							AND ' . $topic_visibility_sql . '
 						GROUP BY t.user_id
 					) thanks_tally_data
 					GROUP BY user_id

@@ -166,6 +166,11 @@ class listener implements EventSubscriberInterface
 	{
 		$post_ids = $event['post_ids'];
 		$this->helper->delete_post_thanks($post_ids);
+
+		$delete_notifications_types = $event['delete_notifications_types'];
+		$delete_notifications_types[] = 'gfksx.thanksforposts.notification.type.thanks';
+		$delete_notifications_types[] = 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$event['delete_notifications_types'] = array_values(array_unique($delete_notifications_types));
 	}
 
 	public function move_topics_before_query($event)

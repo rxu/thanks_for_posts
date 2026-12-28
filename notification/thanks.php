@@ -248,11 +248,11 @@ class thanks extends \phpbb\notification\type\base
 		$username = $this->user_loader->get_username($this->get_data('poster_id'), 'username');
 
 		return [
-				'THANKS_SUBG'	=> htmlspecialchars_decode($this->language->lang('THANKS_PM_SUBJECT_' . $this->get_data('lang_act'))),
-				'USERNAME'		=> htmlspecialchars_decode($this->user->data['username']),
-				'POST_SUBJECT'	=> htmlspecialchars_decode(censor_text($this->get_data('post_subject'))),
-				'POST_THANKS'	=> htmlspecialchars_decode($this->language->lang('THANKS_PM_MES_' . $this->get_data('lang_act'))),
-				'POSTER_NAME'	=> htmlspecialchars_decode($username),
+				'THANKS_SUBG'	=> html_entity_decode($this->language->lang('THANKS_PM_SUBJECT_' . $this->get_data('lang_act')), ENT_COMPAT, 'UTF-8'),
+				'USERNAME'		=> html_entity_decode($this->user->data['username'], ENT_COMPAT, 'UTF-8'),
+				'POST_SUBJECT'	=> html_entity_decode(censor_text($this->get_data('post_subject')), ENT_COMPAT, 'UTF-8'),
+				'POST_THANKS'	=> html_entity_decode($this->language->lang('THANKS_PM_MES_' . $this->get_data('lang_act')), ENT_COMPAT, 'UTF-8'),
+				'POSTER_NAME'	=> html_entity_decode($username, ENT_COMPAT, 'UTF-8'),
 				'U_POST_THANKS'	=> generate_board_url() . '/viewtopic.' . $this->php_ext . "?p={$this->item_id}#p{$this->item_id}",
 		];
 	}

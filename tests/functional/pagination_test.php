@@ -218,6 +218,19 @@ class pagination_test extends thanksforposts_functional_test_case
 
 			$this->assertSame($expected_subjects, $actual_subjects);
 			$this->assertCount(count($expected_subjects), array_unique($actual_subjects));
+
+			// Out-of-range starts are clamped to the last page with results.
+			foreach (['6', '7', '999', '-5'] as $start)
+			{
+				$crawler = self::request('GET', 'app.php/thankslist/givens/' . $giver_id . '/true?' . http_build_query([
+					'start'	=> $start,
+				]));
+				$html = $crawler->filter('h2')->text();
+				$this->assertStringContainsString('Search found 7 matches', $html);
+				$page_subjects = $this->get_givens_subjects($crawler);
+				$expected_page = ($start === '-5') ? array_slice($expected_subjects, 0, 3) : array_slice($expected_subjects, 6, 1);
+				$this->assertSame($expected_page, $page_subjects);
+			}
 		}
 		finally
 		{
@@ -230,6 +243,179 @@ class pagination_test extends thanksforposts_functional_test_case
 			{
 				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . (int) $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
+	public function test_modal_lists_validate_start_and_tie_order()
+	{
+		$this->get_db();
+
+		$old_per_page = $this->get_config_value('thanks_modal_per_page');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$prefix = 'pm' . substr(uniqid(), -5);
+		$author_name = $prefix . 'a';
+		$author_id = $this->create_registered_user($author_name, true);
+		$giver_ids = [];
+		$giver_names = [];
+		for ($i = 0; $i < 4; $i++)
+		{
+			$giver_names[] = $prefix . 'g' . $i;
+			$giver_ids[] = $this->create_registered_user($giver_names[$i]);
+		}
+		$topic_id = $post_id = 0;
+		$time = 1700001234;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('thanks_modal_per_page', 2);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $prefix . ' modal start topic', 'Modal start body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			foreach ($giver_ids as $giver_id)
+			{
+				$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+			}
+			$this->db->sql_query('UPDATE phpbb_thanks
+				SET thanks_time = ' . $time . '
+				WHERE post_id = ' . $post_id);
+			$this->purge_cache();
+
+			$this->login($author_name);
+
+			foreach (['4', '999', '-5'] as $start)
+			{
+				$crawler = self::request('GET', 'app.php/thankslist/post/' . $post_id . '?' . http_build_query([
+					'start'	=> $start,
+				]));
+				$this->assertCount(2, $crawler->filter('.thanks-modal-user'), 'Post list start ' . $start);
+			}
+
+			foreach (['4', '999', '-5'] as $start)
+			{
+				$crawler = self::request('GET', 'app.php/thankslist/profile/' . $author_id . '/false?' . http_build_query([
+					'start'	=> $start,
+				]));
+				$this->assertCount(2, $crawler->filter('.thanks-modal-user'), 'Profile list start ' . $start);
+			}
+
+			$actual_names = [];
+			foreach ([0, 2] as $start)
+			{
+				$crawler = self::request('GET', 'app.php/thankslist/profile/' . $author_id . '/false?' . http_build_query([
+					'start'	=> $start,
+				]));
+				$names = $crawler->filter('.thanks-modal-username')->each(function ($node) {
+					return trim($node->text());
+				});
+				$actual_names = array_merge($actual_names, $names);
+			}
+			$this->assertSame($giver_names, $actual_names);
+		}
+		finally
+		{
+			$this->set_config_value('thanks_modal_per_page', $old_per_page);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
+		}
+	}
+
+	public function test_toplist_validate_start()
+	{
+		$this->get_db();
+
+		$old_topics_per_page = $this->get_config_value('topics_per_page');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$rating_config = [];
+		foreach (['thanks_post_reput_view', 'thanks_topic_reput_view', 'thanks_forum_reput_view'] as $name)
+		{
+			$rating_config[$name] = $this->get_config_value($name);
+		}
+		$prefix = 'pt' . substr(uniqid(), -5);
+		$giver_name = $prefix . 'g';
+		$giver_id = $this->create_registered_user($giver_name);
+		$topic_id = 0;
+		$post_ids = [];
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('topics_per_page', 2);
+			foreach (array_keys($rating_config) as $name)
+			{
+				$this->set_config_value($name, 1);
+			}
+
+			$this->login();
+			$admin_id = $this->get_user_id('admin');
+			$topic = $this->create_topic(2, $prefix . ' toplist start topic', 'Toplist start body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_ids[] = (int) $topic['post_id'];
+			for ($i = 1; $i <= 2; $i++)
+			{
+				$post = $this->create_post(2, $topic_id, $prefix . ' toplist post ' . $i, 'Toplist post body ' . $i);
+				$post_ids[] = (int) $post['post_id'];
+			}
+			foreach ($post_ids as $post_id)
+			{
+				$this->insert_thanks($post_id, $topic_id, 2, $admin_id, $giver_id);
+			}
+			$this->purge_cache();
+
+			foreach (['post', 'topic'] as $mode)
+			{
+				$first_page = self::request('GET', 'app.php/toplist?mode=' . $mode);
+				$first_count = $first_page->filter('li.row')->count();
+
+				$crawler = self::request('GET', 'app.php/toplist?mode=' . $mode . '&start=999');
+				$html = $crawler->filter('html')->text();
+				$this->assertNotContainsLang('RATING_VIEW_TOPLIST_NO', $html);
+				$last_count = $crawler->filter('li.row')->count();
+				$this->assertGreaterThan(0, $last_count);
+				$this->assertLessThanOrEqual(2, $last_count);
+
+				$crawler = self::request('GET', 'app.php/toplist?mode=' . $mode . '&start=-5');
+				$html = $crawler->filter('html')->text();
+				$this->assertNotContainsLang('RATING_VIEW_TOPLIST_NO', $html);
+				$this->assertCount($first_count, $crawler->filter('li.row'));
+			}
+
+			$crawler = self::request('GET', 'app.php/toplist?start=999');
+			$html = $crawler->filter('html')->text();
+			$this->assertNotContainsLang('RATING_VIEW_TOPLIST_NO', $html);
+			$this->assertGreaterThan(0, $crawler->filter('li.row')->count());
+		}
+		finally
+		{
+			$this->set_config_value('topics_per_page', $old_topics_per_page);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			foreach ($rating_config as $name => $value)
+			{
+				$this->set_config_value($name, $value);
+			}
+			if (count($post_ids))
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE ' . $this->db->sql_in_set('post_id', $post_ids));
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
 			}
 			$this->purge_cache();
 		}

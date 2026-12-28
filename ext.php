@@ -28,6 +28,26 @@ namespace gfksx\thanksforposts;
 class ext extends \phpbb\extension\base
 {
 	/**
+	 * Check whether the extension can be enabled.
+	 *
+	 * @return bool|array True if enableable, otherwise a list of error messages
+	 */
+	public function is_enableable()
+	{
+		$is_enableable = phpbb_version_compare(PHPBB_VERSION, '3.3.11', '>=');
+
+		if (!$is_enableable)
+		{
+			$language = $this->container->get('language');
+			$language->add_lang('info_acp_thanks', 'gfksx/thanksforposts');
+
+			return [$language->lang('THANKS_REQUIRES_PHPBB', '3.3.11')];
+		}
+
+		return true;
+	}
+
+	/**
 	 * Overwrite enable_step to enable notifications
 	 * before any included migrations are installed.
 	 *

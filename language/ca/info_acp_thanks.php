@@ -91,7 +91,7 @@ $lang = array_merge($lang, [
 	'THANKS_PROFILELIST_VIEW'			=> 'Mostra els agraïments en el perfil',
 	'THANKS_PROFILELIST_VIEW_EXPLAIN'	=> 'Si s\'activa, es mostrarà una llista completa dels agraïments, incloent el nombre de gràcies i en quins missatges un usuari ha rebut gràcies.',
 	'THANKS_REFRESH'					=> 'Actualitza comptadors d\'agraïments',
-	'THANKS_REFRESH_EXPLAIN'			=> 'Aquí pots actualitzar els comptadors d\'agraïments després d\'esborrar molts de missatges, temes o usuaris, separar o juntar temes, establir o llevar Anuncis Globals, (des)activar l\'opció "Només per al primer missatge en un tema", canviar l\'autor de missatges, etc. Això pot portar algun temps.<br /><strong>Important: Perque funcioni correctament, aquesta funció necessita MySQL 4.1 o superior!<br />Atenció!<br /> - L\'actualització esborrarà tots els agraïments pels missatges de convidats!<br /> - L\'actualització esborrarà els agraïments dels Anuncis Globals, si l\'opció "Gràcies en Anuncis Globals" està desactivada!<br /> - L\'actualitzció esborrarà tots els agraïments per a totes les posicions excepte la primera en el tema si l\'opció "Només per al primer missatge en un tema" està activada!</strong>',
+	'THANKS_REFRESH_EXPLAIN'			=> 'Aquí pots actualitzar els comptadors d\'agraïments després d\'esborrar molts de missatges, temes o usuaris, separar o juntar temes, establir o llevar Anuncis Globals, (des)activar l\'opció "Només per al primer missatge en un tema", canviar l\'autor de missatges, etc. Això pot portar algun temps.<br /><strong>Atenció!<br /> - L\'actualització esborrarà tots els agraïments pels missatges de convidats!<br /> - L\'actualització esborrarà els agraïments dels Anuncis Globals, si l\'opció "Gràcies en Anuncis Globals" està desactivada!<br /> - L\'actualitzció esborrarà tots els agraïments per a totes les posicions excepte la primera en el tema si l\'opció "Només per al primer missatge en un tema" està activada!</strong>',
 	'THANKS_REFRESH_MSG'				=> 'Això pot trigar uns minuts a completar-se. Tots els agraïments incorrectes s\'esborraran! <br /> Això és irreversible!',
 	'THANKS_REFRESHED_MSG'				=> 'Comptadors actualitzats',
 	'THANKS_REPUT_GRAPHIC'				=> 'Mostra la qualificació gràficament',
@@ -173,4 +173,5 @@ $lang = array_merge($lang, [
 	'THANKS_REPUT_PREVIEW'				=> 'Previsualització de la valoració',
 	'THANKS_REPUT_PREVIEW_EXPLAIN'		=> 'Una previsualització en directe de l\'estil, la icona, la mida i els colors seleccionats al 60%.',
 	'REFRESH_THANKS'					=> 'Actualitza els comptadors d\'agraïments',
+	'THANKS_REQUIRES_PHPBB'			=> 'Agraïments requereix phpBB %1$s o superior.',
 ]);

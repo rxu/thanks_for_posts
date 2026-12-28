@@ -164,9 +164,11 @@ class toplist
 					$sql = 'SELECT COUNT(DISTINCT p.post_id) AS total_post_count
 						FROM ' . $this->thanks_table . ' t
 						INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+						INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 						INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
 						INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
-						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.');
+						WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+							AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.');
 					$result = $this->db->sql_query($sql);
 					$total_match_count = (int) $this->db->sql_fetchfield('total_post_count');
 					$this->db->sql_freeresult($result);
@@ -220,20 +222,29 @@ class toplist
 				break;
 		}
 
-		$page_title = $this->language->lang('REPUT_TOPLIST', $total_match_count);
+		$per_page = max(1, ($full_post_rating || $full_topic_rating || $full_forum_rating)
+			? (int) $this->config['topics_per_page']
+			: (int) $this->config['thanks_number_row_reput']);
+		$start = $this->pagination->validate_start($start, $per_page, $total_match_count);
+
+		$page_title = ($full_post_rating || $full_topic_rating || $full_forum_rating)
+			? $this->language->lang('REPUT_TOPLIST', $total_match_count)
+			: $this->language->lang('TOPLIST');
 
 		// Post rating
 		if (!$full_forum_rating && !$full_topic_rating && $this->config['thanks_post_reput_view'])
 		{
 			$end = ($full_post_rating) ?  $this->config['topics_per_page'] : $this->config['thanks_number_row_reput'];
 
-			// Aggregate thanks per post over existing, visible posts.
+			// Aggregate thanks per post over existing, visible posts and topics.
 			$sql = 'SELECT t.post_id, COUNT(*) AS post_thanks
 				FROM ' . $this->thanks_table . ' t
 				INNER JOIN ' . $this->posts_table . ' p ON p.post_id = t.post_id
+				INNER JOIN ' . TOPICS_TABLE . ' tt ON tt.topic_id = p.topic_id
 				INNER JOIN ' . $this->users_table . ' u ON u.user_id = t.user_id
 				INNER JOIN ' . $this->users_table . ' pu ON pu.user_id = t.poster_id
 				WHERE ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+					AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.') . '
 				GROUP BY t.post_id
 				ORDER BY post_thanks DESC, t.post_id ASC';
 			$result = $this->db->sql_query_limit($sql, $end, $start);
@@ -259,8 +270,11 @@ class toplist
 				$posts_data_sql = [
 					'SELECT'	=> 'p.post_id, p.post_subject, p.post_time, p.poster_id, p.post_username,
 						p.forum_id, p.post_text, p.bbcode_uid, p.bbcode_bitfield',
-					'FROM'		=> [$this->posts_table => 'p'],
-					'WHERE'		=> $this->db->sql_in_set('p.post_id', array_keys($rowset)),
+					'FROM'		=> [$this->posts_table => 'p', TOPICS_TABLE => 'tt'],
+					'WHERE'		=> 'tt.topic_id = p.topic_id
+						AND ' . $this->db->sql_in_set('p.post_id', array_keys($rowset)) . '
+						AND ' . $this->gfksx_helper->get_visibility_sql('post', 'p.') . '
+						AND ' . $this->gfksx_helper->get_visibility_sql('topic', 'tt.'),
 				];
 				$sql = $this->db->sql_build_query('SELECT',$posts_data_sql);
 				$result = $this->db->sql_query($sql);
@@ -483,12 +497,12 @@ class toplist
 			trigger_error('RATING_VIEW_TOPLIST_NO');
 		}
 
-		$this->pagination->generate_template_pagination($pagination_url, 'pagination', 'start', $total_match_count, (int) $this->config['topics_per_page'], $start);
+		$this->pagination->generate_template_pagination($pagination_url, 'pagination', 'start', $total_match_count, $per_page, $start);
 
 		// Output the page
 		$u_toplist = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller');
 		$this->template->assign_vars([
-			'PAGE_NUMBER'				=> $this->pagination->on_page($total_match_count, (int) $this->config['topics_per_page'], $start),
+			'PAGE_NUMBER'				=> $this->pagination->on_page($total_match_count, $per_page, $start),
 			'PAGE_TITLE'				=> $page_title,
 			'PHPBB_VERSION'				=> phpbb_version_compare(PHPBB_VERSION, '3.2.0', '>=') ? '3.2' : '3.1',
 			'S_THANKS_FORUM_REPUT_VIEW' => (bool) $this->config['thanks_forum_reput_view'],
