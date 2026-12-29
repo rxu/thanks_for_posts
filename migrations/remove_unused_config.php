@@ -31,4 +31,11 @@ class remove_unused_config extends \phpbb\db\migration\migration
 			['config.remove', ['thanks_global_announce']],
 		];
 	}
+
+	public function revert_data()
+	{
+		return [
+			['config.update', ['thanks_global_announce', 1]],
+		];
+	}
 }

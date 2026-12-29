@@ -32,12 +32,4 @@ class add_thanks_modal extends \phpbb\db\migration\migration
 			['config.add', ['thanks_modal_per_page', 30]],
 		];
 	}
-
-	public function revert_data()
-	{
-		return [
-			['config.remove', ['thanks_list_modal']],
-			['config.remove', ['thanks_modal_per_page']],
-		];
-	}
 }

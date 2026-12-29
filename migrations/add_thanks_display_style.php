@@ -30,11 +30,4 @@ class add_thanks_display_style extends \phpbb\db\migration\migration
 			['config.add', ['thanks_display_style', 'pill']],
 		];
 	}
-
-	public function revert_data()
-	{
-		return [
-			['config.remove', ['thanks_display_style']],
-		];
-	}
 }

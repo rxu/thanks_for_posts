@@ -146,6 +146,21 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->insert_thanks((int) $reply['post_id'], $source_topic_id, 2, $author_id, $giver_id);
 
+			$thanks_type_ids = $this->get_thanks_notification_type_ids();
+			foreach ($thanks_type_ids as $type_id)
+			{
+				$this->db->sql_query('INSERT INTO ' . NOTIFICATIONS_TABLE . ' ' . $this->db->sql_build_array('INSERT', [
+					'notification_type_id'	=> $type_id,
+					'item_id'				=> (int) $reply['post_id'],
+					'item_parent_id'		=> $source_topic_id,
+					'user_id'				=> $author_id,
+					'notification_time'		=> time(),
+					'notification_read'		=> 0,
+					'notification_data'		=> serialize(['thankers' => [['user_id' => $giver_id]]]),
+				]));
+				$this->insert_notification_email($type_id, (int) $reply['post_id'], $source_topic_id, $author_id);
+			}
+
 			$this->login();
 			$this->merge_posts($source_topic_id, $destination_topic_id, [(int) $reply['post_id']]);
 
@@ -158,6 +173,8 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertCount(1, $thanks_rows);
 			$this->assertSame($forum_id, (int) $thanks_rows[0]['forum_id']);
 			$this->assertSame($destination_topic_id, (int) $thanks_rows[0]['topic_id']);
+			$this->assertSame(count($thanks_type_ids), $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . (int) $reply['post_id'] . ' AND item_parent_id = ' . $destination_topic_id));
+			$this->assertSame(count($thanks_type_ids), $this->count_rows('phpbb_notification_emails', 'item_id = ' . (int) $reply['post_id'] . ' AND item_parent_id = ' . $destination_topic_id));
 
 			$this->logout();
 			$this->login($reader_name);
@@ -822,7 +839,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$remove_type_id = $this->get_notification_type_id('gfksx.thanksforposts.notification.type.thanks_remove');
 			$this->assertGreaterThan(0, $remove_type_id);
 
-			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+			$this->insert_notification_email($remove_type_id, $post_id, $topic_id, $author_id);
 			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
 
 			$this->delete_user_via_acp($giver_id, 'retain');
@@ -893,7 +910,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[0]));
 
 			$remove_type_id = $this->get_notification_type_id($remove_type);
-			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+			$this->insert_notification_email($remove_type_id, $post_id, $topic_id, $author_id);
 
 			$this->delete_user_via_acp($giver_a_id, 'retain');
 
@@ -967,6 +984,60 @@ class data_sync_test extends thanksforposts_functional_test_case
 		{
 			$this->set_config_value('flood_interval', $old_flood_interval);
 			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_ids);
+		}
+	}
+
+	public function test_enabling_board_notifications_creates_missing_thanks_notification()
+	{
+		$this->get_db();
+
+		$prefix = 'ds' . substr(uniqid(), -6);
+		$author_name = $prefix . 'author';
+		$giver_name = $prefix . 'giver';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$topic_id = $post_id = 0;
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_board_notifications = $this->get_config_value('allow_board_notifications');
+		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
+		$title = 'Enable board notification ' . uniqid('', true);
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('allow_board_notifications', 0);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Enable board notification body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+			$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+
+			$thanks_type_id = $this->get_notification_type_id($thanks_type);
+			$this->insert_notification_email($thanks_type_id, $post_id, $topic_id, $author_id);
+			$this->set_config_value('allow_board_notifications', 1);
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame(1, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id . ' AND item_parent_id = ' . $topic_id));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $thanks_type_id));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('allow_board_notifications', $old_board_notifications);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
 		}
 	}
 }

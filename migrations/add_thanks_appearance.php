@@ -42,17 +42,4 @@ class add_thanks_appearance extends \phpbb\db\migration\migration
 			['config.add', ['thanks_show_count', 1]],
 		];
 	}
-
-	public function revert_data()
-	{
-		return [
-			['config.remove', ['thanks_icon']],
-			['config.remove', ['thanks_icon_custom']],
-			['config.remove', ['thanks_icon_thanked']],
-			['config.remove', ['thanks_icon_thanked_custom']],
-			['config.remove', ['thanks_icon_color']],
-			['config.remove', ['thanks_icon_color_thanked']],
-			['config.remove', ['thanks_show_count']],
-		];
-	}
 }
