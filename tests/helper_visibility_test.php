@@ -47,7 +47,7 @@ class helper_visibility_test extends thanksforposts_test_case
 			->method('sql_query')
 			->with($this->callback(function ($sql) {
 				return strpos($sql, 'f.forum_password') !== false
-					&& strpos($sql, "WHERE f.forum_password <> ''") !== false
+					&& strpos($sql, "WHERE NULLIF(f.forum_password, '') IS NOT NULL") !== false
 					&& strpos($sql, 'fa.user_id = 2') !== false
 					&& strpos($sql, "fa.session_id = 'test-session'") !== false;
 			}))

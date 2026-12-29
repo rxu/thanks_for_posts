@@ -216,7 +216,7 @@ class helper
 				ON (fa.forum_id = f.forum_id
 					AND fa.user_id = " . (int) $this->user->data['user_id'] . "
 					AND fa.session_id = '" . $this->db->sql_escape($this->user->session_id) . "')
-			WHERE f.forum_password <> ''";
+			WHERE NULLIF(f.forum_password, '') IS NOT NULL";
 		$result = $this->db->sql_query($sql);
 
 		while ($row = $this->db->sql_fetchrow($result))
