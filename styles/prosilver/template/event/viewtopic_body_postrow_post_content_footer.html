@@ -1,3 +1,4 @@
+{% import '@gfksx_thanksforposts/thanks_reput_macros.html' as thanks_reput %}
 {% set show_reput = postrow.S_THANKS_POST_REPUT_VIEW and postrow.POST_REPUT and not postrow.S_POST_ANONYMOUS and not S_IS_BOT %}
 {% if postrow.S_THANKS_DISPLAY_PILL and (postrow.S_CAN_THANK or postrow.S_THANKS_SHOW_COUNT or show_reput) %}
 	<div class="thanks-post-footer">
@@ -36,16 +37,7 @@
 							<dt class="small"><strong>{{ lang('REPUT') }}{{ lang('COLON') }}</strong>&nbsp;{{ postrow.POST_REPUT ~ '%' }}</dt>
 							<dd>
 							{% if postrow.S_THANKS_REPUT_GRAPHIC %}
-								{% if postrow.THANKS_REPUT_STYLE == 'stars' %}
-								<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
-									<span class="thanks-reput-row thanks-reput-back">{{ postrow.THANKS_REPUT_ICONS }}</span>
-									<span class="thanks-reput-clip"><span class="thanks-reput-row">{{ postrow.THANKS_REPUT_ICONS }}</span></span>
-								</span>
-								{% else %}
-								<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ postrow.POST_REPUT }}%; --thanks-reput-size: {{ postrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-width: {{ postrow.THANKS_REPUT_WIDTH }}px; --thanks-reput-color: {{ postrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ postrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
-									<span class="thanks-reput-fill"></span>
-								</span>
-								{% endif %}
+								{{ thanks_reput.graphic(postrow.POST_REPUT, postrow.THANKS_REPUT_STYLE, postrow.THANKS_REPUT_HEIGHT, postrow.THANKS_REPUT_WIDTH, postrow.THANKS_REPUT_COLOR, postrow.THANKS_REPUT_COLOR_BACK, postrow.THANKS_REPUT_ICON, postrow.THANKS_REPUT_LEVEL) }}
 							{% endif %}
 							</dd>
 						</dl>

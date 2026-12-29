@@ -12,11 +12,10 @@
 
 namespace gfksx\thanksforposts\core;
 
+use gfksx\thanksforposts\includes\settings;
+
 class helper
 {
-	/** @var array thankers */
-	protected $thankers = [];
-
 	/** @var array thankers grouped by post id */
 	protected $thankers_by_post = [];
 
@@ -439,7 +438,7 @@ class helper
 	{
 		$style = isset($this->config['thanks_display_style']) ? (string) $this->config['thanks_display_style'] : 'pill';
 
-		return in_array($style, ['classic', 'pill'], true) ? $style : 'pill';
+		return settings::normalize_choice($style, ['classic', 'pill'], 'pill');
 	}
 
 	/**
@@ -457,11 +456,11 @@ class helper
 		}
 
 		$main_custom = isset($this->config['thanks_icon_custom']) ? trim((string) $this->config['thanks_icon_custom']) : '';
-		$main_icon = $this->sanitize_thanks_icon($main_custom, '');
+		$main_icon = settings::sanitize_icon($main_custom, '');
 
 		if ($main_icon === '')
 		{
-			$main_icon = $this->sanitize_thanks_icon(isset($this->config['thanks_icon']) ? $this->config['thanks_icon'] : '', 'fa-thumbs-o-up');
+			$main_icon = settings::sanitize_icon(isset($this->config['thanks_icon']) ? $this->config['thanks_icon'] : '', 'fa-thumbs-o-up');
 		}
 
 		if (!$thanked)
@@ -470,11 +469,11 @@ class helper
 		}
 
 		$thanked_custom = isset($this->config['thanks_icon_thanked_custom']) ? trim((string) $this->config['thanks_icon_thanked_custom']) : '';
-		$thanked_icon = $this->sanitize_thanks_icon($thanked_custom, '');
+		$thanked_icon = settings::sanitize_icon($thanked_custom, '');
 
 		if ($thanked_icon === '')
 		{
-			$thanked_icon = $this->sanitize_thanks_icon(isset($this->config['thanks_icon_thanked']) ? $this->config['thanks_icon_thanked'] : '', '');
+			$thanked_icon = settings::sanitize_icon(isset($this->config['thanks_icon_thanked']) ? $this->config['thanks_icon_thanked'] : '', '');
 		}
 
 		return $this->thanks_icon_cache[1] = ($thanked_icon !== '') ? $thanked_icon : $main_icon;
@@ -494,14 +493,14 @@ class helper
 			return $this->thanks_icon_color_cache[$thanked];
 		}
 
-		$main_color = $this->normalize_thanks_color(isset($this->config['thanks_icon_color']) ? $this->config['thanks_icon_color'] : '');
+		$main_color = settings::normalize_hex(isset($this->config['thanks_icon_color']) ? $this->config['thanks_icon_color'] : '');
 
 		if (!$thanked)
 		{
 			return $this->thanks_icon_color_cache[0] = $main_color;
 		}
 
-		$thanked_color = $this->normalize_thanks_color(isset($this->config['thanks_icon_color_thanked']) ? $this->config['thanks_icon_color_thanked'] : '');
+		$thanked_color = settings::normalize_hex(isset($this->config['thanks_icon_color_thanked']) ? $this->config['thanks_icon_color_thanked'] : '');
 
 		return $this->thanks_icon_color_cache[1] = ($thanked_color ?: $main_color);
 	}
@@ -516,7 +515,7 @@ class helper
 		if ($this->reput_style === null)
 		{
 			$style = isset($this->config['thanks_reput_style']) ? (string) $this->config['thanks_reput_style'] : 'bar';
-			$this->reput_style = in_array($style, ['bar', 'stars'], true) ? $style : 'bar';
+			$this->reput_style = settings::normalize_choice($style, ['bar', 'stars'], 'bar');
 		}
 
 		return $this->reput_style;
@@ -532,11 +531,11 @@ class helper
 		if ($this->reput_icon === null)
 		{
 			$custom = isset($this->config['thanks_reput_icon_custom']) ? trim((string) $this->config['thanks_reput_icon_custom']) : '';
-			$icon = $this->sanitize_thanks_icon($custom, '');
+			$icon = settings::sanitize_icon($custom, '');
 
 			if ($icon === '')
 			{
-				$icon = $this->sanitize_thanks_icon(isset($this->config['thanks_reput_icon']) ? $this->config['thanks_reput_icon'] : '', 'fa-star');
+				$icon = settings::sanitize_icon(isset($this->config['thanks_reput_icon']) ? $this->config['thanks_reput_icon'] : '', 'fa-star');
 			}
 
 			$this->reput_icon = $icon;
@@ -557,7 +556,7 @@ class helper
 		$cache_key = $key . '|' . $default;
 		if (!array_key_exists($cache_key, $this->reput_color_cache))
 		{
-			$color = $this->normalize_thanks_color(isset($this->config[$key]) ? $this->config[$key] : '');
+			$color = settings::normalize_hex(isset($this->config[$key]) ? $this->config[$key] : '');
 			$this->reput_color_cache[$cache_key] = $color ?: $default;
 		}
 
@@ -596,7 +595,6 @@ class helper
 				'S_THANKS_REPUT_GRAPHIC'	=> (bool) (isset($this->config['thanks_reput_graphic']) ? $this->config['thanks_reput_graphic'] : false),
 				'THANKS_REPUT_STYLE'		=> $this->get_reput_style(),
 				'THANKS_REPUT_ICON'			=> $icon,
-				'THANKS_REPUT_ICONS'		=> str_repeat('<i class="icon fa fa-fw ' . $icon . '" aria-hidden="true"></i>', $level),
 				'THANKS_REPUT_LEVEL'		=> $level,
 				'THANKS_REPUT_HEIGHT'		=> $height,
 				'THANKS_REPUT_WIDTH'		=> $level * $height,
@@ -606,45 +604,6 @@ class helper
 		}
 
 		return $this->reput_template_vars;
-	}
-
-	/**
-	 * Validate a Font Awesome class or return the fallback.
-	 *
-	 * @param string $value
-	 * @param string $fallback
-	 * @return string
-	 */
-	protected function sanitize_thanks_icon($value, $fallback)
-	{
-		$value = trim((string) $value);
-
-		return (strlen($value) <= 50 && preg_match('/^fa-[a-z0-9-]+$/', $value)) ? $value : $fallback;
-	}
-
-	/**
-	 * Normalise a HEX colour to lowercase #rrggbb. Returns an empty string when invalid.
-	 *
-	 * @param string $value
-	 * @return string
-	 */
-	protected function normalize_thanks_color($value)
-	{
-		$value = trim((string) $value);
-
-		if (preg_match('/^#([0-9a-fA-F]{3})$/', $value, $matches))
-		{
-			$parts = str_split($matches[1]);
-
-			return '#' . strtolower($parts[0] . $parts[0] . $parts[1] . $parts[1] . $parts[2] . $parts[2]);
-		}
-
-		if (preg_match('/^#([0-9a-fA-F]{6})$/', $value, $matches))
-		{
-			return '#' . strtolower($matches[1]);
-		}
-
-		return '';
 	}
 
 	public function insert_thanks($post_id, $user_id, $forum_id, $post_list, $topic_id = 0)
@@ -1487,7 +1446,7 @@ class helper
 	public function array_all_thanks($post_list, $forum_id)
 	{
 		$post_list = array_values(array_filter(array_map('intval', (array) $post_list)));
-		$poster_list = $this->thankers = $this->thankers_by_post = $this->thanks_counts_by_post = $this->thanked_posts = $this->poster_list_count = [];
+		$thankers = $poster_list = $this->thankers_by_post = $this->thanks_counts_by_post = $this->thanked_posts = $this->poster_list_count = [];
 
 		$this->get_max_post_thanks();
 
@@ -1506,8 +1465,7 @@ class helper
 
 				while ($row = $this->db->sql_fetchrow($result))
 				{
-					$this->thankers[] = [
-						'index' 			=> count($this->thankers),
+					$thankers[] = [
 						'user_id' 			=> $row['user_id'],
 						'poster_id' 		=> $row['poster_id'],
 						'post_id' 			=> $row['post_id'],
@@ -1519,7 +1477,7 @@ class helper
 				}
 				$this->db->sql_freeresult($result);
 
-				foreach ($this->thankers as $thanker)
+				foreach ($thankers as $thanker)
 				{
 					$this->thankers_by_post[(int) $thanker['post_id']][] = $thanker;
 					$this->thanked_posts[(int) $thanker['user_id']][(int) $thanker['post_id']] = true;
@@ -2074,8 +2032,7 @@ class helper
 				$this->thanked_posts[$from_id][$post_id] = true;
 				if ($this->is_inline_thanks_list_enabled() && empty($this->user->data['is_bot']))
 				{
-					$thanker = [
-						'index' 			=> count($this->thankers),
+					$this->thankers_by_post[$post_id][] = [
 						'user_id' 			=> $from_id,
 						'poster_id' 		=> $to_id,
 						'post_id' 			=> $post_id,
@@ -2084,8 +2041,6 @@ class helper
 						'username_clean'	=> $this->user->data['username_clean'] ?? '',
 						'user_colour'		=> $this->user->data['user_colour'] ?? '',
 					];
-					$this->thankers[] = $thanker;
-					$this->thankers_by_post[$post_id][] = $thanker;
 				}
 			}
 			else

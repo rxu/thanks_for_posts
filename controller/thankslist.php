@@ -32,9 +32,6 @@ class thankslist
 	/** @var \phpbb\language\language */
 	protected $language;
 
-	/** @var \phpbb\cache\driver\driver_interface */
-	protected $cache;
-
 	/** @var \phpbb\pagination */
 	protected $pagination;
 
@@ -80,7 +77,6 @@ class thankslist
 	 * @param \phpbb\template\template				$template				Template object
 	 * @param \phpbb\user							$user					User object
 	 * @param \phpbb\language\language				$language				Language object
-	 * @param \phpbb\cache\driver\driver_interface	$cache					Cache driver object
 	 * @param \phpbb\pagination						$pagination				Pagination object
 	 * @param \phpbb\profilefields\manager			$profilefields_manager	Profile fields manager object
 	 * @param \phpbb\request\request_interface		$request				Request object
@@ -102,7 +98,6 @@ class thankslist
 		\phpbb\template\template $template,
 		\phpbb\user $user,
 		\phpbb\language\language $language,
-		\phpbb\cache\driver\driver_interface $cache,
 		\phpbb\pagination $pagination,
 		\phpbb\profilefields\manager $profilefields_manager,
 		\phpbb\request\request_interface $request,
@@ -118,7 +113,6 @@ class thankslist
 		$this->template = $template;
 		$this->user = $user;
 		$this->language = $language;
-		$this->cache = $cache;
 		$this->pagination = $pagination;
 		$this->profilefields_manager = $profilefields_manager;
 		$this->request = $request;

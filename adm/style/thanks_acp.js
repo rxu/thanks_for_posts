@@ -28,7 +28,9 @@
 
 	function isIcon(value)
 	{
-		return /^fa-[a-z0-9-]+$/.test((value || '').trim());
+		value = (value || '').trim();
+
+		return value.length > 0 && value.length <= 50 && /^fa-[a-z0-9-]+$/.test(value);
 	}
 
 	function setClass(id, className)

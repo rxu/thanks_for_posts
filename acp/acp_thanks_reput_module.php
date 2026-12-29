@@ -12,6 +12,8 @@
 
 namespace gfksx\thanksforposts\acp;
 
+use gfksx\thanksforposts\includes\settings;
+
 /**
 * @package acp
 */
@@ -201,64 +203,15 @@ class acp_thanks_reput_module
 		$cfg_array['thanks_reput_style'] = $this->normalize_style(isset($cfg_array['thanks_reput_style']) ? $cfg_array['thanks_reput_style'] : 'bar');
 
 		// A predefined icon must be one of the offered Font Awesome classes.
-		if (isset($cfg_array['thanks_reput_icon']))
-		{
-			$value = is_array($cfg_array['thanks_reput_icon']) ? '' : trim((string) $cfg_array['thanks_reput_icon']);
-
-			if ($value === '')
-			{
-				$cfg_array['thanks_reput_icon'] = 'fa-star';
-			}
-			else if (!isset($this->icon_choices[$value]))
-			{
-				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
-			}
-			else
-			{
-				$cfg_array['thanks_reput_icon'] = $value;
-			}
-		}
+		$this->validate_icon_choice($cfg_array, 'thanks_reput_icon', 'fa-star', $error);
 
 		// Custom icon classes are limited to Font Awesome 4 syntax.
-		if (isset($cfg_array['thanks_reput_icon_custom']))
-		{
-			$value = is_array($cfg_array['thanks_reput_icon_custom']) ? '' : trim((string) $cfg_array['thanks_reput_icon_custom']);
-
-			if ($value !== '' && (strlen($value) > 50 || !preg_match('/^fa-[a-z0-9-]+$/', $value)))
-			{
-				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
-			}
-			else
-			{
-				$cfg_array['thanks_reput_icon_custom'] = $value;
-			}
-		}
+		$this->validate_custom_icon($cfg_array, 'thanks_reput_icon_custom', $error);
 
 		// Only HEX colours are accepted. Short values are expanded for storage.
 		foreach (['thanks_reput_color', 'thanks_reput_color_back'] as $key)
 		{
-			if (!isset($cfg_array[$key]))
-			{
-				continue;
-			}
-
-			$value = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
-
-			if ($value === '')
-			{
-				$cfg_array[$key] = '';
-				continue;
-			}
-
-			$normalized = $this->normalize_hex($value);
-
-			if ($normalized === '')
-			{
-				$error[] = $this->language->lang('THANKS_ICON_COLOR_INVALID');
-				continue;
-			}
-
-			$cfg_array[$key] = $normalized;
+			$this->validate_color_setting($cfg_array, $key, $error);
 		}
 	}
 
@@ -270,7 +223,7 @@ class acp_thanks_reput_module
 	 */
 	protected function normalize_style($value)
 	{
-		return in_array($value, ['bar', 'stars'], true) ? $value : 'bar';
+		return settings::normalize_choice($value, ['bar', 'stars'], 'bar');
 	}
 
 	/**
@@ -281,11 +234,11 @@ class acp_thanks_reput_module
 	protected function get_preview_icon()
 	{
 		$custom = trim((string) $this->get_config_value('thanks_reput_icon_custom'));
-		$icon = $this->sanitize_icon($custom, '');
+		$icon = settings::sanitize_icon($custom, '');
 
 		if ($icon === '')
 		{
-			$icon = $this->sanitize_icon($this->get_config_value('thanks_reput_icon'), 'fa-star');
+			$icon = settings::sanitize_icon($this->get_config_value('thanks_reput_icon'), 'fa-star');
 		}
 
 		return $icon;

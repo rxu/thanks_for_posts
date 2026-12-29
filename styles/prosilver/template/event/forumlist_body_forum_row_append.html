@@ -1,16 +1,8 @@
+{% import '@gfksx_thanksforposts/thanks_reput_macros.html' as thanks_reput %}
 {% if forumrow.S_THANKS_FORUM_REPUT_VIEW and forumrow.FORUM_REPUT and not S_IS_BOT %}
 <div class="thanks-reput-forum-row">
 	{% if forumrow.S_THANKS_REPUT_GRAPHIC %}
-		{% if forumrow.THANKS_REPUT_STYLE == 'stars' %}
-		<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ forumrow.FORUM_REPUT }}%; --thanks-reput-size: {{ forumrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-color: {{ forumrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ forumrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
-			<span class="thanks-reput-row thanks-reput-back">{{ forumrow.THANKS_REPUT_ICONS }}</span>
-			<span class="thanks-reput-clip"><span class="thanks-reput-row">{{ forumrow.THANKS_REPUT_ICONS }}</span></span>
-		</span>
-		{% else %}
-		<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ forumrow.FORUM_REPUT }}%; --thanks-reput-size: {{ forumrow.THANKS_REPUT_HEIGHT }}px; --thanks-reput-width: {{ forumrow.THANKS_REPUT_WIDTH }}px; --thanks-reput-color: {{ forumrow.THANKS_REPUT_COLOR }}; --thanks-reput-color-back: {{ forumrow.THANKS_REPUT_COLOR_BACK }};" aria-hidden="true">
-			<span class="thanks-reput-fill"></span>
-		</span>
-		{% endif %}
+		{{ thanks_reput.graphic(forumrow.FORUM_REPUT, forumrow.THANKS_REPUT_STYLE, forumrow.THANKS_REPUT_HEIGHT, forumrow.THANKS_REPUT_WIDTH, forumrow.THANKS_REPUT_COLOR, forumrow.THANKS_REPUT_COLOR_BACK, forumrow.THANKS_REPUT_ICON, forumrow.THANKS_REPUT_LEVEL) }}
 	{% endif %}
 	{{ lang('REPUT') }}{{ lang('COLON') }}&nbsp;{{ forumrow.FORUM_REPUT ~ '%' }}
 </div>

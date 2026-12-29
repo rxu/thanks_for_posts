@@ -60,7 +60,7 @@ trait acp_fields
 	protected function render_icon_select($value, $key, $fallback, $allow_empty = false, $empty_label = '', array $extra = [])
 	{
 		$value = trim((string) $value);
-		$preview = $this->sanitize_icon($value, $fallback);
+		$preview = settings::sanitize_icon($value, $fallback);
 
 		$this->assign_select_options($this->icon_choices, $value, $allow_empty ? $empty_label : null);
 
@@ -118,7 +118,7 @@ trait acp_fields
 	protected function render_custom_icon_input($value, $key, $fallback, array $extra = [])
 	{
 		$value = trim((string) $value);
-		$preview = ($value !== '') ? $this->sanitize_icon($value, $fallback) : $fallback;
+		$preview = ($value !== '') ? settings::sanitize_icon($value, $fallback) : $fallback;
 
 		return $this->render_field_template('acp_thanks_icon_custom_field.html', array_merge([
 			'THANKS_FIELD_KEY'				=> $key,
@@ -139,7 +139,7 @@ trait acp_fields
 	protected function render_color_input($value, $key, $fallback = '#8f8f8f')
 	{
 		$value = trim((string) $value);
-		$picker_value = $this->normalize_hex($value) ?: $this->normalize_hex($fallback) ?: '#8f8f8f';
+		$picker_value = settings::normalize_hex($value) ?: settings::normalize_hex($fallback) ?: '#8f8f8f';
 
 		return $this->render_field_template('acp_thanks_color_field.html', [
 			'THANKS_FIELD_KEY'		=> $key,
@@ -163,42 +163,92 @@ trait acp_fields
 	}
 
 	/**
-	 * Return a safe Font Awesome class or the supplied fallback.
+	 * Validate a predefined icon selection from the offered choices.
 	 *
-	 * @param string $value
-	 * @param string $fallback
-	 * @return string
+	 * @param array  $cfg_array Submitted configuration values
+	 * @param string $key       Configuration key
+	 * @param string $default   Value used when the field is empty
+	 * @param array  $error     Validation errors
+	 * @return void
 	 */
-	protected function sanitize_icon($value, $fallback)
+	protected function validate_icon_choice(&$cfg_array, $key, $default, &$error)
 	{
-		$value = trim((string) $value);
+		if (!isset($cfg_array[$key]))
+		{
+			return;
+		}
 
-		return (strlen($value) <= 50 && preg_match('/^fa-[a-z0-9-]+$/', $value)) ? $value : $fallback;
+		$value = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
+		$cfg_array[$key] = $value;
+
+		if ($value === '')
+		{
+			$cfg_array[$key] = $default;
+			return;
+		}
+
+		if (!isset($this->icon_choices[$value]))
+		{
+			$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
+		}
 	}
 
 	/**
-	 * Normalise a HEX colour to lowercase #rrggbb. Returns an empty string when invalid.
+	 * Validate a custom Font Awesome icon class.
 	 *
-	 * @param string $value
-	 * @return string
+	 * @param array  $cfg_array Submitted configuration values
+	 * @param string $key       Configuration key
+	 * @param array  $error     Validation errors
+	 * @return void
 	 */
-	protected function normalize_hex($value)
+	protected function validate_custom_icon(&$cfg_array, $key, &$error)
 	{
-		$value = trim((string) $value);
-
-		if (preg_match('/^#([0-9a-fA-F]{3})$/', $value, $matches))
+		if (!isset($cfg_array[$key]))
 		{
-			$parts = str_split($matches[1]);
-
-			return '#' . strtolower($parts[0] . $parts[0] . $parts[1] . $parts[1] . $parts[2] . $parts[2]);
+			return;
 		}
 
-		if (preg_match('/^#([0-9a-fA-F]{6})$/', $value, $matches))
+		$value = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
+		$cfg_array[$key] = $value;
+
+		if ($value !== '' && !settings::is_valid_icon($value))
 		{
-			return '#' . strtolower($matches[1]);
+			$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
+		}
+	}
+
+	/**
+	 * Validate and normalise a HEX colour setting.
+	 *
+	 * @param array  $cfg_array Submitted configuration values
+	 * @param string $key       Configuration key
+	 * @param array  $error     Validation errors
+	 * @return void
+	 */
+	protected function validate_color_setting(&$cfg_array, $key, &$error)
+	{
+		if (!isset($cfg_array[$key]))
+		{
+			return;
 		}
 
-		return '';
+		$value = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
+
+		if ($value === '')
+		{
+			$cfg_array[$key] = '';
+			return;
+		}
+
+		$normalized = settings::normalize_hex($value);
+
+		if ($normalized === '')
+		{
+			$error[] = $this->language->lang('THANKS_ICON_COLOR_INVALID');
+			return;
+		}
+
+		$cfg_array[$key] = $normalized;
 	}
 
 	/**

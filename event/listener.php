@@ -40,9 +40,6 @@ class listener implements EventSubscriberInterface
 	/** @var \phpbb\user */
 	protected $user;
 
-	/** @var \phpbb\cache\driver\driver_interface */
-	protected $cache;
-
 	/** @var \phpbb\request\request_interface */
 	protected $request;
 
@@ -69,7 +66,6 @@ class listener implements EventSubscriberInterface
 	 * @param \phpbb\auth\auth                     $auth                  Auth object
 	 * @param \phpbb\template\template             $template              Template object
 	 * @param \phpbb\user                          $user                  User object
-	 * @param \phpbb\cache\driver\driver_interface $cache                 Cache driver object
 	 * @param \phpbb\request\request_interface     $request               Request object
 	 * @param \phpbb\controller\helper             $controller_helper     Controller helper object
 	 * @param \phpbb\language\language             $language              Language object
@@ -84,7 +80,6 @@ class listener implements EventSubscriberInterface
 		\phpbb\auth\auth $auth,
 		\phpbb\template\template $template,
 		\phpbb\user $user,
-		\phpbb\cache\driver\driver_interface $cache,
 		\phpbb\request\request_interface $request,
 		\phpbb\controller\helper $controller_helper,
 		\phpbb\language\language $language,
@@ -96,7 +91,6 @@ class listener implements EventSubscriberInterface
 		$this->auth = $auth;
 		$this->template = $template;
 		$this->user = $user;
-		$this->cache = $cache;
 		$this->request = $request;
 		$this->controller_helper = $controller_helper;
 		$this->language = $language;

@@ -1,51 +1,28 @@
 gfksx_thanksforposts_thankslist_post:
     path: /thankslist/post/{post_id}
-    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:post, start: 0 }
+    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:post }
     requirements:
         post_id: \d+
-        start: \d+
 
 gfksx_thanksforposts_thankslist_profile:
     path: /thankslist/profile/{user_id}/{give}
-    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:profile, start: 0 }
+    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:profile }
     requirements:
         user_id: \d+
         give: true|false
-        start: \d+
 
 gfksx_thanksforposts_thankslist_controller_user:
     path: /thankslist/{mode}/{author_id}/{give}
-    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:main, top: 0, start: 0, sort_key: "a", sort_dir: "d", topic_id: 0, return_chars: 300 }
+    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:main }
     requirements:
         mode: \w+
-        sort_key: \w+
-        sort_dir: \w+
         author_id: \d+
-        top: \d+
-        start: \d+
-        topic_id: \d+
-        return_chars: \d+
         give: true|false
 
 gfksx_thanksforposts_thankslist_controller:
     path: /thankslist
-    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:main, mode: "", author_id: 1, give: "", top: 0, start: 0, sort_key: "a", sort_dir: "d", topic_id: 0, return_chars: 300 }
-    requirements:
-        mode: \w+
-        sort_key: \w+
-        sort_dir: \w+
-        author_id: \d+
-        top: \d+
-        start: \d+
-        topic_id: \d+
-        return_chars: \d+
-        give: true|false
+    defaults: { _controller: gfksx.thanksforposts.controller.thankslist:main, mode: "", author_id: 1, give: "" }
 
 gfksx_thanksforposts_toplist_controller:
     path: /toplist
-    defaults: { _controller: gfksx.thanksforposts.controller.toplist:main, mode: "", start: 0, topic_id: 0, return_chars: 300 }
-    requirements:
-        mode: \w+
-        start: \d+
-        topic_id: \d+
-        return_chars: \d+
+    defaults: { _controller: gfksx.thanksforposts.controller.toplist:main }

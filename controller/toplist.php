@@ -32,9 +32,6 @@ class toplist
 	/** @var \phpbb\language\language $language */
 	protected $language;
 
-	/** @var \phpbb\cache\driver\driver_interface */
-	protected $cache;
-
 	/** @var string phpbb_root_path */
 	protected $phpbb_root_path;
 
@@ -77,7 +74,6 @@ class toplist
 	 * @param \phpbb\template\template				$template			Template object
 	 * @param \phpbb\user							$user				User object
 	 * @param \phpbb\language\language				$language			Language object
-	 * @param \phpbb\cache\driver\driver_interface	$cache				Cache driver object
 	 * @param string								$phpbb_root_path	phpbb_root_path
 	 * @param string								$php_ext			phpEx
 	 * @param \phpbb\pagination						$pagination			Pagination object
@@ -98,7 +94,6 @@ class toplist
 		\phpbb\template\template $template,
 		\phpbb\user $user,
 		\phpbb\language\language $language,
-		\phpbb\cache\driver\driver_interface $cache,
 		$phpbb_root_path, $php_ext,
 		\phpbb\pagination $pagination,
 		\gfksx\thanksforposts\core\helper $gfksx_helper,
@@ -114,7 +109,6 @@ class toplist
 		$this->template = $template;
 		$this->user = $user;
 		$this->language = $language;
-		$this->cache = $cache;
 		$this->phpbb_root_path = $phpbb_root_path;
 		$this->php_ext = $php_ext;
 		$this->pagination = $pagination;

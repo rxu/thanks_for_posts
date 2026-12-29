@@ -1,0 +1,12 @@
+{% macro graphic(percent, style, height, width, color, color_back, icon, level) %}
+{% if style == 'stars' %}
+<span class="thanks-reput is-stars" style="--thanks-reput-percent: {{ percent }}%; --thanks-reput-size: {{ height }}px; --thanks-reput-color: {{ color }}; --thanks-reput-color-back: {{ color_back }};" aria-hidden="true">
+	<span class="thanks-reput-row thanks-reput-back">{% for i in 1..level %}<i class="icon fa fa-fw {{ icon }}" aria-hidden="true"></i>{% endfor %}</span>
+	<span class="thanks-reput-clip"><span class="thanks-reput-row">{% for i in 1..level %}<i class="icon fa fa-fw {{ icon }}" aria-hidden="true"></i>{% endfor %}</span></span>
+</span>
+{% else %}
+<span class="thanks-reput is-bar" style="--thanks-reput-percent: {{ percent }}%; --thanks-reput-size: {{ height }}px; --thanks-reput-width: {{ width }}px; --thanks-reput-color: {{ color }}; --thanks-reput-color-back: {{ color_back }};" aria-hidden="true">
+	<span class="thanks-reput-fill"></span>
+</span>
+{% endif %}
+{% endmacro %}

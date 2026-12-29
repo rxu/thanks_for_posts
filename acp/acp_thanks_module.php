@@ -12,6 +12,8 @@
 
 namespace gfksx\thanksforposts\acp;
 
+use gfksx\thanksforposts\includes\settings;
+
 /**
 * @package acp
 */
@@ -229,72 +231,21 @@ class acp_thanks_module
 	protected function validate_icon_settings(&$cfg_array, &$error)
 	{
 		// A predefined icon must be one of the offered Font Awesome classes.
-		foreach (['thanks_icon', 'thanks_icon_thanked'] as $key)
+		foreach (['thanks_icon' => 'fa-thumbs-o-up', 'thanks_icon_thanked' => ''] as $key => $default)
 		{
-			if (!isset($cfg_array[$key]))
-			{
-				continue;
-			}
-
-			$cfg_array[$key] = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
-
-			if ($cfg_array[$key] === '')
-			{
-				if ($key === 'thanks_icon')
-				{
-					$cfg_array[$key] = 'fa-thumbs-o-up';
-				}
-
-				continue;
-			}
-
-			if (!isset($this->icon_choices[$cfg_array[$key]]))
-			{
-				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
-			}
+			$this->validate_icon_choice($cfg_array, $key, $default, $error);
 		}
 
 		// Custom icon classes are limited to Font Awesome 4 syntax.
 		foreach (['thanks_icon_custom', 'thanks_icon_thanked_custom'] as $key)
 		{
-			if (!isset($cfg_array[$key]))
-			{
-				continue;
-			}
-
-			$cfg_array[$key] = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
-
-			if ($cfg_array[$key] !== '' && (strlen($cfg_array[$key]) > 50 || !preg_match('/^fa-[a-z0-9-]+$/', $cfg_array[$key])))
-			{
-				$error[] = $this->language->lang('THANKS_ICON_CLASS_INVALID');
-			}
+			$this->validate_custom_icon($cfg_array, $key, $error);
 		}
 
 		// Only HEX colours are accepted. Short values are expanded for storage.
 		foreach (['thanks_icon_color', 'thanks_icon_color_thanked'] as $key)
 		{
-			if (!isset($cfg_array[$key]))
-			{
-				continue;
-			}
-
-			$value = is_array($cfg_array[$key]) ? '' : trim((string) $cfg_array[$key]);
-
-			if ($value === '')
-			{
-				$cfg_array[$key] = '';
-				continue;
-			}
-
-			$normalized = $this->normalize_hex($value);
-
-			if ($normalized === '')
-			{
-				$error[] = $this->language->lang('THANKS_ICON_COLOR_INVALID');
-				continue;
-			}
-
-			$cfg_array[$key] = $normalized;
+			$this->validate_color_setting($cfg_array, $key, $error);
 		}
 	}
 
@@ -307,7 +258,7 @@ class acp_thanks_module
 	protected function validate_display_style(&$cfg_array)
 	{
 		$value = isset($cfg_array['thanks_display_style']) ? (string) $cfg_array['thanks_display_style'] : 'pill';
-		$cfg_array['thanks_display_style'] = in_array($value, ['pill', 'classic'], true) ? $value : 'pill';
+		$cfg_array['thanks_display_style'] = settings::normalize_choice($value, ['pill', 'classic'], 'pill');
 	}
 
 	/**
@@ -319,7 +270,7 @@ class acp_thanks_module
 	 */
 	public function build_display_style_field($value, $key)
 	{
-		$value = in_array($value, ['pill', 'classic'], true) ? $value : 'pill';
+		$value = settings::normalize_choice($value, ['pill', 'classic'], 'pill');
 		$options = [
 			'pill'		=> 'THANKS_DISPLAY_STYLE_PILL',
 			'classic'	=> 'THANKS_DISPLAY_STYLE_CLASSIC',
@@ -353,7 +304,7 @@ class acp_thanks_module
 		$color_key = $is_thanked ? 'thanks_icon_color_thanked' : 'thanks_icon_color';
 		$color_value = (string) $this->get_config_value($color_key);
 		$fallback_color = $is_thanked ? (string) $this->get_config_value('thanks_icon_color') : '';
-		$picker_value = $this->normalize_hex($color_value) ?: $this->normalize_hex($fallback_color) ?: '#8f8f8f';
+		$picker_value = settings::normalize_hex($color_value) ?: settings::normalize_hex($fallback_color) ?: '#8f8f8f';
 
 		return $this->render_icon_select($value, $key, $fallback, $is_thanked, $this->language->lang('THANKS_ICON_SAME'), [
 			'S_THANKS_FIELD_COLOR'			=> true,
@@ -392,11 +343,11 @@ class acp_thanks_module
 	protected function get_resolved_icon($thanked = false)
 	{
 		$main_custom = trim((string) $this->get_config_value('thanks_icon_custom'));
-		$main_icon = $this->sanitize_icon($main_custom, '');
+		$main_icon = settings::sanitize_icon($main_custom, '');
 
 		if ($main_icon === '')
 		{
-			$main_icon = $this->sanitize_icon($this->get_config_value('thanks_icon'), 'fa-thumbs-o-up');
+			$main_icon = settings::sanitize_icon($this->get_config_value('thanks_icon'), 'fa-thumbs-o-up');
 		}
 
 		if (!$thanked)
@@ -405,11 +356,11 @@ class acp_thanks_module
 		}
 
 		$thanked_custom = trim((string) $this->get_config_value('thanks_icon_thanked_custom'));
-		$thanked_icon = $this->sanitize_icon($thanked_custom, '');
+		$thanked_icon = settings::sanitize_icon($thanked_custom, '');
 
 		if ($thanked_icon === '')
 		{
-			$thanked_icon = $this->sanitize_icon($this->get_config_value('thanks_icon_thanked'), '');
+			$thanked_icon = settings::sanitize_icon($this->get_config_value('thanks_icon_thanked'), '');
 		}
 
 		return ($thanked_icon !== '') ? $thanked_icon : $main_icon;

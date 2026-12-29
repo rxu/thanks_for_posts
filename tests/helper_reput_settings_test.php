@@ -30,7 +30,7 @@ class helper_reput_settings_test extends thanksforposts_test_case
 		$this->assertSame(150, $vars['THANKS_REPUT_WIDTH']);
 		$this->assertSame('#e0a800', $vars['THANKS_REPUT_COLOR']);
 		$this->assertSame('#d9d9d9', $vars['THANKS_REPUT_COLOR_BACK']);
-		$this->assertSame(10, substr_count($vars['THANKS_REPUT_ICONS'], '<i '));
+		$this->assertArrayNotHasKey('THANKS_REPUT_ICONS', $vars);
 	}
 
 	public function test_reput_stars_style_and_custom_icon()
@@ -49,7 +49,7 @@ class helper_reput_settings_test extends thanksforposts_test_case
 		$this->assertSame('fa-trophy', $vars['THANKS_REPUT_ICON']);
 		$this->assertSame(5, $vars['THANKS_REPUT_LEVEL']);
 		$this->assertSame(100, $vars['THANKS_REPUT_WIDTH']);
-		$this->assertSame(5, substr_count($vars['THANKS_REPUT_ICONS'], 'fa-trophy'));
+		$this->assertArrayNotHasKey('THANKS_REPUT_ICONS', $vars);
 	}
 
 	public function test_invalid_reput_style_falls_back_to_bar()
