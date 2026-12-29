@@ -29,6 +29,14 @@ abstract class thanksforposts_functional_test_case extends \phpbb_functional_tes
 	{
 		parent::setUp();
 
+		// Core's ACP index divides by the board age, which is zero on a board
+		// installed in the same second as the first admin request.
+		$board_startdate = (int) $this->get_config_value('board_startdate');
+		if (time() - $board_startdate < 60)
+		{
+			$this->set_config_value('board_startdate', time() - 86400);
+		}
+
 		$this->add_lang_ext('gfksx/thanksforposts', ['info_acp_thanks', 'thanks_mod']);
 	}
 
