@@ -52,7 +52,6 @@ class acp_thanks_refresh_module
 		$this->tpl_name = 'acp_thanks_refresh';
 		$this->page_title = 'ACP_THANKS_REFRESH';
 
-		$posts_delete_us = [];
 		$del_thanks = $end_thanks = $end_posts_thanks = $end_users_thanks = $thanks_update = 0;
 		$all_users_thanks = $all_thanks = $all_posts_number = $all_posts_thanks = 0;
 
@@ -63,7 +62,6 @@ class acp_thanks_refresh_module
 			$cache->destroy('_all_posts_thanks');
 			$cache->destroy('_all_users_thanks');
 			$cache->destroy('_all_thanks');
-			$cache->destroy('_all_posts');
 			$cache->destroy('_all_posts_number');
 
 			// Count all posts, thanks, users
@@ -85,32 +83,11 @@ class acp_thanks_refresh_module
 			$all_thanks = (int) $db->sql_fetchfield('total_match_count');
 			$db->sql_freeresult($result);
 
-			$all_posts = [];
-			$sql_ary = [
-				'SELECT' =>  't.*',
-				'FROM' => [$thanks_table => 't'],
-				'LEFT_JOIN' => [
-					[
-						'FROM' => [POSTS_TABLE => 'p'],
-						'ON' => 't.post_id = p.post_id',
-					],
-				],
-				'WHERE' => 'p.post_id IS NULL',
-			];
-			$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
-
-			while ($row = $db->sql_fetchrow($result))
-			{
-				$all_posts[] = (int) $row['post_id'];
-			}
-			$db->sql_freeresult($result);
-
 			$all_posts_number = (int) $config['num_posts'];
 
 			$cache->put('_all_posts_thanks', $all_posts_thanks);
 			$cache->put('_all_users_thanks', $all_users_thanks);
 			$cache->put('_all_thanks', $all_thanks);
-			$cache->put('_all_posts', $all_posts);
 			$cache->put('_all_posts_number', $all_posts_number);
 
 			$template->assign_vars([
@@ -124,147 +101,125 @@ class acp_thanks_refresh_module
 			{
 				$all_users_thanks = (int) $cache->get('_all_users_thanks');
 				$all_thanks = (int) $cache->get('_all_thanks');
-				$all_posts = (array) $cache->get('_all_posts');
 				$all_posts_number = (int) $cache->get('_all_posts_number');
 				$all_posts_thanks = (int) $cache->get('_all_posts_thanks');
 
-				// Update deleted posts thanks
-				if (!empty($all_posts))
+				$db->sql_transaction('begin');
+
+				try
 				{
+					// Delete thanks for posts that no longer exist.
 					$sql = 'DELETE FROM ' . $thanks_table . '
-						WHERE ' . $db->sql_in_set('post_id', $all_posts, false);
+						WHERE post_id NOT IN (
+							SELECT post_id
+							FROM ' . POSTS_TABLE . '
+						)';
 					$db->sql_query($sql);
-				}
 
-				// Update deleted users thanks
-				$sql_ary = [
-					'SELECT' =>  't.post_id',
-					'FROM' => [$thanks_table => 't'],
-					'LEFT_JOIN' => [
-						[
-							'FROM' => [POSTS_TABLE => 'p'],
-							'ON' => 't.post_id = p.post_id',
-						],
-					],
-					'WHERE' => 'p.poster_id = '. ANONYMOUS,
-				];
-				$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
-
-				while ($row = $db->sql_fetchrow($result))
-				{
-					$posts_delete_us[] = $row['post_id'];
-				}
-				$db->sql_freeresult($result);
-
-				if (!empty($posts_delete_us))
-				{
+					// Delete thanks for posts authored by guests (deleted users).
 					$sql = 'DELETE FROM ' . $thanks_table . '
-						WHERE ' . $db->sql_in_set('post_id', $posts_delete_us);
+						WHERE post_id IN (
+							SELECT post_id
+							FROM ' . POSTS_TABLE . '
+							WHERE poster_id = ' . ANONYMOUS . '
+						)';
 					$db->sql_query($sql);
-				}
 
-				// Update moved posts /topics /forums and changed posters data
-				$sql_ary = [
-					'SELECT' =>  'p.post_id',
-					'FROM' => [POSTS_TABLE => 'p'],
-					'LEFT_JOIN' => [
-						[
-							'FROM' => [$thanks_table => 't'],
-							'ON' => 'p.post_id = t.post_id',
+					// Update moved posts/topics/forums data.
+					// poster_id is intentionally left untouched, matching the MCP
+					// policy: thanks stay attributed to the originally thanked user.
+					$sql_ary = [
+						'SELECT' =>  'p.post_id',
+						'FROM' => [POSTS_TABLE => 'p'],
+						'LEFT_JOIN' => [
+							[
+								'FROM' => [$thanks_table => 't'],
+								'ON' => 'p.post_id = t.post_id',
+							],
 						],
-					],
-					'WHERE' => 'p.topic_id <> t.topic_id OR p.forum_id <> t.forum_id OR p.poster_id <> t.poster_id',
-				];
-				$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
+						'WHERE' => 'p.topic_id <> t.topic_id OR p.forum_id <> t.forum_id',
+					];
+					$result = $db->sql_query($db->sql_build_query('SELECT', $sql_ary));
 
-				$update_post_ids = [];
-				while ($row = $db->sql_fetchrow($result))
-				{
-					$update_post_ids[] = (int) $row['post_id'];
-				}
-				$update_post_ids = array_values(array_unique($update_post_ids));
-				$db->sql_freeresult($result);
-
-				// Update in batches to keep the number of queries low.
-				foreach (array_chunk($update_post_ids, 200) as $post_ids_chunk)
-				{
-					$sql = 'SELECT post_id, forum_id, topic_id, poster_id
-						FROM ' . POSTS_TABLE . '
-						WHERE ' . $db->sql_in_set('post_id', $post_ids_chunk);
-					$result = $db->sql_query($sql);
-
-					$forum_cases = $topic_cases = $poster_cases = $chunk_ids = [];
+					$update_post_ids = [];
 					while ($row = $db->sql_fetchrow($result))
 					{
-						$post_id = (int) $row['post_id'];
-						$chunk_ids[] = $post_id;
-						$forum_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['forum_id'];
-						$topic_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['topic_id'];
-						$poster_cases[] = 'WHEN ' . $post_id . ' THEN ' . (int) $row['poster_id'];
+						$update_post_ids[] = (int) $row['post_id'];
 					}
+					$update_post_ids = array_values(array_unique($update_post_ids));
 					$db->sql_freeresult($result);
 
-					if (!$chunk_ids)
+					// Update in batches to keep the number of queries low.
+					foreach (array_chunk($update_post_ids, 200) as $post_ids_chunk)
 					{
-						continue;
+						$sql = 'SELECT post_id, forum_id, topic_id
+							FROM ' . POSTS_TABLE . '
+							WHERE ' . $db->sql_in_set('post_id', $post_ids_chunk);
+						$result = $db->sql_query($sql);
+
+						$forum_cases = $topic_cases = $mismatch_where = $chunk_ids = [];
+						while ($row = $db->sql_fetchrow($result))
+						{
+							$post_id = (int) $row['post_id'];
+							$forum_id = (int) $row['forum_id'];
+							$topic_id = (int) $row['topic_id'];
+							$chunk_ids[] = $post_id;
+							$forum_cases[] = 'WHEN ' . $post_id . ' THEN ' . $forum_id;
+							$topic_cases[] = 'WHEN ' . $post_id . ' THEN ' . $topic_id;
+							$mismatch_where[] = '(post_id = ' . $post_id . '
+								AND (forum_id <> ' . $forum_id . ' OR topic_id <> ' . $topic_id . '))';
+						}
+						$db->sql_freeresult($result);
+
+						if (!$chunk_ids)
+						{
+							continue;
+						}
+
+						$sql = 'UPDATE ' . $thanks_table . '
+							SET forum_id = CASE post_id ' . implode(' ', $forum_cases) . ' ELSE forum_id END,
+								topic_id = CASE post_id ' . implode(' ', $topic_cases) . ' ELSE topic_id END
+							WHERE ' . $db->sql_in_set('post_id', $chunk_ids) . '
+								AND (' . implode(' OR ', $mismatch_where) . ')';
+						$db->sql_query($sql);
+						$thanks_update += (int) $db->sql_affectedrows();
 					}
 
-					$sql = 'UPDATE ' . $thanks_table . '
-						SET forum_id = CASE post_id ' . implode(' ', $forum_cases) . ' ELSE forum_id END,
-							topic_id = CASE post_id ' . implode(' ', $topic_cases) . ' ELSE topic_id END,
-							poster_id = CASE post_id ' . implode(' ', $poster_cases) . ' ELSE poster_id END
-						WHERE ' . $db->sql_in_set('post_id', $chunk_ids);
-					$db->sql_query($sql);
-					$thanks_update += count($chunk_ids);
-				}
-
-				// Delete topic first posts thanks
-				if (isset($config['thanks_only_first_post']) ? $config['thanks_only_first_post'] : false)
-				{
-					$all_first_posts = [];
-					$sql = 'SELECT topic_first_post_id 
-						FROM ' . TOPICS_TABLE;
-					$result = $db->sql_query($sql);
-					while ($row = $db->sql_fetchrow($result))
-					{
-						$all_first_posts[] = $row['topic_first_post_id'];
-					}
-					$db->sql_freeresult($result);
-
-					if (!empty($all_first_posts))
+					// Delete thanks for posts that are not the first post of a topic.
+					if (isset($config['thanks_only_first_post']) ? $config['thanks_only_first_post'] : false)
 					{
 						$sql = 'DELETE FROM ' . $thanks_table . '
-							WHERE ' . $db->sql_in_set('post_id', $all_first_posts, true);
+							WHERE post_id NOT IN (
+								SELECT topic_first_post_id
+								FROM ' . TOPICS_TABLE . '
+							)';
 						$db->sql_query($sql);
 					}
-				}
 
-				// Delete global announces thanks
-				if (isset($config['thanks_global_post']) ? !$config['thanks_global_post'] : false)
-				{
-					$all_global_posts = [];
-					$sql = 'SELECT topic_id 
-						FROM ' . TOPICS_TABLE .'
-						WHERE topic_type = '. POST_GLOBAL;
-					$result = $db->sql_query($sql);
-					while ($row = $db->sql_fetchrow($result))
-					{
-						$all_global_posts[] = $row['topic_id'];
-					}
-					$db->sql_freeresult($result);
-
-					if (!empty($all_global_posts))
+					// Delete global announces thanks.
+					if (isset($config['thanks_global_post']) ? !$config['thanks_global_post'] : false)
 					{
 						$sql = 'DELETE FROM ' . $thanks_table . '
-							WHERE ' . $db->sql_in_set('topic_id', $all_global_posts, false);
+							WHERE topic_id IN (
+								SELECT topic_id
+								FROM ' . TOPICS_TABLE . '
+								WHERE topic_type = ' . POST_GLOBAL . '
+							)';
 						$db->sql_query($sql);
 					}
-				}
 
-				// Delete selfthanks
-				$sql = 'DELETE FROM ' . $thanks_table .'
-					WHERE poster_id = user_id';
-				$db->sql_query($sql);
+					// Delete selfthanks.
+					$sql = 'DELETE FROM ' . $thanks_table . '
+						WHERE poster_id = user_id';
+					$db->sql_query($sql);
+
+					$db->sql_transaction('commit');
+				}
+				catch (\Throwable $e)
+				{
+					$db->sql_transaction('rollback');
+					throw $e;
+				}
 
 				$cache->destroy('sql', $thanks_table);
 				$helper->invalidate_thanks_cache();

@@ -813,6 +813,33 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$other_given = $this->request_profile_data($other_id, true);
 			$this->assertSame(1, (int) $other_given['total']);
+
+			// ACP refresh leaves the historical poster_id attribution untouched.
+			$this->login();
+			$this->admin_login();
+
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
+			$form = $crawler->selectButton('Refresh')->form();
+			$crawler = self::submit($form);
+			$form = $crawler->selectButton('Yes')->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
+			$this->assertSame('0', trim($crawler->filter('dd > span')->eq(0)->text()));
+
+			$thanks_rows = $this->get_thanks_rows_by_post($post_id);
+			$this->assertCount(2, $thanks_rows);
+			foreach ($thanks_rows as $thanks_row)
+			{
+				$this->assertSame($old_id, (int) $thanks_row['poster_id']);
+			}
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($old_id, (int) $rows[0]['user_id']);
+			$this->assertSame($old_id, (int) $rows[0]['notification_data']['poster_id']);
+
+			$this->assertSame(2, (int) $this->request_profile_data($old_id, false)['total']);
+			$this->assertSame(0, (int) $this->request_profile_data($new_id, false)['total']);
 		}
 		finally
 		{

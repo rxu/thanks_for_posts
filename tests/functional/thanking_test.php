@@ -408,9 +408,11 @@ class thanking_test extends thanksforposts_functional_test_case
 		$prefix = 'rf' . substr(uniqid(), -6);
 		$author_name = $prefix . 'a';
 		$giver_name = $prefix . 'g';
+		$second_giver_name = $prefix . 'g2';
 
 		$author_id = $this->create_registered_user($author_name);
 		$giver_id = $this->create_registered_user($giver_name);
+		$second_giver_id = $this->create_registered_user($second_giver_name);
 
 		$old_flood_interval = $this->get_config_value('flood_interval');
 		$this->set_config_value('flood_interval', 0);
@@ -426,9 +428,10 @@ class thanking_test extends thanksforposts_functional_test_case
 			$post_id = (int) $topic['post_id'];
 			$this->logout();
 
-			// A self-thanks row, a giver row with a stale forum ID and a row for a missing post.
+			// A self-thanks row, two giver rows with a stale forum ID and a row for a missing post.
 			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $author_id);
 			$this->insert_thanks($post_id, $topic_id, 999999, $author_id, $giver_id);
+			$this->insert_thanks($post_id, $topic_id, 999999, $author_id, $second_giver_id);
 			$this->insert_thanks($missing_post_id, $topic_id, 2, $author_id, $giver_id);
 			$this->purge_cache();
 
@@ -441,15 +444,27 @@ class thanking_test extends thanksforposts_functional_test_case
 			$form = $crawler->selectButton('Yes')->form();
 			$crawler = self::submit($form);
 			$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
-			$this->assertSame('1', trim($crawler->filter('dd > span')->eq(0)->text()));
+			// Two thanks rows were updated for a single post.
+			$this->assertSame('2', trim($crawler->filter('dd > span')->eq(0)->text()));
 
-			$this->assertSame(1, $this->get_thanks_count('post_id', $post_id, 2));
+			$this->assertSame(2, $this->get_thanks_count('post_id', $post_id, 2));
 			$this->assertSame(0, $this->get_thanks_count('user_id', $author_id, 2));
 			$this->assertSame(0, $this->get_thanks_count('post_id', $missing_post_id, 2));
 
 			$data = $this->request_profile_data($author_id, false);
-			$this->assertSame(1, (int) $data['total']);
+			$this->assertSame(2, (int) $data['total']);
 			$this->assertStringContainsString($giver_name, $data['html']);
+			$this->assertStringContainsString($second_giver_name, $data['html']);
+
+			// Running refresh again is a no-op.
+			$crawler = self::request('GET', "adm/index.php?sid={$this->sid}&i=-gfksx-thanksforposts-acp-acp_thanks_refresh_module&mode=thanks");
+			$form = $crawler->selectButton('Refresh')->form();
+			$crawler = self::submit($form);
+			$form = $crawler->selectButton('Yes')->form();
+			$crawler = self::submit($form);
+			$this->assertSame('0', trim($crawler->filter('dd > span')->eq(0)->text()));
+			$this->assertSame('0', trim($crawler->filter('dd > span')->eq(1)->text()));
+			$this->assertSame(2, $this->get_thanks_count('post_id', $post_id, 2));
 		}
 		finally
 		{
