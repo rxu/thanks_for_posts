@@ -2099,7 +2099,12 @@ class helper
 			return;
 		}
 
-		$notification_data = [
+		if (!$this->notification_exists(['post_id' => $post_id], $thanks_type))
+		{
+			return;
+		}
+
+		$this->notification_manager->update_notifications($thanks_type, [
 			'user_id'		=> (int) $thankers[0]['user_id'],
 			'post_id'		=> $post_id,
 			'poster_id'		=> (int) $post['poster_id'],
@@ -2108,70 +2113,7 @@ class helper
 			'lang_act'		=> 'GIVE',
 			'post_subject'	=> $post['post_subject'],
 			'thankers'		=> $thankers,
-		];
-
-		if ($this->notification_exists(['post_id' => $post_id], $thanks_type))
-		{
-			$this->notification_manager->update_notifications($thanks_type, $notification_data);
-		}
-		else
-		{
-			$this->create_board_notification_if_missing($thanks_type, $notification_data);
-		}
-	}
-
-	/**
-	 * Create a board notification when it is missing despite existing email rows.
-	 *
-	 * @param string $notification_type_name
-	 * @param array  $notification_data
-	 * @return void
-	 */
-	protected function create_board_notification_if_missing($notification_type_name, $notification_data)
-	{
-		if (empty($this->config['allow_board_notifications'])
-			|| $this->notification_exists($notification_data, $notification_type_name))
-		{
-			return;
-		}
-
-		$notification_type = $this->notification_manager->get_item_type_class($notification_type_name);
-		$notify_users = $notification_type->find_users_for_notification($notification_data, [
-			'ignore_users' => [],
 		]);
-		$board_users = [];
-		foreach ($notify_users as $user_id => $methods)
-		{
-			if (in_array('notification.method.board', $methods, true))
-			{
-				$board_users[$user_id] = $methods;
-			}
-		}
-
-		if (!count($board_users))
-		{
-			return;
-		}
-
-		$board_method = $this->notification_manager->get_method_class('notification.method.board');
-		if (!$board_method->is_available())
-		{
-			return;
-		}
-
-		$pre_create_data = $notification_type->pre_create_insert_array($notification_data, $board_users);
-		$user_ids = [];
-		foreach (array_keys($board_users) as $user_id)
-		{
-			$notification = $this->notification_manager->get_item_type_class($notification_type_name);
-			$notification->user_id = (int) $user_id;
-			$notification->create_insert_array($notification_data, $pre_create_data);
-			$user_ids = array_merge($user_ids, $notification->users_to_query());
-			$board_method->add_to_queue($notification);
-		}
-
-		$this->user_loader->load_users(array_unique($user_ids));
-		$board_method->notify();
 	}
 
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')
@@ -2197,7 +2139,6 @@ class helper
 				else
 				{
 					$this->notification_manager->add_notifications($thanks_type, $thanks_data);
-					$this->create_board_notification_if_missing($thanks_type, $thanks_data);
 				}
 			}
 			else
@@ -2218,7 +2159,6 @@ class helper
 		else
 		{
 			$this->notification_manager->add_notifications($notification_type_name, $notification_data);
-			$this->create_board_notification_if_missing($notification_type_name, $notification_data);
 		}
 	}
 
