@@ -1104,11 +1104,13 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->assertSame(1, (int) $this->db->sql_fetchfield('notification_read'));
 			$this->db->sql_freeresult($result);
 			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
-			$this->logout();
 		}
 		finally
 		{
-			$this->logout();
+			if (!empty($this->sid))
+			{
+				$this->logout();
+			}
 			$this->set_config_value('flood_interval', $old_flood_interval);
 			if ($post_id)
 			{

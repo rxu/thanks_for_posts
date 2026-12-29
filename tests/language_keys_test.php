@@ -67,8 +67,9 @@ class language_keys_test extends \phpbb_test_case
 
 		$en_file = $language_dir . '/en/info_acp_thanks.php';
 		$this->assertFileExists($en_file);
-		$en_lang = [];
+		$lang = [];
 		include $en_file;
+		$en_lang = $lang;
 
 		$rating_keys = [
 			'THANKS_REPUT_GRAPHIC_EXPLAIN',
