@@ -1325,12 +1325,13 @@ class helper
 		$type_ids = array_values($this->notification_manager->get_notification_type_ids($this->get_thanks_notification_types()));
 		if (count($type_ids))
 		{
+			$item_where_sql = $this->db->sql_in_set('item_id', $post_ids);
 			foreach ([$this->notifications_table, $this->notification_emails_table] as $table)
 			{
 				$sql = 'UPDATE ' . $table . '
 					SET item_parent_id = ' . $topic_id . '
 					WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
-						AND ' . $where_sql . '
+						AND ' . $item_where_sql . '
 						AND item_parent_id <> ' . $topic_id;
 				$this->db->sql_query($sql);
 			}
