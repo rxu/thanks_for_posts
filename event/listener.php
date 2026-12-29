@@ -141,10 +141,18 @@ class listener implements EventSubscriberInterface
 		{
 			$thanks_list = $this->helper->get_toplist_index();
 		}
-		$this->template->assign_vars([
-			'S_THANKS_LIST'		=> $this->config['thanks_top_number'] && !empty($thanks_list),
+		$s_thanks_list = $this->config['thanks_top_number'] && !empty($thanks_list);
+		$vars = [
+			'S_THANKS_LIST'		=> $s_thanks_list,
 			'L_TOP_THANKS_LIST'	=> $this->config['thanks_top_number'] ? $this->language->lang('REPUT_TOPLIST', (int) $this->config['thanks_top_number']) : false,
-		]);
+		];
+		if ($s_thanks_list)
+		{
+			// The index block links to the thanks list even for users whose
+			// header quick link is hidden, so build the route here when needed.
+			$vars['U_THANKS_LIST'] = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller');
+		}
+		$this->template->assign_vars($vars);
 
 		$this->template->assign_block_vars_array('toplistonindex', $thanks_list);
 	}
@@ -297,13 +305,13 @@ class listener implements EventSubscriberInterface
 
 	public function add_header_quicklinks($event)
 	{
-		$u_thankslist = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller');
-		$u_toplist = $this->controller_helper->route('gfksx_thanksforposts_toplist_controller');
+		$s_display_thankslist = $this->auth->acl_get('u_viewthanks');
+		$s_display_toplist = $this->auth->acl_get('u_viewtoplist') && ($this->config['thanks_post_reput_view'] || $this->config['thanks_topic_reput_view'] || $this->config['thanks_forum_reput_view']);
 		$this->template->assign_vars([
-			'U_THANKS_LIST'			=> $u_thankslist,
-			'U_REPUT_TOPLIST'		=> $u_toplist,
-			'S_DISPLAY_THANKSLIST'	=> $this->auth->acl_get('u_viewthanks'),
-			'S_DISPLAY_TOPLIST'		=> $this->auth->acl_get('u_viewtoplist') && ($this->config['thanks_post_reput_view'] || $this->config['thanks_topic_reput_view'] || $this->config['thanks_forum_reput_view']),
+			'U_THANKS_LIST'			=> $s_display_thankslist ? $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller') : '',
+			'U_REPUT_TOPLIST'		=> $s_display_toplist ? $this->controller_helper->route('gfksx_thanksforposts_toplist_controller') : '',
+			'S_DISPLAY_THANKSLIST'	=> $s_display_thankslist,
+			'S_DISPLAY_TOPLIST'		=> $s_display_toplist,
 			'THANKS_ICON'			=> $this->helper->get_thanks_icon(false),
 			'THANKS_ICON_COLOR'		=> $this->helper->get_thanks_icon_color(false),
 			'S_THANKS_MODAL_AVAILABLE'=> !empty($this->config['thanks_postlist_view']) && !empty($this->config['thanks_list_modal']) && $this->auth->acl_get('u_viewthanks'),

@@ -22,12 +22,6 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 	/** @var array Simulated cache contents */
 	protected $cache_data = [];
 
-	/** @var array Thanks counts returned by the mocked DB layer */
-	protected $counts = [];
-
-	/** @var string Column/value pair requested by the last COUNT query */
-	protected $count_key = '';
-
 	/** @var int TTL passed to the last cache put */
 	protected $last_put_ttl = 0;
 
@@ -47,19 +41,16 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 	}
 
 	/**
-	 * Build a helper instance with mocked cache, DB and visibility dependencies.
+	 * Build a helper instance with mocked cache and visibility dependencies.
 	 *
 	 * @param array  $config Rating config values
-	 * @param array  $counts Counts keyed by "column:value"
 	 * @param array  $cache_data Initial cache contents
 	 * @param string $visibility_sql Visibility SQL returned by the mock
 	 * @return helper
 	 */
-	protected function get_helper(array $config, array $counts, array $cache_data, $visibility_sql = 'p.post_visibility = 1')
+	protected function get_helper(array $config, array $cache_data, $visibility_sql = 'p.post_visibility = 1')
 	{
-		$this->counts = $counts;
 		$this->cache_data = $cache_data;
-		$this->count_key = '';
 		$this->last_put_ttl = 0;
 
 		$cache = $this->createMock(\phpbb\cache\driver\driver_interface::class);
@@ -67,17 +58,11 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 		$cache->method('put')->willReturnCallback([$this, 'cache_put']);
 		$cache->method('destroy')->willReturnCallback([$this, 'cache_destroy']);
 
-		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
-		$db->method('sql_query')->willReturnCallback([$this, 'db_query']);
-		$db->method('sql_fetchfield')->willReturnCallback([$this, 'db_fetchfield']);
-		$db->method('sql_freeresult')->willReturn(true);
-
 		$content_visibility = $this->createMock(\phpbb\content_visibility::class);
 		$content_visibility->method('get_global_visibility_sql')
 			->willReturn($visibility_sql);
 
 		$helper = $this->create_helper($config);
-		$this->set_helper_property($helper, 'db', $db);
 		$this->set_helper_property($helper, 'cache', $cache);
 		$this->set_helper_property($helper, 'content_visibility', $content_visibility);
 		$this->set_helper_property($helper, 'excluded_forum_ids', []);
@@ -96,20 +81,6 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 	protected function max_cache_key($name, $epoch = 0, $visibility_sql = 'p.post_visibility = 1')
 	{
 		return $name . '_' . $epoch . '_' . md5($visibility_sql . '|' . $visibility_sql);
-	}
-
-	/**
-	 * @param helper $helper
-	 * @param int $post_id
-	 * @param int $topic_id
-	 * @param int $forum_id
-	 * @return void
-	 */
-	protected function bump_maxima($helper, $post_id = 10, $topic_id = 20, $forum_id = 30)
-	{
-		$method = new \ReflectionMethod(helper::class, 'bump_thanks_maxima');
-		$method->setAccessible(true);
-		$method->invoke($helper, $post_id, $topic_id, $forum_id);
 	}
 
 	/**
@@ -151,33 +122,6 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 		unset($this->cache_data[$key]);
 
 		return true;
-	}
-
-	/**
-	 * DB mock: remember which column/value pair is being counted
-	 *
-	 * @param string $sql
-	 * @return string
-	 */
-	public function db_query($sql)
-	{
-		if (preg_match('/WHERE t\.(post_id|topic_id|forum_id) = (\d+)/', $sql, $matches))
-		{
-			$this->count_key = $matches[1] . ':' . (int) $matches[2];
-		}
-
-		return 'result';
-	}
-
-	/**
-	 * DB mock: return the configured count
-	 *
-	 * @param string $field
-	 * @return int
-	 */
-	public function db_fetchfield($field)
-	{
-		return isset($this->counts[$this->count_key]) ? (int) $this->counts[$this->count_key] : 0;
 	}
 
 	/**

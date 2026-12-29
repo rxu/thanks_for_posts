@@ -36,7 +36,7 @@ class helper_toplist_cache_test extends thanksforposts_test_case
 
 	public function test_toplist_uses_cached_rows_without_query()
 	{
-		$helper = $this->get_helper(['thanks_top_number' => 5], [], []);
+		$helper = $this->get_helper(['thanks_top_number' => 5], []);
 		$this->set_helper_property($helper, 'users_table', 'phpbb_users');
 
 		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
@@ -60,7 +60,7 @@ class helper_toplist_cache_test extends thanksforposts_test_case
 
 	public function test_toplist_miss_queries_and_caches_rows()
 	{
-		$helper = $this->get_helper(['thanks_top_number' => 5], [], []);
+		$helper = $this->get_helper(['thanks_top_number' => 5], []);
 		$this->set_helper_property($helper, 'users_table', 'phpbb_users');
 
 		$rows = [
@@ -107,7 +107,7 @@ class helper_toplist_cache_test extends thanksforposts_test_case
 
 	public function test_toplist_returns_empty_when_disabled()
 	{
-		$helper = $this->get_helper(['thanks_top_number' => 0], [], []);
+		$helper = $this->get_helper(['thanks_top_number' => 0], []);
 
 		$db = $this->createMock(\phpbb\db\driver\driver_interface::class);
 		$db->expects($this->never())->method('sql_query_limit');
@@ -119,7 +119,7 @@ class helper_toplist_cache_test extends thanksforposts_test_case
 
 	public function test_invalidate_updates_toplist_epoch_and_key()
 	{
-		$helper = $this->get_helper([], [], []);
+		$helper = $this->get_helper([], []);
 		$initial_key = $this->get_toplist_cache_key($helper);
 
 		$helper->invalidate_thanks_cache();
@@ -141,8 +141,8 @@ class helper_toplist_cache_test extends thanksforposts_test_case
 
 	public function test_toplist_cache_key_depends_on_visibility_and_limit()
 	{
-		$first_helper = $this->get_helper([], [], [], 'p.forum_id <> 7');
-		$second_helper = $this->get_helper([], [], [''], 'p.forum_id NOT IN (7, 8)');
+		$first_helper = $this->get_helper([], [], 'p.forum_id <> 7');
+		$second_helper = $this->get_helper([], [''], 'p.forum_id NOT IN (7, 8)');
 
 		$first_key = $this->get_toplist_cache_key($first_helper, 5);
 		$this->assertNotSame($first_key, $this->get_toplist_cache_key($second_helper, 5));
