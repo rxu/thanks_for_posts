@@ -255,17 +255,23 @@ class listener implements EventSubscriberInterface
 
 	public function forumlist_display_rating($event)
 	{
-		$forum_rows = $event['forum_rows'];
-		$this->helper->get_max_forum_thanks();
-		$forum_thanks_rating = [];
-		foreach ($forum_rows as $row)
+		if (!$this->config['thanks_forum_reput_view'])
 		{
-			$forum_thanks_rating[] = $row['forum_id'];
+			return;
 		}
 
-		$this->cache->put('_forum_thanks_rating', $forum_thanks_rating);
-		$this->helper->get_thanks_forum_number();
-		$this->cache->destroy('_forum_thanks_rating');
+		$forum_thanks_rating = [];
+		foreach ($event['forum_rows'] as $row)
+		{
+			$forum_thanks_rating[] = (int) $row['forum_id'];
+		}
+		if (!count($forum_thanks_rating))
+		{
+			return;
+		}
+
+		$this->helper->get_max_forum_thanks();
+		$this->helper->get_thanks_forum_number($forum_thanks_rating);
 	}
 
 	public function forumlist_modify_template_vars($event)

@@ -50,6 +50,62 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertEquals('admin', $crawler->filter('div[class="stat-block thanks-list"] > p > a')->eq(1)->text());
 	}
 
+	public function test_toplist_on_index_cache_invalidates_on_thank_and_remove()
+	{
+		$this->get_db();
+
+		$prefix = 'tc' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$old_top_number = $this->get_config_value('thanks_top_number');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('thanks_top_number', 100);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Index toplist cache topic ' . uniqid('', true), 'Index toplist cache body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$crawler = self::request('GET', 'index.php');
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->count() ? $crawler->filter('.stat-block.thanks-list')->text() : '';
+			$this->assertStringNotContainsString($author_name, $toplist_text);
+
+			$this->login($giver_name);
+			$hash = $this->get_thanks_link_hash(2, $topic_id);
+			$this->assertNotSame('', $hash);
+
+			$thanks_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&thanks={$post_id}&to_id={$author_id}&from_id={$giver_id}&hash={$hash}&sid={$this->sid}";
+			self::request('GET', $thanks_url);
+
+			$crawler = self::request('GET', "index.php?sid={$this->sid}");
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->text();
+			$this->assertStringContainsString($author_name . ' (1)', $toplist_text);
+
+			$remove_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&rthanks={$post_id}&to_id={$author_id}&from_id={$giver_id}&hash={$hash}&sid={$this->sid}";
+			self::request('GET', $remove_url);
+
+			$crawler = self::request('GET', "index.php?sid={$this->sid}");
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->count() ? $crawler->filter('.stat-block.thanks-list')->text() : '';
+			$this->assertStringNotContainsString($author_name, $toplist_text);
+		}
+		finally
+		{
+			$this->logout();
+			$this->set_config_value('thanks_top_number', $old_top_number);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
+		}
+	}
+
 	public function test_profile_info()
 	{
 		$this->login();
@@ -975,6 +1031,82 @@ class thanking_test extends thanksforposts_functional_test_case
 		finally
 		{
 			$this->set_config_value('thanks_global_post', $old);
+		}
+	}
+
+	public function test_viewtopic_marks_thanks_notifications_read_and_clears_email_markers()
+	{
+		$this->get_db();
+
+		$prefix = 'mr' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification markread topic ' . uniqid('', true), 'Notification markread body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+			$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$type_id = $this->get_notification_type_id('gfksx.thanksforposts.notification.type.thanks');
+			$sql = 'SELECT notification_read
+				FROM ' . NOTIFICATIONS_TABLE . '
+				WHERE item_id = ' . $post_id . '
+					AND user_id = ' . $author_id . '
+					AND notification_type_id = ' . $type_id;
+			$result = $this->db->sql_query($sql);
+			$this->assertSame(0, (int) $this->db->sql_fetchfield('notification_read'));
+			$this->db->sql_freeresult($result);
+
+			$this->insert_notification_email($type_id, $post_id, $topic_id, $author_id);
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+
+			$this->login($author_name);
+			self::request('GET', "viewtopic.php?f=2&t={$topic_id}&sid={$this->sid}");
+
+			$sql = 'SELECT notification_read
+				FROM ' . NOTIFICATIONS_TABLE . '
+				WHERE item_id = ' . $post_id . '
+					AND user_id = ' . $author_id . '
+					AND notification_type_id = ' . $type_id;
+			$result = $this->db->sql_query($sql);
+			$this->assertSame(1, (int) $this->db->sql_fetchfield('notification_read'));
+			$this->db->sql_freeresult($result);
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+			$this->logout();
+		}
+		finally
+		{
+			$this->logout();
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			if ($post_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($topic_id)
+			{
+				$this->db->sql_query('DELETE FROM ' . POSTS_TABLE . ' WHERE topic_id = ' . $topic_id);
+				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
+			}
+			$this->purge_cache();
 		}
 	}
 
