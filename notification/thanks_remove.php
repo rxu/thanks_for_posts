@@ -54,6 +54,6 @@ class thanks_remove extends thanks
 	*/
 	public static function get_item_parent_id($thanks_data)
 	{
-		return 0;
+		return (int) $thanks_data['topic_id'];
 	}
 }

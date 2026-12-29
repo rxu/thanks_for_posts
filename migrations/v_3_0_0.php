@@ -46,14 +46,8 @@ class v_3_0_0 extends \phpbb\db\migration\migration
 	public function revert_data()
 	{
 		return [
-			['config.remove', ['thanks_reput_style']],
-			['config.remove', ['thanks_reput_icon']],
-			['config.remove', ['thanks_reput_icon_custom']],
-			['config.remove', ['thanks_reput_color']],
-			['config.remove', ['thanks_reput_color_back']],
-
-			['config.add', ['thanks_reput_image', 'ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif']],
-			['config.add', ['thanks_reput_image_back', 'ext/gfksx/thanksforposts/images/rating/reput_star_back.gif']],
+			['config.update', ['thanks_reput_image', 'ext/gfksx/thanksforposts/images/rating/reput_star_gold.gif']],
+			['config.update', ['thanks_reput_image_back', 'ext/gfksx/thanksforposts/images/rating/reput_star_back.gif']],
 		];
 	}
 }

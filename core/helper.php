@@ -1443,6 +1443,26 @@ class helper
 			$this->delete_thanks_notifications($post_ids);
 		}
 
+		// Notifications may exist for posts without thanks rows (for example a
+		// thanks_remove notification after the last thanks was removed). Topics
+		// are still present on all DBMS at this point, so match notifications by
+		// their parent topic ID as well.
+		$sql = 'SELECT DISTINCT topic_id
+			FROM ' . TOPICS_TABLE . '
+			WHERE forum_id = ' . $forum_id;
+		$result = $this->db->sql_query($sql);
+		$topic_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$topic_ids[] = (int) $row['topic_id'];
+		}
+		$this->db->sql_freeresult($result);
+
+		if (count($topic_ids))
+		{
+			$this->delete_thanks_notifications_by_parent_ids($topic_ids);
+		}
+
 		if (!in_array($this->thanks_table, $table_ary, true))
 		{
 			$table_ary[] = $this->thanks_table;
@@ -1857,6 +1877,30 @@ class helper
 	 */
 	public function delete_thanks_notifications($post_ids = null, $types = null)
 	{
+		$this->delete_thanks_notifications_by_column('item_id', $post_ids, $types);
+	}
+
+	/**
+	 * Delete extension notifications for the given parent IDs (topic IDs).
+	 *
+	 * @param int[] $topic_ids
+	 * @return void
+	 */
+	protected function delete_thanks_notifications_by_parent_ids($topic_ids)
+	{
+		$this->delete_thanks_notifications_by_column('item_parent_id', $topic_ids);
+	}
+
+	/**
+	 * Delete extension notifications from the board and email notification tables.
+	 *
+	 * @param string $column ID column: item_id or item_parent_id
+	 * @param int[]|null $match_ids IDs to match in the column, or null to delete all notifications of the types
+	 * @param string[]|null $types Notification types, or null for all extension types
+	 * @return void
+	 */
+	protected function delete_thanks_notifications_by_column($column, $match_ids = null, $types = null)
+	{
 		$types = ($types === null) ? $this->get_thanks_notification_types() : array_values((array) $types);
 		if (!count($types))
 		{
@@ -1870,9 +1914,9 @@ class helper
 		}
 
 		$ids = null;
-		if ($post_ids !== null)
+		if ($match_ids !== null)
 		{
-			$ids = array_values(array_unique(array_filter(array_map('intval', (array) $post_ids))));
+			$ids = array_values(array_unique(array_filter(array_map('intval', (array) $match_ids))));
 			if (!count($ids))
 			{
 				return;
@@ -1893,7 +1937,7 @@ class helper
 			{
 				$sql = 'DELETE FROM ' . $table . '
 					WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
-						AND ' . $this->db->sql_in_set('item_id', $chunk);
+						AND ' . $this->db->sql_in_set($column, $chunk);
 				$this->db->sql_query($sql);
 			}
 		}
@@ -1957,7 +2001,6 @@ class helper
 			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
 		$result = $this->db->sql_query($sql);
 		$post_ids = [];
-		$kept_post_ids = [];
 		while ($row = $this->db->sql_fetchrow($result))
 		{
 			$post_id = (int) $row['item_id'];
@@ -1965,7 +2008,6 @@ class helper
 			$data = $notification->notification_data;
 			if (!is_array($data) || empty($data['thankers']) || !is_array($data['thankers']))
 			{
-				$kept_post_ids[] = $post_id;
 				continue;
 			}
 
@@ -1983,7 +2025,6 @@ class helper
 
 			if (!$removed)
 			{
-				$kept_post_ids[] = $post_id;
 				continue;
 			}
 
@@ -1996,7 +2037,6 @@ class helper
 					SET ' . $this->db->sql_build_array('UPDATE', ['notification_data' => $insert_data['notification_data']]) . '
 					WHERE notification_id = ' . (int) $row['notification_id'];
 				$this->db->sql_query($sql);
-				$kept_post_ids[] = $post_id;
 			}
 			else
 			{
@@ -2008,33 +2048,6 @@ class helper
 		if (count($post_ids))
 		{
 			$this->delete_thanks_notifications($post_ids, [$remove_type]);
-		}
-
-		// Without board notifications thanks_remove exists only in the email table,
-		// which does not store the removing users. Delete orphaned email rows so they
-		// cannot keep references to deleted users or block future notifications.
-		$kept_post_ids = array_flip($kept_post_ids);
-		$sql = 'SELECT DISTINCT item_id
-			FROM ' . $this->notification_emails_table . '
-			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
-		$result = $this->db->sql_query($sql);
-		$orphan_post_ids = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$post_id = (int) $row['item_id'];
-			if (!isset($kept_post_ids[$post_id]))
-			{
-				$orphan_post_ids[] = $post_id;
-			}
-		}
-		$this->db->sql_freeresult($result);
-
-		foreach (array_chunk($orphan_post_ids, 500) as $chunk)
-		{
-			$sql = 'DELETE FROM ' . $this->notification_emails_table . '
-				WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
-					AND ' . $this->db->sql_in_set('item_id', $chunk);
-			$this->db->sql_query($sql);
 		}
 	}
 
