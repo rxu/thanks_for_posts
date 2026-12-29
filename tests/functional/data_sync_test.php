@@ -302,7 +302,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 						'notification_type_id'	=> $type_id,
 						'item_id'				=> $post_id,
 						'item_parent_id'		=> $topic_id,
-						'user_id'				=> $other_id,
+						'user_id'				=> ($post_id === $victim_post_id) ? $victim_id : $other_id,
 						'notification_time'		=> time(),
 						'notification_read'		=> 0,
 						'notification_data'		=> serialize(['thankers' => [['user_id' => $victim_id]]]),
@@ -315,7 +315,8 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $victim_id));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', '(poster_id = ' . $victim_id . ' OR user_id = ' . $victim_id . ')'));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', $this->db->sql_in_set('post_id', $post_ids)));
-			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, $this->db->sql_in_set('item_id', $post_ids) . ' AND ' . $this->db->sql_in_set('notification_type_id', $thanks_type_ids)));
+			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $victim_post_id . ' AND ' . $this->db->sql_in_set('notification_type_id', $thanks_type_ids)));
+			$this->assertSame(2, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $other_post_id . ' AND ' . $this->db->sql_in_set('notification_type_id', $thanks_type_ids)));
 			$this->assertSame(1, $this->count_rows(POSTS_TABLE, 'post_id = ' . $victim_post_id . ' AND poster_id = ' . ANONYMOUS));
 
 			foreach ([false, true] as $give)

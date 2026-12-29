@@ -19,50 +19,15 @@ require_once __DIR__ . '/base.php';
  */
 class controller_test extends thanksforposts_functional_test_case
 {
+	protected function setUp(): void
+	{
+		parent::setUp();
+		$this->ensure_thanks_fixture();
+	}
+
 	public function test_thanklist()
 	{
-		$this->create_user('user1');
-		$this->add_user_group('ADMINISTRATORS', ['user1']);
-
-		$this->create_user('user2');
-		$this->remove_user_group('NEWLY_REGISTERED', ['user2']);
-
-		$this->login('user1');
-
-		// Create 2 posts for user1
-		$topic = $this->create_topic(2, 'Test Topic 1', 'This is a first test topic posted by user1.');
-		$post = $this->create_post(2, $topic['topic_id'], 'Re: Test Topic 1', 'This is a first reply to the topic posted by user1.');
-
-		// Create a thank by user1 for admin's post
-		$crawler = self::request('GET', "viewtopic.php?f=2&t=1&sid={$this->sid}");
-		$thanks_link = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post1')->attr('href')));
-		self::request('GET', $thanks_link);
-
-		// Logout user1
-		$this->logout();
-
-		// Login as user2
-		$this->login('user2');
-
-		// Create thanks for every user1's post from user2
-		$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
-		$thanks_link1 = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . ((int) $post['post_id'] - 1))->attr('href')));
-		$thanks_link2 = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . $post['post_id'])->attr('href')));
-		self::request('GET', $thanks_link1);
-		self::request('GET', $thanks_link2);
-
-		// Logout user2
-		$this->logout();
-
-		// Login as admin
 		$this->login();
-
-		// Create thanks for every user1's post from admin
-		$crawler = self::request('GET', "viewtopic.php?f=2&t={$topic['topic_id']}&sid={$this->sid}");
-		$thanks_link1 = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . ((int) $post['post_id'] - 1))->attr('href')));
-		$thanks_link2 = str_replace('./', '', html_entity_decode($crawler->filter('#lnk_thanks_post' . $post['post_id'])->attr('href')));
-		self::request('GET', $thanks_link1);
-		self::request('GET', $thanks_link2);
 
 		// At this point:
 		// admin has: received thanks - 1 (user1), given thanks - 2 (user1)

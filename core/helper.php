@@ -689,7 +689,7 @@ class helper
 			return;
 		}
 
-		if ($this->user->data['user_type'] != USER_IGNORE && !empty($to_id))
+		if ($this->user->data['user_type'] != USER_IGNORE && (int) $this->user->data['user_id'] !== ANONYMOUS && $user_id !== ANONYMOUS && !empty($to_id))
 		{
 			$is_global = !empty($row['topic_type']) && $row['topic_type'] == POST_GLOBAL;
 			$post_in_list = in_array($post_id, $post_list, true);
@@ -822,20 +822,6 @@ class helper
 
 		$redirect_url = append_sid("{$this->phpbb_root_path}viewtopic.$this->php_ext", "f=$forum_id&amp;p=$post_id#p$post_id");
 
-		if ($row)
-		{
-			/**
-			 * This event allows to interrupt before a thanks is deleted
-			 *
-			 * @event gfksx.thanksforposts.delete_thanks_before
-			 * @var	int		post_id		The post id
-			 * @var	int		forum_id	The forum id
-			 * @since 2.0.3
-			 */
-			$vars = ['post_id', 'forum_id'];
-			extract($this->phpbb_dispatcher->trigger_event('gfksx.thanksforposts.delete_thanks_before', compact($vars)));
-		}
-
 		if (!$this->config['remove_thanks'])
 		{
 			trigger_error($this->language->lang('DISABLE_REMOVE_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
@@ -853,6 +839,7 @@ class helper
 			|| (int) $row['poster_id'] !== $to_id
 			|| $from_id !== (int) $this->user->data['user_id']
 			|| $this->user->data['user_type'] == USER_IGNORE
+			|| (int) $this->user->data['user_id'] === ANONYMOUS
 			|| empty($to_id)
 			|| !$this->auth->acl_get('f_thanks', $row['forum_id']);
 
@@ -860,6 +847,17 @@ class helper
 		{
 			trigger_error($this->language->lang('INCORRECT_THANKS') . '<br /><br />' . $this->language->lang('RETURN_POST', '<a href="' . $redirect_url . '">', '</a>'));
 		}
+
+		/**
+		 * This event allows to interrupt before a thanks is deleted
+		 *
+		 * @event gfksx.thanksforposts.delete_thanks_before
+		 * @var	int		post_id		The post id
+		 * @var	int		forum_id	The forum id
+		 * @since 2.0.3
+		 */
+		$vars = ['post_id', 'forum_id'];
+		extract($this->phpbb_dispatcher->trigger_event('gfksx.thanksforposts.delete_thanks_before', compact($vars)));
 
 		$this->db->sql_transaction('begin');
 
@@ -1451,7 +1449,7 @@ class helper
 	// Create an array of all thanks info
 	public function array_all_thanks($post_list, $forum_id)
 	{
-		$poster_list = $this->thankers = $this->thankers_by_post = $this->thanks_counts_by_post = [];
+		$poster_list = $this->thankers = $this->thankers_by_post = $this->thanks_counts_by_post = $this->poster_list_count = [];
 
 		$this->get_max_post_thanks();
 

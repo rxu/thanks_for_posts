@@ -72,6 +72,12 @@ class notification_email_test extends thanksforposts_test_case
 
 				return $usernames[(int) $user_id] ?? 'Guest';
 			});
+			$user_loader->method('get_user')->willReturnCallback(function ($user_id) {
+				$user_ids = [2, 5, 7];
+
+				return in_array((int) $user_id, $user_ids, true) ? ['user_id' => (int) $user_id] : false;
+			});
+			$user_loader->method('get_avatar')->willReturn('');
 
 			$properties = [
 				'language'			=> $language,
@@ -130,6 +136,22 @@ class notification_email_test extends thanksforposts_test_case
 			$variables = $notification->get_email_template_variables();
 
 			$this->assertSame('Moderator 😀 & <mod>', $variables['USERNAME']);
+
+			// Deleted thankers are skipped instead of being rendered as a guest.
+			$notification = $this->create_notification_instance(\gfksx\thanksforposts\notification\thanks::class, [
+				'item_id'			=> 42,
+				'notification_data'	=> [
+					'lang_act'		=> 'GIVE',
+					'post_subject'	=> 'Topic',
+					'poster_id'		=> 2,
+					'thankers'		=> [['user_id' => 999]],
+				],
+			], $properties);
+
+			$variables = $notification->get_email_template_variables();
+
+			$this->assertSame('Moderator 😀 & <mod>', $variables['USERNAME']);
+			$this->assertSame('', $notification->get_avatar());
 		}
 		finally
 		{

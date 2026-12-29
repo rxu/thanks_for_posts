@@ -19,6 +19,12 @@ require_once __DIR__ . '/base.php';
  */
 class thanking_test extends thanksforposts_functional_test_case
 {
+	protected function setUp(): void
+	{
+		parent::setUp();
+		$this->ensure_thanks_fixture();
+	}
+
 	public function test_toplist_on_index()
 	{
 		$this->login();
@@ -496,6 +502,62 @@ class thanking_test extends thanksforposts_functional_test_case
 
 		$crawler = self::request('GET', 'app.php/toplist');
 		$this->assertGreaterThan(0, $crawler->filter('input[name="username"]')->count(), 'Expected a login form for guest access to toplist');
+	}
+
+	public function test_anonymous_cannot_thank_or_remove_thanks()
+	{
+		$this->get_db();
+
+		$prefix = 'an' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$option_id = $this->get_acl_option_id('f_thanks');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Anonymous thanks guard ' . uniqid('', true), 'Anonymous thanks guard body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			// Grant f_thanks directly to the anonymous user so only the server-side guard can reject it.
+			$this->db->sql_query('INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . ANONYMOUS . ', 2, ' . (int) $option_id . ', 1)');
+			$this->clear_user_permissions(ANONYMOUS);
+			$this->purge_cache();
+
+			$sql = 'SELECT user_form_salt FROM ' . USERS_TABLE . ' WHERE user_id = ' . ANONYMOUS;
+			$result = $this->db->sql_query($sql);
+			$salt = (string) $this->db->sql_fetchfield('user_form_salt');
+			$this->db->sql_freeresult($result);
+			$hash = substr(hash_hmac('sha256', 'thanks_for_posts', $salt), 0, 16);
+
+			$thanks_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&thanks={$post_id}&to_id={$author_id}&from_id=" . ANONYMOUS . "&hash={$hash}";
+			self::request('GET', $thanks_url);
+			$this->assertSame(0, $this->get_thanks_count('post_id', $post_id, 2));
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+			$remove_url = "viewtopic.php?f=2&t={$topic_id}&p={$post_id}&rthanks={$post_id}&to_id={$author_id}&from_id=" . ANONYMOUS . "&hash={$hash}";
+			$crawler = self::request('GET', $remove_url);
+			$this->assertContainsLang('INCORRECT_THANKS', $crawler->filter('html')->text());
+			$this->assertSame(1, $this->get_thanks_count('post_id', $post_id, 2));
+		}
+		finally
+		{
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . ANONYMOUS . ' AND forum_id = 2 AND auth_option_id = ' . (int) $option_id;
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions(ANONYMOUS);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
+		}
 	}
 
 	public function test_f_thanks_controls_button()
@@ -1116,11 +1178,22 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->assertContains('gfksx.thanksforposts.notification.type.thanks', $types);
 			$this->assertContains('gfksx.thanksforposts.notification.type.thanks_remove', $types);
 
+			$thanks_type_ids = $this->get_thanks_notification_type_ids();
+			foreach ($post_ids as $post_id)
+			{
+				foreach ($thanks_type_ids as $type_id)
+				{
+					$this->insert_notification_email($type_id, $post_id, $topic_id, (int) key($this->user_exists('admin')));
+				}
+			}
+			$this->assertGreaterThan(0, $this->count_rows('phpbb_notification_emails', $this->db->sql_in_set('item_id', $post_ids)));
+
 			$this->login();
 			$this->delete_topic($topic_id);
 			$topic_id = 0;
 
 			$this->assertCount(0, $this->get_post_notifications($post_ids));
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', $this->db->sql_in_set('item_id', $post_ids)));
 		}
 		finally
 		{

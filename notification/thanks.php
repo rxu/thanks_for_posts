@@ -115,7 +115,39 @@ class thanks extends \phpbb\notification\type\base
 	public function get_avatar()
 	{
 		$thankers = $this->get_data('thankers');
-		return (count($thankers) == 1) ? $this->user_loader->get_avatar($thankers[0]['user_id']) : '';
+		return (is_array($thankers) && count($thankers) == 1) ? $this->user_loader->get_avatar($thankers[0]['user_id']) : '';
+	}
+
+	/**
+	* Return existing thankers, skipping users that have been deleted.
+	*
+	* @return array
+	*/
+	protected function get_existing_thankers()
+	{
+		$thankers = $this->get_data('thankers');
+		if (!is_array($thankers))
+		{
+			return [];
+		}
+
+		$existing = [];
+		foreach ($thankers as $thanker)
+		{
+			if (!isset($thanker['user_id']))
+			{
+				continue;
+			}
+
+			$user_id = (int) $thanker['user_id'];
+			$user = $this->user_loader->get_user($user_id);
+			if (is_array($user) && isset($user['user_id']) && (int) $user['user_id'] === $user_id)
+			{
+				$existing[] = $thanker;
+			}
+		}
+
+		return $existing;
 	}
 
 	/**
@@ -125,13 +157,8 @@ class thanks extends \phpbb\notification\type\base
 	*/
 	public function get_title()
 	{
-		$thankers = $this->get_data('thankers');
+		$thankers = $this->get_existing_thankers();
 		$usernames = [];
-
-		if (!is_array($thankers))
-		{
-			$thankers = [];
-		}
 
 		$thankers_cnt = count($thankers);
 		$thankers = $this->trim_user_ary($thankers);
@@ -166,19 +193,26 @@ class thanks extends \phpbb\notification\type\base
 	public function users_to_query()
 	{
 		$thankers = $this->get_data('thankers');
-		$users = [
-			$this->get_data('user_id'),
-		];
+		$users = [];
+
+		$poster_id = (int) $this->get_data('poster_id');
+		if ($poster_id)
+		{
+			$users[] = $poster_id;
+		}
 
 		if (is_array($thankers))
 		{
 			foreach ($thankers as $thanker)
 			{
-				$users[] = $thanker['user_id'];
+				if (isset($thanker['user_id']))
+				{
+					$users[] = (int) $thanker['user_id'];
+				}
 			}
 		}
 
-		return $users;
+		return array_values(array_unique($users));
 	}
 
 	/**
@@ -248,8 +282,8 @@ class thanks extends \phpbb\notification\type\base
 		$username = $this->user_loader->get_username($this->get_data('poster_id'), 'username');
 
 		$thanker_name = $this->user->data['username'];
-		$thankers = $this->get_data('thankers');
-		if (is_array($thankers) && isset($thankers[0]['user_id']))
+		$thankers = $this->get_existing_thankers();
+		if (isset($thankers[0]['user_id']))
 		{
 			$thanker_name = $this->user_loader->get_username((int) $thankers[0]['user_id'], 'username');
 		}
@@ -275,7 +309,12 @@ class thanks extends \phpbb\notification\type\base
 	*/
 	public function create_insert_array($thanks_data, $pre_create_data = [])
 	{
-		$thankers = $thanks_data['thankers'] ?? [];
+		// On update keep the existing history unless the caller passed a new list.
+		$thankers = $thanks_data['thankers'] ?? $this->get_data('thankers');
+		if (!is_array($thankers))
+		{
+			$thankers = [];
+		}
 
 		// Do not add thanker data again if it already exists on notification update
 		$thanker_ids = array_map('intval', array_column($thankers, 'user_id'));

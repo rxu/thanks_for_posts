@@ -46,14 +46,4 @@ class thanks_remove extends thanks
 		'lang'	=> 'NOTIFICATION_TYPE_THANKS_REMOVE',
 		'group'	=> 'NOTIFICATION_GROUP_MISCELLANEOUS',
 	];
-
-	/**
-	* Get the id of the parent
-	*
-	* @param array $thanks_data The data from the thank
-	*/
-	public static function get_item_parent_id($thanks_data)
-	{
-		return (int) $thanks_data['topic_id'];
-	}
 }
