@@ -105,6 +105,8 @@ class listener implements EventSubscriberInterface
 			'core.index_modify_page_title'				=> 'get_thanks_list',
 			'core.memberlist_view_profile'				=> 'memberlist_viewprofile',
 			'core.delete_posts_in_transaction'			=> 'delete_post_thanks',
+			'core.set_post_visibility_after'			=> 'invalidate_thanks_cache',
+			'core.set_topic_visibility_after'			=> 'invalidate_thanks_cache',
 			'core.move_topics_before_query'				=> 'move_topics_before_query',
 			'core.move_posts_after'						=> 'move_posts_after',
 			'core.acp_manage_forums_move_content_sql_before'	=> 'acp_manage_forums_move_content_sql_before',
@@ -144,7 +146,7 @@ class listener implements EventSubscriberInterface
 		{
 			// The index block links to the thanks list even for users whose
 			// header quick link is hidden, so build the route here when needed.
-			$vars['U_THANKS_LIST'] = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller');
+			$vars['U_INDEX_THANKS_LIST'] = $this->controller_helper->route('gfksx_thanksforposts_thankslist_controller');
 		}
 		$this->template->assign_vars($vars);
 
@@ -170,6 +172,11 @@ class listener implements EventSubscriberInterface
 	{
 		$post_ids = $event['post_ids'];
 		$this->helper->delete_post_thanks($post_ids);
+	}
+
+	public function invalidate_thanks_cache($event)
+	{
+		$this->helper->invalidate_thanks_cache();
 	}
 
 	public function move_topics_before_query($event)

@@ -445,6 +445,14 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$giver_data = $this->request_profile_data($giver_id, true);
 			$this->assertSame(1, (int) $giver_data['total']);
 
+			// The givens list keeps the historical recipient as the post author.
+			$crawler = self::request('GET', 'app.php/thankslist/givens/' . $giver_id . '/true');
+			$author_cell = $crawler->filter('div.search.post dt.author');
+			$this->assertCount(1, $author_cell);
+			$this->assertStringContainsString($old_name, $author_cell->text());
+			$this->assertStringNotContainsString($new_name, $author_cell->text());
+			$this->assertStringContainsString('u=' . $old_id, (string) $author_cell->filter('a')->attr('href'));
+
 			$rows = $this->get_post_notifications($post_id);
 			$this->assertCount(1, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);

@@ -575,6 +575,68 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->assertGreaterThan(0, $crawler->filter('input[name="username"]')->count(), 'Expected a login form for guest access to toplist');
 	}
 
+	public function test_index_thanks_list_link_for_guest_and_user_without_permission()
+	{
+		$this->get_db();
+
+		$prefix = 'il' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$no_view_name = $prefix . 'n';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+		$no_view_id = $this->create_registered_user($no_view_name);
+
+		$old_top_number = $this->get_config_value('thanks_top_number');
+		$u_view_option = $this->get_acl_option_id('u_viewthanks');
+		$topic_id = $post_id = 0;
+
+		try
+		{
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Index toplist link topic ' . uniqid('', true), 'Index toplist link body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $giver_id);
+			$this->set_config_value('thanks_top_number', 100);
+
+			$sql = 'INSERT INTO ' . ACL_USERS_TABLE . ' (user_id, forum_id, auth_option_id, auth_setting)
+				VALUES (' . $no_view_id . ', 0, ' . $u_view_option . ', 0)';
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($no_view_id);
+			$this->purge_cache();
+
+			$crawler = self::request('GET', 'index.php');
+			$index_link = $crawler->filter('.stat-block.thanks-list > h3 > a');
+			$this->assertCount(1, $index_link);
+			$this->assertStringContainsString('thankslist', (string) $index_link->attr('href'));
+			$this->assertCount(0, $crawler->filter('a[role="menuitem"][href*="thankslist"]'));
+
+			$this->login($no_view_name);
+			$crawler = self::request('GET', 'index.php');
+			$index_link = $crawler->filter('.stat-block.thanks-list > h3 > a');
+			$this->assertCount(1, $index_link);
+			$this->assertStringContainsString('thankslist', (string) $index_link->attr('href'));
+			$this->assertCount(0, $crawler->filter('a[role="menuitem"][href*="thankslist"]'));
+		}
+		finally
+		{
+			if (!empty($this->sid))
+			{
+				$this->logout();
+			}
+			$this->set_config_value('thanks_top_number', $old_top_number);
+
+			$sql = 'DELETE FROM ' . ACL_USERS_TABLE . '
+				WHERE user_id = ' . $no_view_id . ' AND forum_id = 0 AND auth_option_id = ' . $u_view_option;
+			$this->db->sql_query($sql);
+			$this->clear_user_permissions($no_view_id);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id, $no_view_id], $post_id ? [$post_id] : []);
+		}
+	}
+
 	public function test_anonymous_cannot_thank_or_remove_thanks()
 	{
 		$this->get_db();

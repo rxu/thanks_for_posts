@@ -59,8 +59,8 @@ $lang = array_merge($lang, [
 
 	'FOR_MESSAGE'				=> ' por mensaje',
 	'FURTHER_THANKS'     	    => [
-		1 => ' y otro usario',
-		2 => ' y d% usuarios más',
+		1 => ' y otro usuario',
+		2 => ' y %d usuarios más',
 	],
 
 	'NO_VIEW_USERS_THANKS'		=> 'No está autorizado para ver la lista de gracias.',

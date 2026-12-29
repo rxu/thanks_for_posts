@@ -965,4 +965,89 @@ class visibility_test extends thanksforposts_functional_test_case
 			$this->purge_cache();
 		}
 	}
+
+	public function test_visibility_changes_invalidate_index_toplist_cache()
+	{
+		$this->get_db();
+		$this->add_lang(['common', 'mcp', 'posting']);
+
+		$prefix = 'vc' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$topic_id = $post_id = $reply_id = 0;
+		$old_top_number = $this->get_config_value('thanks_top_number');
+		$old_flood_interval = $this->get_config_value('flood_interval');
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('thanks_top_number', 100);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Visibility cache topic ' . uniqid('', true), 'Visibility cache topic body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$reply = $this->create_post(2, $topic_id, 'Re: visibility cache topic', 'Visibility cache reply body');
+			$reply_id = (int) $reply['post_id'];
+			$this->logout();
+
+			$this->insert_thanks($reply_id, $topic_id, 2, $author_id, $giver_id);
+			$this->purge_cache();
+
+			// Prime the cached index toplist as a guest.
+			$crawler = self::request('GET', 'index.php');
+			$this->assertStringContainsString($author_name . ' (1)', $crawler->filter('.stat-block.thanks-list')->text());
+
+			// Soft-delete the thanked post through posting.php.
+			$this->login();
+			$crawler = self::request('GET', 'posting.php?mode=delete&f=2&p=' . $reply_id . '&sid=' . $this->sid);
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('POST_DELETED', $crawler->text());
+			$this->logout();
+
+			// No purge_cache(): the visibility event must invalidate the cached toplist.
+			$crawler = self::request('GET', 'index.php');
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->count() ? $crawler->filter('.stat-block.thanks-list')->text() : '';
+			$this->assertStringNotContainsString($author_name, $toplist_text);
+
+			// Restore the post and prime the cache again.
+			$this->login();
+			$crawler = self::request('GET', 'viewtopic.php?t=' . $topic_id . '&sid=' . $this->sid);
+			$form = $crawler->filter('#p' . $reply_id)->selectButton($this->lang('RESTORE'))->form();
+			$crawler = self::submit($form);
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('POST_RESTORED_SUCCESS', $crawler->text());
+			$this->logout();
+
+			$crawler = self::request('GET', 'index.php');
+			$this->assertStringContainsString($author_name . ' (1)', $crawler->filter('.stat-block.thanks-list')->text());
+
+			// Soft-delete the whole topic via quickmod.
+			$this->login();
+			$crawler = $this->get_quickmod_page($topic_id, 'DELETE_TOPIC');
+			$form = $crawler->selectButton($this->lang('YES'))->form();
+			$crawler = self::submit($form);
+			$this->assertContainsLang('TOPIC_DELETED_SUCCESS', $crawler->text());
+			$this->logout();
+
+			$crawler = self::request('GET', 'index.php');
+			$toplist_text = $crawler->filter('.stat-block.thanks-list')->count() ? $crawler->filter('.stat-block.thanks-list')->text() : '';
+			$this->assertStringNotContainsString($author_name, $toplist_text);
+		}
+		finally
+		{
+			if (!empty($this->sid))
+			{
+				$this->logout();
+			}
+			$this->set_config_value('thanks_top_number', $old_top_number);
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], array_filter([$post_id, $reply_id]));
+		}
+	}
 }

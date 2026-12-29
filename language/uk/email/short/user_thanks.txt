@@ -1,7 +1,12 @@
-Subject: {THANKS_SUBG}
+Subject: {THANKS_SUBG} - "{POST_SUBJECT}"
 
-Користувач {USERNAME} пише:
+Вітаємо, {POSTER_NAME}!
 
-{POST_THANKS}: {U_POST_THANKS}
+Користувач {USERNAME} пише на "{SITENAME}" щодо повідомлення "{POST_SUBJECT}":
+
+{POST_THANKS}
+
+Щоб переглянути повідомлення, перейдіть за посиланням:
+{U_POST_THANKS}
 
 {EMAIL_SIG}
