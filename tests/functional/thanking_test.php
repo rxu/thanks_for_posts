@@ -916,7 +916,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_thanks_notifications_replace_opposite_type()
+	public function test_thanks_notifications_keep_history_on_toggle()
 	{
 		$this->get_db();
 
@@ -936,7 +936,7 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->set_config_value('remove_thanks', 1);
 
 			$this->login($author_name);
-			$topic = $this->create_topic(2, 'Notification replace topic ' . uniqid('', true), 'Notification replace body');
+			$topic = $this->create_topic(2, 'Notification history topic ' . uniqid('', true), 'Notification history body');
 			$topic_id = (int) $topic['topic_id'];
 			$post_id = (int) $topic['post_id'];
 			$this->logout();
@@ -955,17 +955,22 @@ class thanking_test extends thanksforposts_functional_test_case
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[0]['notification_type_name']);
-			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertCount(2, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[1]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
 
-			// Re-adding thanks must replace the removal notice and keep a fresh thanker list.
+			// Re-adding thanks keeps both history entries without duplicating the thanker.
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
+			$this->assertCount(2, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
-			$this->assertSame([$giver_id], array_map('intval', array_column($rows[0]['notification_data']['thankers'], 'user_id')));
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
 		}
 		finally
 		{
@@ -985,7 +990,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_thanks_notifications_keep_other_thankers_on_remove()
+	public function test_thanks_notifications_keep_history_on_remove()
 	{
 		$this->get_db();
 
@@ -1026,7 +1031,7 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
 			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
 
-			// Removing one thanks keeps the thanks notification for the other thanker.
+			// Removing one thanks preserves the historical thanks notification.
 			$this->login($giver_a_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
@@ -1034,19 +1039,21 @@ class thanking_test extends thanksforposts_functional_test_case
 			$rows = $this->get_post_notifications($post_id);
 			$this->assertCount(2, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
-			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
 			$this->assertSame([$giver_a_id], $this->get_notification_thanker_ids($rows[1]));
 
-			// Re-adding clears the removal notice and restores the full thanker list.
+			// Re-adding thanks keeps the removal history and does not duplicate the thanker.
 			$this->login($giver_a_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
+			$this->assertCount(2, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
 			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_a_id], $this->get_notification_thanker_ids($rows[1]));
 		}
 		finally
 		{
@@ -1134,7 +1141,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_clear_list_updates_and_removes_thanks_notifications()
+	public function test_clear_list_keeps_thanks_notifications()
 	{
 		$this->get_db();
 
@@ -1173,31 +1180,25 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
 			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
 
-			// Clearing one user's given thanks keeps the notification for the other thanker.
-			$this->login();
-			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_a_id . '&list_thanks=give&sid=' . $this->sid);
-			$form = $crawler->selectButton($this->lang('YES'))->form();
-			self::submit($form);
-			$this->logout();
+			// Clearing given thanks keeps the historical notification data intact.
+			foreach ([$giver_a_id, $giver_b_id] as $giver_id)
+			{
+				$this->login();
+				$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_id . '&list_thanks=give&sid=' . $this->sid);
+				$form = $crawler->selectButton($this->lang('YES'))->form();
+				self::submit($form);
+				$this->logout();
 
-			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
-			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+				$rows = $this->get_post_notifications($post_id);
+				$this->assertCount(1, $rows);
+				$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+				$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			}
 
-			// Clearing the remaining given thanks removes the notification.
-			$this->login();
-			$crawler = self::request('GET', 'memberlist.php?mode=viewprofile&u=' . $giver_b_id . '&list_thanks=give&sid=' . $this->sid);
-			$form = $crawler->selectButton($this->lang('YES'))->form();
-			self::submit($form);
-			$this->logout();
-			$this->assertCount(0, $this->get_post_notifications($post_id));
-
-			// Clearing the post thanks also removes a fresh notification.
+			// Re-adding thanks does not duplicate history, and clearing the post keeps it too.
 			$this->login($giver_a_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
-			$this->assertCount(1, $this->get_post_notifications($post_id));
 
 			$this->login();
 			$crawler = self::request('GET', 'viewtopic.php?f=2&t=' . $topic_id . '&p=' . $post_id . '&list_thanks=post&sid=' . $this->sid);
@@ -1206,7 +1207,10 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->logout();
 
 			$this->assertSame(0, $this->get_thanks_count('post_id', $post_id, 2));
-			$this->assertCount(0, $this->get_post_notifications($post_id));
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
 		}
 		finally
 		{
@@ -1226,7 +1230,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_thanks_toggle_cleans_notification_emails()
+	public function test_thanks_toggle_keeps_notification_emails_and_history()
 	{
 		$this->get_db();
 
@@ -1269,42 +1273,48 @@ class thanking_test extends thanksforposts_functional_test_case
 			$this->insert_notification_email($thanks_type_id, $post_id, $topic_id, $author_id);
 			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $thanks_type_id));
 
-			// Removing the last thanks clears both tables for the thanks notification.
+			// Removing the last thanks keeps both history notifications and the email marker.
 			$this->login($giver_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
-			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertCount(2, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
 			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
-			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[1]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $thanks_type_id));
 
-			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+			$this->insert_notification_email($remove_type_id, $post_id, $topic_id, $author_id);
 			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
 
-			// Thanking again clears the remove email marker and creates a fresh thanks notification.
+			// Thanking again keeps the removal marker and does not duplicate history.
 			$this->login($giver_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
+			$this->assertCount(2, $rows);
 			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
 			$this->assertSame($author_id, (int) $rows[0]['user_id']);
 			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
-			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $thanks_type_id));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
 
-			// A subsequent removal recreates the cleaned remove notification.
+			// A subsequent removal keeps the existing history rows as well.
 			$this->login($giver_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
-			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+			$this->assertCount(2, $rows);
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
+			$this->assertSame(2, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
 		}
 		finally
 		{

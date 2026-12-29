@@ -383,7 +383,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_mcp_change_poster_updates_thanks_and_notifications()
+	public function test_mcp_change_poster_preserves_thanks_history()
 	{
 		$this->get_db();
 
@@ -391,15 +391,17 @@ class data_sync_test extends thanksforposts_functional_test_case
 		$old_name = $prefix . 'old';
 		$new_name = $prefix . 'new';
 		$giver_name = $prefix . 'giver';
+		$giver2_name = $prefix . 'giver2';
 
 		$old_id = $this->create_registered_user($old_name);
 		$new_id = $this->create_registered_user($new_name);
 		$giver_id = $this->create_registered_user($giver_name);
+		$giver2_id = $this->create_registered_user($giver2_name);
 
 		$topic_id = $post_id = 0;
 		$old_flood_interval = $this->get_config_value('flood_interval');
 		$old_remove_thanks = $this->get_config_value('remove_thanks');
-		$title = 'Change poster sync ' . uniqid('', true);
+		$title = 'Change poster history ' . uniqid('', true);
 
 		try
 		{
@@ -407,7 +409,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->set_config_value('remove_thanks', 1);
 
 			$this->login($old_name);
-			$topic = $this->create_topic(2, $title, 'Change poster sync body');
+			$topic = $this->create_topic(2, $title, 'Change poster history body');
 			$topic_id = (int) $topic['topic_id'];
 			$post_id = (int) $topic['post_id'];
 			$this->logout();
@@ -429,16 +431,15 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$thanks_rows = $this->get_thanks_rows_by_post($post_id);
 			$this->assertCount(1, $thanks_rows);
-			$this->assertSame($new_id, (int) $thanks_rows[0]['poster_id']);
+			$this->assertSame($old_id, (int) $thanks_rows[0]['poster_id']);
 			$this->assertSame($giver_id, (int) $thanks_rows[0]['user_id']);
 
 			$old_data = $this->request_profile_data($old_id, false);
-			$this->assertSame(0, (int) $old_data['total']);
-			$this->assertStringNotContainsString($giver_name, $old_data['html']);
+			$this->assertSame(1, (int) $old_data['total']);
+			$this->assertStringContainsString($giver_name, $old_data['html']);
 
 			$new_data = $this->request_profile_data($new_id, false);
-			$this->assertSame(1, (int) $new_data['total']);
-			$this->assertStringContainsString($giver_name, $new_data['html']);
+			$this->assertSame(0, (int) $new_data['total']);
 
 			$giver_data = $this->request_profile_data($giver_id, true);
 			$this->assertSame(1, (int) $giver_data['total']);
@@ -446,34 +447,55 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$rows = $this->get_post_notifications($post_id);
 			$this->assertCount(1, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
-			$this->assertSame($new_id, (int) $rows[0]['user_id']);
-			$this->assertSame($new_id, (int) $rows[0]['notification_data']['poster_id']);
+			$this->assertSame($old_id, (int) $rows[0]['user_id']);
+			$this->assertSame($old_id, (int) $rows[0]['notification_data']['poster_id']);
 			$this->assertSame($post_id, (int) $rows[0]['notification_data']['post_id']);
-			$this->assertSame($giver_id, (int) $rows[0]['notification_data']['thankers'][0]['user_id']);
-			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id . ' AND user_id = ' . $old_id));
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
 
+			// Future thanks notify the current author without rewriting the old notification.
 			$this->logout();
+			$this->login($giver2_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(2, $rows);
+			$rows_by_user = [];
+			foreach ($rows as $row)
+			{
+				$rows_by_user[(int) $row['user_id']][$row['notification_type_name']] = $row;
+			}
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows_by_user[$old_id]['gfksx.thanksforposts.notification.type.thanks']));
+			$this->assertSame($old_id, (int) $rows_by_user[$old_id]['gfksx.thanksforposts.notification.type.thanks']['notification_data']['poster_id']);
+			$this->assertSame([$giver2_id], $this->get_notification_thanker_ids($rows_by_user[$new_id]['gfksx.thanksforposts.notification.type.thanks']));
+			$this->assertSame($new_id, (int) $rows_by_user[$new_id]['gfksx.thanksforposts.notification.type.thanks']['notification_data']['poster_id']);
+
+			// Removing the original thank notifies the original author only.
 			$this->login($giver_name);
 			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[0]['notification_type_name']);
-			$this->assertSame($new_id, (int) $rows[0]['user_id']);
-			$this->assertSame($new_id, (int) $rows[0]['notification_data']['poster_id']);
-			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
-			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id . ' AND user_id = ' . $old_id));
+			$this->assertCount(3, $rows);
+			$rows_by_user = [];
+			foreach ($rows as $row)
+			{
+				$rows_by_user[(int) $row['user_id']][$row['notification_type_name']] = $row;
+			}
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows_by_user[$old_id]['gfksx.thanksforposts.notification.type.thanks']));
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows_by_user[$old_id]['gfksx.thanksforposts.notification.type.thanks_remove']));
+			$this->assertSame($old_id, (int) $rows_by_user[$old_id]['gfksx.thanksforposts.notification.type.thanks_remove']['notification_data']['poster_id']);
+			$this->assertSame([$giver2_id], $this->get_notification_thanker_ids($rows_by_user[$new_id]['gfksx.thanksforposts.notification.type.thanks']));
 		}
 		finally
 		{
 			$this->set_config_value('flood_interval', $old_flood_interval);
 			$this->set_config_value('remove_thanks', $old_remove_thanks);
-			$this->cleanup_test_data(0, $topic_id, [$old_id, $new_id, $giver_id], $post_id ? [$post_id] : []);
+			$this->cleanup_test_data(0, $topic_id, [$old_id, $new_id, $giver_id, $giver2_id], $post_id ? [$post_id] : []);
 		}
 	}
 
-	public function test_delete_user_keeps_notifications_for_remaining_thankers()
+	public function test_delete_user_keeps_notification_history()
 	{
 		$this->get_db();
 
@@ -528,7 +550,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
 			$this->assertSame($author_id, (int) $rows[0]['user_id']);
 			$this->assertSame($author_id, (int) $rows[0]['notification_data']['poster_id']);
-			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame([$giver_a_id, $giver_b_id], $this->get_notification_thanker_ids($rows[0]));
 
 			$author_data = $this->request_profile_data($author_id, false);
 			$this->assertSame(1, (int) $author_data['total']);
@@ -720,7 +742,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_mcp_change_poster_removes_new_poster_self_thanks()
+	public function test_mcp_change_poster_preserves_all_thanks_history()
 	{
 		$this->get_db();
 
@@ -763,27 +785,30 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->change_poster_via_mcp($post_id, $new_name);
 
 			$thanks_rows = $this->get_thanks_rows_by_post($post_id);
-			$this->assertCount(1, $thanks_rows);
-			$this->assertSame($new_id, (int) $thanks_rows[0]['poster_id']);
-			$this->assertSame($other_id, (int) $thanks_rows[0]['user_id']);
-			$this->assertSame(0, $this->count_rows('phpbb_thanks', 'post_id = ' . $post_id . ' AND user_id = ' . $new_id));
+			$this->assertCount(2, $thanks_rows);
+			$thanks_by_user = [];
+			foreach ($thanks_rows as $thanks_row)
+			{
+				$thanks_by_user[(int) $thanks_row['user_id']] = $thanks_row;
+			}
+			$this->assertSame($old_id, (int) $thanks_by_user[$new_id]['poster_id']);
+			$this->assertSame($old_id, (int) $thanks_by_user[$other_id]['poster_id']);
 
 			$rows = $this->get_post_notifications($post_id);
 			$this->assertCount(1, $rows);
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
-			$this->assertSame($new_id, (int) $rows[0]['user_id']);
-			$this->assertSame($new_id, (int) $rows[0]['notification_data']['poster_id']);
-			$this->assertSame([$other_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame($old_id, (int) $rows[0]['user_id']);
+			$this->assertSame($old_id, (int) $rows[0]['notification_data']['poster_id']);
+			$this->assertSame([$other_id, $new_id], $this->get_notification_thanker_ids($rows[0]));
 
-			$old_data = $this->request_profile_data($old_id, false);
-			$this->assertSame(0, (int) $old_data['total']);
+			$old_received = $this->request_profile_data($old_id, false);
+			$this->assertSame(2, (int) $old_received['total']);
 
 			$new_received = $this->request_profile_data($new_id, false);
-			$this->assertSame(1, (int) $new_received['total']);
-			$this->assertStringContainsString($other_name, $new_received['html']);
+			$this->assertSame(0, (int) $new_received['total']);
 
 			$new_given = $this->request_profile_data($new_id, true);
-			$this->assertSame(0, (int) $new_given['total']);
+			$this->assertSame(1, (int) $new_given['total']);
 
 			$other_given = $this->request_profile_data($other_id, true);
 			$this->assertSame(1, (int) $other_given['total']);
@@ -795,7 +820,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_delete_user_cleans_thanks_remove_notifications()
+	public function test_delete_user_keeps_thanks_remove_history()
 	{
 		$this->get_db();
 
@@ -831,10 +856,11 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->logout();
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[0]['notification_type_name']);
-			$this->assertSame($author_id, (int) $rows[0]['user_id']);
-			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertCount(2, $rows);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks', $rows[0]['notification_type_name']);
+			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[1]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[1]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
 
 			$remove_type_id = $this->get_notification_type_id('gfksx.thanksforposts.notification.type.thanks_remove');
 			$this->assertGreaterThan(0, $remove_type_id);
@@ -846,8 +872,12 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_id));
 			$this->assertSame(0, $this->count_rows('phpbb_thanks', 'post_id = ' . $post_id));
-			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id));
-			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(2, $rows);
+			$this->assertSame($author_id, (int) $rows[1]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[1]));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
 		}
 		finally
 		{
@@ -857,7 +887,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		}
 	}
 
-	public function test_delete_user_keeps_remaining_thanks_remove_thankers()
+	public function test_delete_user_keeps_thanks_remove_notification_history()
 	{
 		$this->get_db();
 
@@ -873,6 +903,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 		$topic_id = $post_id = 0;
 		$old_flood_interval = $this->get_config_value('flood_interval');
 		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
 		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
 		$title = 'Delete user remove thankers ' . uniqid('', true);
 
@@ -905,9 +936,11 @@ class data_sync_test extends thanksforposts_functional_test_case
 			}
 
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
+			$this->assertCount(2, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
 			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[1]));
 
 			$remove_type_id = $this->get_notification_type_id($remove_type);
 			$this->insert_notification_email($remove_type_id, $post_id, $topic_id, $author_id);
@@ -916,16 +949,23 @@ class data_sync_test extends thanksforposts_functional_test_case
 
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_a_id));
 			$rows = $this->get_post_notifications($post_id);
-			$this->assertCount(1, $rows);
-			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
-			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertCount(2, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[1]));
 			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
 
 			$this->delete_user_via_acp($giver_b_id, 'retain');
 
 			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_b_id));
-			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id));
-			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(2, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame($remove_type, $rows[1]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[1]));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
 		}
 		finally
 		{

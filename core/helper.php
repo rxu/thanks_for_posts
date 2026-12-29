@@ -789,16 +789,7 @@ class helper
 		if (confirm_box(true))
 		{
 			$where_sql = $field_act . ' = ' . (int) $object_id;
-			$post_ids = $this->get_thanks_post_ids($where_sql);
 			$this->delete_thanks_rows($where_sql);
-			if ($mode === 'give')
-			{
-				$this->sync_thanks_notifications($post_ids);
-			}
-			else
-			{
-				$this->delete_thanks_notifications($post_ids);
-			}
 			$this->cache->destroy('sql', $this->thanks_table);
 			$this->invalidate_thanks_cache();
 
@@ -1344,65 +1335,6 @@ class helper
 	}
 
 	/**
-	 * Update thanks data when a post's author changes through MCP.
-	 *
-	 * @param int $post_id       Post ID
-	 * @param int $new_poster_id New post author ID
-	 * @return void
-	 */
-	public function change_poster_thanks($post_id, $new_poster_id)
-	{
-		$post_id = (int) $post_id;
-		$new_poster_id = (int) $new_poster_id;
-
-		if (!$post_id || !$new_poster_id)
-		{
-			return;
-		}
-
-		$this->db->sql_transaction('begin');
-
-		// The new author cannot thank their own post, so drop their existing thanks row.
-		$sql = 'DELETE FROM ' . $this->thanks_table . '
-			WHERE post_id = ' . $post_id . '
-				AND user_id = ' . $new_poster_id;
-		$this->db->sql_query($sql);
-
-		$sql = 'UPDATE ' . $this->thanks_table . '
-			SET poster_id = ' . $new_poster_id . '
-			WHERE post_id = ' . $post_id;
-		$this->db->sql_query($sql);
-
-		$this->db->sql_transaction('commit');
-
-		$this->cache->destroy('sql', $this->thanks_table);
-		$this->invalidate_thanks_cache();
-
-		$this->delete_thanks_notifications([$post_id]);
-		$post = $this->get_post_info($post_id);
-		if (!count($post))
-		{
-			return;
-		}
-
-		$thankers = $this->get_post_thankers($post_id);
-		if (!count($thankers))
-		{
-			return;
-		}
-
-		$this->add_notification([
-			'user_id'		=> (int) $thankers[0]['user_id'],
-			'post_id'		=> $post_id,
-			'poster_id'		=> $new_poster_id,
-			'topic_id'		=> (int) $post['topic_id'],
-			'forum_id'		=> (int) $post['forum_id'],
-			'lang_act'		=> 'GIVE',
-			'post_subject'	=> $post['post_subject'],
-		]);
-	}
-
-	/**
 	 * Update thanks data when ACP moves all content of a forum.
 	 *
 	 * @param array $table_ary Tables updated by move_forum_content()
@@ -1508,15 +1440,9 @@ class helper
 		$giver_where_sql = $this->db->sql_in_set('user_id', $user_ids) . '
 			AND ' . $this->db->sql_in_set('poster_id', $user_ids, true);
 
-		$poster_post_ids = $this->get_thanks_post_ids($poster_where_sql);
-		$giver_post_ids = $this->get_thanks_post_ids($giver_where_sql);
-
 		$this->delete_thanks_rows($poster_where_sql);
 		$this->delete_thanks_rows($giver_where_sql);
 		$this->delete_user_thanks_notifications($user_ids);
-		$this->delete_thanks_remove_notifications($user_ids);
-		$this->delete_thanks_notifications($poster_post_ids);
-		$this->sync_thanks_notifications($giver_post_ids);
 
 		$this->cache->destroy('sql', $this->thanks_table);
 		$this->invalidate_thanks_cache();
@@ -1862,28 +1788,6 @@ class helper
 	}
 
 	/**
-	 * Return distinct post IDs matching a thanks table WHERE clause.
-	 *
-	 * @param string $where_sql Already escaped/validated WHERE clause
-	 * @return int[]
-	 */
-	protected function get_thanks_post_ids($where_sql)
-	{
-		$sql = 'SELECT DISTINCT post_id
-			FROM ' . $this->thanks_table . '
-			WHERE ' . $where_sql;
-		$result = $this->db->sql_query($sql);
-		$post_ids = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$post_ids[] = (int) $row['post_id'];
-		}
-		$this->db->sql_freeresult($result);
-
-		return $post_ids;
-	}
-
-	/**
 	 * Delete extension notifications from the board and email notification tables.
 	 *
 	 * @param int[]|null $post_ids Post IDs, or null to delete all notifications of the types
@@ -1990,172 +1894,16 @@ class helper
 		}
 	}
 
-	/**
-	 * Remove deleted users from thanks_remove notifications.
-	 *
-	 * @param int[] $user_ids
-	 * @return void
-	 */
-	protected function delete_thanks_remove_notifications($user_ids)
-	{
-		$user_ids = array_values(array_unique(array_filter(array_map('intval', (array) $user_ids))));
-		if (!count($user_ids))
-		{
-			return;
-		}
-
-		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
-		$type_ids = array_values($this->notification_manager->get_notification_type_ids([$remove_type]));
-		if (!count($type_ids))
-		{
-			return;
-		}
-
-		$sql = 'SELECT notification_id, item_id, notification_data
-			FROM ' . $this->notifications_table . '
-			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
-		$result = $this->db->sql_query($sql);
-		$post_ids = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$post_id = (int) $row['item_id'];
-			$notification = $this->notification_manager->get_item_type_class($remove_type, $row);
-			$data = $notification->notification_data;
-			if (!is_array($data) || empty($data['thankers']) || !is_array($data['thankers']))
-			{
-				continue;
-			}
-
-			$thankers = [];
-			$removed = false;
-			foreach ($data['thankers'] as $thanker)
-			{
-				if (isset($thanker['user_id']) && in_array((int) $thanker['user_id'], $user_ids, true))
-				{
-					$removed = true;
-					continue;
-				}
-				$thankers[] = $thanker;
-			}
-
-			if (!$removed)
-			{
-				continue;
-			}
-
-			if (count($thankers))
-			{
-				$data['thankers'] = $thankers;
-				$notification->notification_data = $data;
-				$insert_data = $notification->get_insert_array();
-				$sql = 'UPDATE ' . $this->notifications_table . '
-					SET ' . $this->db->sql_build_array('UPDATE', ['notification_data' => $insert_data['notification_data']]) . '
-					WHERE notification_id = ' . (int) $row['notification_id'];
-				$this->db->sql_query($sql);
-			}
-			else
-			{
-				$post_ids[] = $post_id;
-			}
-		}
-		$this->db->sql_freeresult($result);
-
-		if (count($post_ids))
-		{
-			$this->delete_thanks_notifications($post_ids, [$remove_type]);
-		}
-	}
-
-	/**
-	 * Rebuild or remove thanks notifications for the given posts.
-	 *
-	 * @param int[] $post_ids
-	 * @return void
-	 */
-	public function sync_thanks_notifications($post_ids)
-	{
-		$post_ids = array_values(array_unique(array_filter(array_map('intval', (array) $post_ids))));
-		foreach ($post_ids as $post_id)
-		{
-			$this->sync_thanks_notification($post_id);
-		}
-	}
-
-	/**
-	 * Rebuild or remove the thanks notification for one post.
-	 *
-	 * @param int $post_id
-	 * @return void
-	 */
-	protected function sync_thanks_notification($post_id)
-	{
-		$post_id = (int) $post_id;
-		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
-		$post = $this->get_post_info($post_id);
-		$thankers = $post ? $this->get_post_thankers($post_id) : [];
-
-		if (!$post || !count($thankers))
-		{
-			$this->delete_thanks_notifications($post_id);
-			return;
-		}
-
-		if (!$this->notification_exists(['post_id' => $post_id], $thanks_type))
-		{
-			return;
-		}
-
-		$this->notification_manager->update_notifications($thanks_type, [
-			'user_id'		=> (int) $thankers[0]['user_id'],
-			'post_id'		=> $post_id,
-			'poster_id'		=> (int) $post['poster_id'],
-			'topic_id'		=> (int) $post['topic_id'],
-			'forum_id'		=> (int) $post['forum_id'],
-			'lang_act'		=> 'GIVE',
-			'post_subject'	=> $post['post_subject'],
-			'thankers'		=> $thankers,
-		]);
-	}
-
 	public function add_notification($notification_data, $notification_type_name = 'gfksx.thanksforposts.notification.type.thanks')
 	{
-		$post_id = (int) $notification_data['post_id'];
-		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
-		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$poster_id = (int) $notification_data['poster_id'];
 
-		if ($notification_type_name === $remove_type)
+		if ($this->notification_exists($notification_data, $notification_type_name, $poster_id))
 		{
-			$remaining_thankers = $this->get_post_thankers($post_id);
-			if (count($remaining_thankers))
-			{
-				$thanks_data = array_merge($notification_data, [
-					'lang_act'	=> 'GIVE',
-					'thankers'	=> $remaining_thankers,
-				]);
-
-				if ($this->notification_exists($thanks_data, $thanks_type))
-				{
-					$this->notification_manager->update_notifications($thanks_type, $thanks_data);
-				}
-				else
-				{
-					$this->notification_manager->add_notifications($thanks_type, $thanks_data);
-				}
-			}
-			else
-			{
-				$this->delete_thanks_notifications($post_id, [$thanks_type]);
-			}
-		}
-		else
-		{
-			$this->delete_thanks_notifications($post_id, [$remove_type]);
-			$notification_data['thankers'] = $this->get_post_thankers($post_id);
-		}
-
-		if ($this->notification_exists($notification_data, $notification_type_name))
-		{
-			$this->notification_manager->update_notifications($notification_type_name, $notification_data);
+			$this->notification_manager->update_notifications($notification_type_name, $notification_data, [
+				'item_id'	=> (int) $notification_data['post_id'],
+				'user_id'	=> $poster_id,
+			]);
 		}
 		else
 		{
@@ -2163,35 +1911,13 @@ class helper
 		}
 	}
 
-	/**
-	 * Return current thankers for a post.
-	 *
-	 * @param int $post_id
-	 * @return array
-	 */
-	protected function get_post_thankers($post_id)
-	{
-		$sql = 'SELECT user_id
-			FROM ' . $this->thanks_table . '
-			WHERE post_id = ' . (int) $post_id . '
-			ORDER BY thanks_time DESC, user_id ASC';
-		$result = $this->db->sql_query($sql);
-		$thankers = [];
-		while ($row = $this->db->sql_fetchrow($result))
-		{
-			$thankers[] = ['user_id' => (int) $row['user_id']];
-		}
-		$this->db->sql_freeresult($result);
-
-		return $thankers;
-	}
-
-	public function notification_exists($thanks_data, $notification_type_name)
+	public function notification_exists($thanks_data, $notification_type_name, $user_id)
 	{
 		$notification_type_id = $this->notification_manager->get_notification_type_id($notification_type_name);
 		$sql = 'SELECT notification_id FROM ' . $this->notifications_table . '
 			WHERE notification_type_id = ' . (int) $notification_type_id . '
-				AND item_id = ' . (int) $thanks_data['post_id'];
+				AND item_id = ' . (int) $thanks_data['post_id'] . '
+				AND user_id = ' . (int) $user_id;
 		$result = $this->db->sql_query($sql);
 		$item_id = $this->db->sql_fetchfield('notification_id');
 		$this->db->sql_freeresult($result);

@@ -113,7 +113,6 @@ class listener implements EventSubscriberInterface
 			'core.delete_posts_in_transaction'			=> 'delete_post_thanks',
 			'core.move_topics_before_query'				=> 'move_topics_before_query',
 			'core.move_posts_after'						=> 'move_posts_after',
-			'core.mcp_change_poster_after'				=> 'mcp_change_poster_after',
 			'core.acp_manage_forums_move_content_sql_before'	=> 'acp_manage_forums_move_content_sql_before',
 			'core.delete_forum_content_before_query'	=> 'delete_forum_content_before_query',
 			'core.delete_user_after'					=> 'delete_user_after',
@@ -185,17 +184,6 @@ class listener implements EventSubscriberInterface
 	{
 		$forum_id = isset($event['forum_row']['forum_id']) ? (int) $event['forum_row']['forum_id'] : 0;
 		$this->helper->move_post_thanks($event['post_ids'], (int) $event['topic_id'], $forum_id);
-	}
-
-	public function mcp_change_poster_after($event)
-	{
-		$post_info = $event['post_info'];
-		$userdata = $event['userdata'];
-
-		if (!empty($post_info['post_id']) && !empty($userdata['user_id']))
-		{
-			$this->helper->change_poster_thanks((int) $post_info['post_id'], (int) $userdata['user_id']);
-		}
 	}
 
 	public function acp_manage_forums_move_content_sql_before($event)

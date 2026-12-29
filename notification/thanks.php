@@ -275,13 +275,16 @@ class thanks extends \phpbb\notification\type\base
 	*/
 	public function create_insert_array($thanks_data, $pre_create_data = [])
 	{
-		if (array_key_exists('thankers', $thanks_data))
+		$thankers = $thanks_data['thankers'] ?? [];
+
+		// Do not add thanker data again if it already exists on notification update
+		$thanker_ids = array_map('intval', array_column($thankers, 'user_id'));
+		if (!in_array((int) $thanks_data['user_id'], $thanker_ids, true))
 		{
-			$thankers = $thanks_data['thankers'];
-		}
-		else
-		{
-			$thankers = [['user_id' => (int) $thanks_data['user_id']]];
+			$thankers = array_merge(
+				[['user_id' => (int) $thanks_data['user_id']]],
+				$thankers
+			);
 		}
 		$this->set_data('thankers', $thankers);
 
@@ -305,25 +308,12 @@ class thanks extends \phpbb\notification\type\base
 		$sql = 'SELECT notification_data
 			FROM ' . $this->notifications_table . '
 			WHERE notification_type_id = ' . (int) $this->notification_type_id . '
-				AND item_id = ' . (int) self::get_item_id($thanks_data);
+				AND item_id = ' . (int) self::get_item_id($thanks_data) . '
+				AND user_id = ' . (int) $thanks_data['poster_id'];
 		$result = $this->db->sql_query($sql);
 		if ($row = $this->db->sql_fetchrow($result))
 		{
 			$this->set_initial_data(['notification_data' => $row['notification_data']]);
-			if (!array_key_exists('thankers', $thanks_data))
-			{
-				$thankers = $this->get_data('thankers');
-				$thankers = is_array($thankers) ? $thankers : [];
-				$thanker_ids = array_map('intval', array_column($thankers, 'user_id'));
-				if (!in_array((int) $thanks_data['user_id'], $thanker_ids, true))
-				{
-					$thankers = array_merge(
-						[['user_id' => (int) $thanks_data['user_id']]],
-						$thankers
-					);
-				}
-				$thanks_data['thankers'] = $thankers;
-			}
 		}
 		$this->db->sql_freeresult($result);
 
