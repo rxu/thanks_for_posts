@@ -1932,8 +1932,7 @@ class helper
 	}
 
 	/**
-	 * Delete thanks_remove notifications that still reference deleted users
-	 * as the users who removed their thanks.
+	 * Remove deleted users from thanks_remove notifications.
 	 *
 	 * @param int[] $user_ids
 	 * @return void
@@ -1953,26 +1952,55 @@ class helper
 			return;
 		}
 
-		$sql = 'SELECT item_id, notification_data
+		$sql = 'SELECT notification_id, item_id, notification_data
 			FROM ' . $this->notifications_table . '
 			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
 		$result = $this->db->sql_query($sql);
 		$post_ids = [];
+		$kept_post_ids = [];
 		while ($row = $this->db->sql_fetchrow($result))
 		{
-			$data = $row['notification_data'] ? unserialize($row['notification_data']) : [];
+			$post_id = (int) $row['item_id'];
+			$notification = $this->notification_manager->get_item_type_class($remove_type, $row);
+			$data = $notification->notification_data;
 			if (!is_array($data) || empty($data['thankers']) || !is_array($data['thankers']))
 			{
+				$kept_post_ids[] = $post_id;
 				continue;
 			}
 
+			$thankers = [];
+			$removed = false;
 			foreach ($data['thankers'] as $thanker)
 			{
 				if (isset($thanker['user_id']) && in_array((int) $thanker['user_id'], $user_ids, true))
 				{
-					$post_ids[] = (int) $row['item_id'];
-					break;
+					$removed = true;
+					continue;
 				}
+				$thankers[] = $thanker;
+			}
+
+			if (!$removed)
+			{
+				$kept_post_ids[] = $post_id;
+				continue;
+			}
+
+			if (count($thankers))
+			{
+				$data['thankers'] = $thankers;
+				$notification->notification_data = $data;
+				$insert_data = $notification->get_insert_array();
+				$sql = 'UPDATE ' . $this->notifications_table . '
+					SET ' . $this->db->sql_build_array('UPDATE', ['notification_data' => $insert_data['notification_data']]) . '
+					WHERE notification_id = ' . (int) $row['notification_id'];
+				$this->db->sql_query($sql);
+				$kept_post_ids[] = $post_id;
+			}
+			else
+			{
+				$post_ids[] = $post_id;
 			}
 		}
 		$this->db->sql_freeresult($result);
@@ -1980,6 +2008,33 @@ class helper
 		if (count($post_ids))
 		{
 			$this->delete_thanks_notifications($post_ids, [$remove_type]);
+		}
+
+		// Without board notifications thanks_remove exists only in the email table,
+		// which does not store the removing users. Delete orphaned email rows so they
+		// cannot keep references to deleted users or block future notifications.
+		$kept_post_ids = array_flip($kept_post_ids);
+		$sql = 'SELECT DISTINCT item_id
+			FROM ' . $this->notification_emails_table . '
+			WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids);
+		$result = $this->db->sql_query($sql);
+		$orphan_post_ids = [];
+		while ($row = $this->db->sql_fetchrow($result))
+		{
+			$post_id = (int) $row['item_id'];
+			if (!isset($kept_post_ids[$post_id]))
+			{
+				$orphan_post_ids[] = $post_id;
+			}
+		}
+		$this->db->sql_freeresult($result);
+
+		foreach (array_chunk($orphan_post_ids, 500) as $chunk)
+		{
+			$sql = 'DELETE FROM ' . $this->notification_emails_table . '
+				WHERE ' . $this->db->sql_in_set('notification_type_id', $type_ids) . '
+					AND ' . $this->db->sql_in_set('item_id', $chunk);
+			$this->db->sql_query($sql);
 		}
 	}
 
@@ -2061,12 +2116,12 @@ class helper
 			}
 			else
 			{
-				$this->notification_manager->delete_notifications($thanks_type, $post_id);
+				$this->delete_thanks_notifications($post_id, [$thanks_type]);
 			}
 		}
 		else
 		{
-			$this->notification_manager->delete_notifications($remove_type, $post_id);
+			$this->delete_thanks_notifications($post_id, [$remove_type]);
 			$notification_data['thankers'] = $this->get_post_thankers($post_id);
 		}
 

@@ -234,6 +234,39 @@ abstract class thanksforposts_functional_test_case extends \phpbb_functional_tes
 	}
 
 	/**
+	 * @param string $type_name
+	 * @return int
+	 */
+	protected function get_notification_type_id($type_name)
+	{
+		$sql = 'SELECT notification_type_id
+			FROM ' . NOTIFICATION_TYPES_TABLE . "
+			WHERE notification_type_name = '" . $this->db->sql_escape($type_name) . "'";
+		$result = $this->db->sql_query($sql);
+		$type_id = (int) $this->db->sql_fetchfield('notification_type_id');
+		$this->db->sql_freeresult($result);
+
+		return $type_id;
+	}
+
+	/**
+	 * @param int $type_id
+	 * @param int $post_id
+	 * @param int $topic_id
+	 * @param int $user_id
+	 * @return void
+	 */
+	protected function insert_notification_email($type_id, $post_id, $topic_id, $user_id)
+	{
+		$this->db->sql_query('INSERT INTO phpbb_notification_emails ' . $this->db->sql_build_array('INSERT', [
+			'notification_type_id'	=> (int) $type_id,
+			'item_id'				=> (int) $post_id,
+			'item_parent_id'		=> (int) $topic_id,
+			'user_id'				=> (int) $user_id,
+		]));
+	}
+
+	/**
 	 * @param int $topic_id
 	 * @return array
 	 */

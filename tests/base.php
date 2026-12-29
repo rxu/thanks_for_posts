@@ -192,4 +192,32 @@ abstract class thanksforposts_test_case extends \phpbb_test_case
 		$reflection->setAccessible(true);
 		$reflection->setValue($helper, $value);
 	}
+
+	/**
+	 * Build a notification type instance without running its constructor.
+	 *
+	 * @param string $class      Notification type class
+	 * @param array  $data       Initial notification row data
+	 * @param array  $properties Protected property values to inject
+	 * @return \phpbb\notification\type\base
+	 */
+	protected function create_notification_instance($class, array $data, array $properties = [])
+	{
+		$notification = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+		if (isset($data['notification_data']) && is_array($data['notification_data']))
+		{
+			$data['notification_data'] = serialize($data['notification_data']);
+		}
+		$notification->set_initial_data($data);
+
+		$reflection = new \ReflectionClass($notification);
+		foreach ($properties as $property => $value)
+		{
+			$property_reflection = $reflection->getProperty($property);
+			$property_reflection->setAccessible(true);
+			$property_reflection->setValue($notification, $value);
+		}
+
+		return $notification;
+	}
 }

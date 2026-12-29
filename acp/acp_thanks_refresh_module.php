@@ -186,6 +186,7 @@ class acp_thanks_refresh_module
 				{
 					$update_post_ids[] = (int) $row['post_id'];
 				}
+				$update_post_ids = array_values(array_unique($update_post_ids));
 				$db->sql_freeresult($result);
 
 				$sql_ary['WHERE'] = 'p.poster_id <> t.poster_id';
@@ -226,6 +227,7 @@ class acp_thanks_refresh_module
 							poster_id = CASE post_id ' . implode(' ', $poster_cases) . ' ELSE poster_id END
 						WHERE ' . $db->sql_in_set('post_id', $chunk_ids);
 					$db->sql_query($sql);
+					$thanks_update += count($chunk_ids);
 				}
 
 				// Delete topic first posts thanks

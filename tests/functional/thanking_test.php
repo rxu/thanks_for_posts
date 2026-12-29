@@ -354,6 +354,7 @@ class thanking_test extends thanksforposts_functional_test_case
 		$this->set_config_value('flood_interval', 0);
 
 		$topic_id = $post_id = 0;
+		$missing_post_id = 16000000;
 
 		try
 		{
@@ -363,9 +364,10 @@ class thanking_test extends thanksforposts_functional_test_case
 			$post_id = (int) $topic['post_id'];
 			$this->logout();
 
-			// A self-thanks row and a giver row with a stale forum ID.
+			// A self-thanks row, a giver row with a stale forum ID and a row for a missing post.
 			$this->insert_thanks($post_id, $topic_id, 2, $author_id, $author_id);
 			$this->insert_thanks($post_id, $topic_id, 999999, $author_id, $giver_id);
+			$this->insert_thanks($missing_post_id, $topic_id, 2, $author_id, $giver_id);
 			$this->purge_cache();
 
 			$this->login();
@@ -377,9 +379,11 @@ class thanking_test extends thanksforposts_functional_test_case
 			$form = $crawler->selectButton('Yes')->form();
 			$crawler = self::submit($form);
 			$this->assertContainsLang('THANKS_REFRESHED_MSG', $crawler->filter('div[class="successbox"] > p')->text());
+			$this->assertSame('1', trim($crawler->filter('dd > span')->eq(0)->text()));
 
 			$this->assertSame(1, $this->get_thanks_count('post_id', $post_id, 2));
 			$this->assertSame(0, $this->get_thanks_count('user_id', $author_id, 2));
+			$this->assertSame(0, $this->get_thanks_count('post_id', $missing_post_id, 2));
 
 			$data = $this->request_profile_data($author_id, false);
 			$this->assertSame(1, (int) $data['total']);
@@ -391,6 +395,10 @@ class thanking_test extends thanksforposts_functional_test_case
 			if ($post_id)
 			{
 				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $post_id);
+			}
+			if ($missing_post_id)
+			{
+				$this->db->sql_query('DELETE FROM phpbb_thanks WHERE post_id = ' . $missing_post_id);
 			}
 			if ($topic_id)
 			{
@@ -1215,6 +1223,94 @@ class thanking_test extends thanksforposts_functional_test_case
 				$this->db->sql_query('DELETE FROM ' . TOPICS_TABLE . ' WHERE topic_id = ' . $topic_id);
 			}
 			$this->purge_cache();
+		}
+	}
+
+	public function test_thanks_toggle_cleans_notification_emails()
+	{
+		$this->get_db();
+
+		$prefix = 'ne' . substr(uniqid(), -6);
+		$author_name = $prefix . 'a';
+		$giver_name = $prefix . 'g';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$topic_id = $post_id = 0;
+		$thanks_type = 'gfksx.thanksforposts.notification.type.thanks';
+		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, 'Notification email toggle ' . uniqid('', true), 'Notification email toggle body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+			$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+
+			$thanks_type_id = $this->get_notification_type_id($thanks_type);
+			$remove_type_id = $this->get_notification_type_id($remove_type);
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
+			$this->insert_notification_email($thanks_type_id, $post_id, $topic_id, $author_id);
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $thanks_type_id));
+
+			// Removing the last thanks clears both tables for the thanks notification.
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+
+			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
+
+			// Thanking again clears the remove email marker and creates a fresh thanks notification.
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($thanks_type, $rows[0]['notification_type_name']);
+			$this->assertSame($author_id, (int) $rows[0]['user_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+
+			// A subsequent removal recreates the cleaned remove notification.
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
 		}
 	}
 }

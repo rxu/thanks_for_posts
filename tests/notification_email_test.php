@@ -40,7 +40,7 @@ class notification_email_test extends thanksforposts_test_case
 		]);
 
 		$user = $this->createMock(\phpbb\user::class);
-		$user->data = ['username' => 'Giver &#128512; &amp; &lt;tag&gt;'];
+		$user->data = ['username' => 'Moderator &#128512; &amp; &lt;mod&gt;'];
 		$user->method('optionget')->willReturn(false);
 
 		$auth = $this->createMock(\phpbb\auth\auth::class);
@@ -55,38 +55,41 @@ class notification_email_test extends thanksforposts_test_case
 				$messages = [
 					'THANKS_PM_SUBJECT_GIVE'	=> 'Thank &#128512; &amp; subject',
 					'THANKS_PM_MES_GIVE'		=> 'has thanked &#128512; &amp; you',
+					'THANKS_PM_SUBJECT_REMOVE'	=> 'Removed &#128512; &amp; subject',
+					'THANKS_PM_MES_REMOVE'		=> 'removed thanks &#128512; &amp; you',
 				];
 
 				return $messages[$key] ?? $key;
 			});
 
 			$user_loader = $this->createMock(\phpbb\user_loader::class);
-			$user_loader->method('get_username')->willReturn('Poster &#128512; &amp; Name');
+			$user_loader->method('get_username')->willReturnCallback(function ($user_id) {
+				$usernames = [
+					2	=> 'Poster &#128512; &amp; Name',
+					5	=> 'Giver &#128512; &amp; &lt;tag&gt;',
+					7	=> 'Remover &#128512; &amp; &lt;tag&gt;',
+				];
 
-			$notification = (new \ReflectionClass(\gfksx\thanksforposts\notification\thanks::class))
-				->newInstanceWithoutConstructor();
-			$notification->set_initial_data([
-				'item_id'			=> 42,
-				'notification_data'	=> serialize([
-					'lang_act'		=> 'GIVE',
-					'post_subject'	=> 'Topic &#128512; &amp; &#x1F600; &quot;quote&quot;',
-					'poster_id'		=> 2,
-				]),
-			]);
+				return $usernames[(int) $user_id] ?? 'Guest';
+			});
 
-			$reflection = new \ReflectionClass($notification);
-			foreach ([
+			$properties = [
 				'language'			=> $language,
 				'user'				=> $user,
 				'user_loader'		=> $user_loader,
 				'phpbb_root_path'	=> './',
 				'php_ext'			=> $phpEx,
-			] as $property => $value)
-			{
-				$property_reflection = $reflection->getProperty($property);
-				$property_reflection->setAccessible(true);
-				$property_reflection->setValue($notification, $value);
-			}
+			];
+
+			$notification = $this->create_notification_instance(\gfksx\thanksforposts\notification\thanks::class, [
+				'item_id'			=> 42,
+				'notification_data'	=> [
+					'lang_act'		=> 'GIVE',
+					'post_subject'	=> 'Topic &#128512; &amp; &#x1F600; &quot;quote&quot;',
+					'poster_id'		=> 2,
+					'thankers'		=> [['user_id' => 5]],
+				],
+			], $properties);
 
 			$variables = $notification->get_email_template_variables();
 
@@ -96,6 +99,37 @@ class notification_email_test extends thanksforposts_test_case
 			$this->assertSame('has thanked 😀 & you', $variables['POST_THANKS']);
 			$this->assertSame('Poster 😀 & Name', $variables['POSTER_NAME']);
 			$this->assertSame('http://board.example/viewtopic.php?p=42#p42', $variables['U_POST_THANKS']);
+
+			$notification = $this->create_notification_instance(\gfksx\thanksforposts\notification\thanks_remove::class, [
+				'item_id'			=> 42,
+				'notification_data'	=> [
+					'lang_act'		=> 'REMOVE',
+					'post_subject'	=> 'Topic &#128512; &amp; &quot;quote&quot;',
+					'poster_id'		=> 2,
+					'thankers'		=> [['user_id' => 7]],
+				],
+			], $properties);
+
+			$variables = $notification->get_email_template_variables();
+
+			$this->assertSame('Removed 😀 & subject', $variables['THANKS_SUBG']);
+			$this->assertSame('Remover 😀 & <tag>', $variables['USERNAME']);
+			$this->assertSame('Topic 😀 & "quote"', $variables['POST_SUBJECT']);
+			$this->assertSame('removed thanks 😀 & you', $variables['POST_THANKS']);
+			$this->assertSame('Poster 😀 & Name', $variables['POSTER_NAME']);
+
+			$notification = $this->create_notification_instance(\gfksx\thanksforposts\notification\thanks::class, [
+				'item_id'			=> 42,
+				'notification_data'	=> [
+					'lang_act'		=> 'GIVE',
+					'post_subject'	=> 'Topic',
+					'poster_id'		=> 2,
+				],
+			], $properties);
+
+			$variables = $notification->get_email_template_variables();
+
+			$this->assertSame('Moderator 😀 & <mod>', $variables['USERNAME']);
 		}
 		finally
 		{

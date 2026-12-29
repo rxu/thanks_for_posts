@@ -445,6 +445,7 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame('gfksx.thanksforposts.notification.type.thanks_remove', $rows[0]['notification_type_name']);
 			$this->assertSame($new_id, (int) $rows[0]['user_id']);
 			$this->assertSame($new_id, (int) $rows[0]['notification_data']['poster_id']);
+			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
 			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id . ' AND user_id = ' . $old_id));
 		}
 		finally
@@ -794,20 +795,10 @@ class data_sync_test extends thanksforposts_functional_test_case
 			$this->assertSame($author_id, (int) $rows[0]['user_id']);
 			$this->assertSame([$giver_id], $this->get_notification_thanker_ids($rows[0]));
 
-			$sql = 'SELECT notification_type_id
-				FROM ' . NOTIFICATION_TYPES_TABLE . "
-				WHERE notification_type_name = 'gfksx.thanksforposts.notification.type.thanks_remove'";
-			$result = $this->db->sql_query($sql);
-			$remove_type_id = (int) $this->db->sql_fetchfield('notification_type_id');
-			$this->db->sql_freeresult($result);
+			$remove_type_id = $this->get_notification_type_id('gfksx.thanksforposts.notification.type.thanks_remove');
 			$this->assertGreaterThan(0, $remove_type_id);
 
-			$this->db->sql_query('INSERT INTO phpbb_notification_emails ' . $this->db->sql_build_array('INSERT', [
-				'notification_type_id'	=> $remove_type_id,
-				'item_id'				=> $post_id,
-				'item_parent_id'		=> 0,
-				'user_id'				=> $author_id,
-			]));
+			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
 			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
 
 			$this->delete_user_via_acp($giver_id, 'retain');
@@ -821,6 +812,141 @@ class data_sync_test extends thanksforposts_functional_test_case
 		{
 			$this->set_config_value('flood_interval', $old_flood_interval);
 			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
+		}
+	}
+
+	public function test_delete_user_keeps_remaining_thanks_remove_thankers()
+	{
+		$this->get_db();
+
+		$prefix = 'ds' . substr(uniqid(), -6);
+		$author_name = $prefix . 'author';
+		$giver_a_name = $prefix . 'ga';
+		$giver_b_name = $prefix . 'gb';
+
+		$author_id = $this->create_registered_user($author_name);
+		$giver_a_id = $this->create_registered_user($giver_a_name);
+		$giver_b_id = $this->create_registered_user($giver_b_name);
+
+		$topic_id = $post_id = 0;
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$title = 'Delete user remove thankers ' . uniqid('', true);
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Delete user remove thankers body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+			$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+
+			foreach ([$giver_a_name, $giver_b_name] as $giver_name)
+			{
+				$this->login($giver_name);
+				self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+				$this->logout();
+			}
+
+			foreach ([$giver_a_name, $giver_b_name] as $giver_name)
+			{
+				$this->login($giver_name);
+				self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+				$this->logout();
+			}
+
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id, $giver_a_id], $this->get_notification_thanker_ids($rows[0]));
+
+			$remove_type_id = $this->get_notification_type_id($remove_type);
+			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+
+			$this->delete_user_via_acp($giver_a_id, 'retain');
+
+			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_a_id));
+			$rows = $this->get_post_notifications($post_id);
+			$this->assertCount(1, $rows);
+			$this->assertSame($remove_type, $rows[0]['notification_type_name']);
+			$this->assertSame([$giver_b_id], $this->get_notification_thanker_ids($rows[0]));
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
+
+			$this->delete_user_via_acp($giver_b_id, 'retain');
+
+			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_b_id));
+			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id));
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_a_id, $giver_b_id], $post_id ? [$post_id] : []);
+		}
+	}
+
+	public function test_delete_user_cleans_email_only_thanks_remove_notifications()
+	{
+		$this->get_db();
+
+		$prefix = 'ds' . substr(uniqid(), -6);
+		$author_name = $prefix . 'author';
+		$giver_name = $prefix . 'giver';
+		$author_id = $this->create_registered_user($author_name);
+		$giver_id = $this->create_registered_user($giver_name);
+
+		$topic_id = $post_id = 0;
+		$old_flood_interval = $this->get_config_value('flood_interval');
+		$old_remove_thanks = $this->get_config_value('remove_thanks');
+		$old_board_notifications = $this->get_config_value('allow_board_notifications');
+		$remove_type = 'gfksx.thanksforposts.notification.type.thanks_remove';
+		$title = 'Delete user email only remove ' . uniqid('', true);
+
+		try
+		{
+			$this->set_config_value('flood_interval', 0);
+			$this->set_config_value('remove_thanks', 1);
+
+			$this->login($author_name);
+			$topic = $this->create_topic(2, $title, 'Delete user email only remove body');
+			$topic_id = (int) $topic['topic_id'];
+			$post_id = (int) $topic['post_id'];
+			$this->logout();
+
+			$this->db->sql_query('DELETE FROM ' . NOTIFICATIONS_TABLE . ' WHERE item_id = ' . $post_id);
+			$this->db->sql_query('DELETE FROM phpbb_notification_emails WHERE item_id = ' . $post_id);
+
+			$this->set_config_value('allow_board_notifications', 0);
+
+			$this->login($giver_name);
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			self::request('GET', $this->get_thanks_action_url($topic_id, $post_id));
+			$this->logout();
+
+			$remove_type_id = $this->get_notification_type_id($remove_type);
+			$this->insert_notification_email($remove_type_id, $post_id, 0, $author_id);
+			$this->assertSame(1, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id . ' AND notification_type_id = ' . $remove_type_id));
+			$this->assertSame(0, $this->count_rows(NOTIFICATIONS_TABLE, 'item_id = ' . $post_id));
+
+			$this->delete_user_via_acp($giver_id, 'retain');
+
+			$this->assertSame(0, $this->count_rows(USERS_TABLE, 'user_id = ' . $giver_id));
+			$this->assertSame(0, $this->count_rows('phpbb_notification_emails', 'item_id = ' . $post_id));
+		}
+		finally
+		{
+			$this->set_config_value('flood_interval', $old_flood_interval);
+			$this->set_config_value('remove_thanks', $old_remove_thanks);
+			$this->set_config_value('allow_board_notifications', $old_board_notifications);
 			$this->cleanup_test_data(0, $topic_id, [$author_id, $giver_id], $post_id ? [$post_id] : []);
 		}
 	}

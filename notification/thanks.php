@@ -247,9 +247,16 @@ class thanks extends \phpbb\notification\type\base
 	{
 		$username = $this->user_loader->get_username($this->get_data('poster_id'), 'username');
 
+		$thanker_name = $this->user->data['username'];
+		$thankers = $this->get_data('thankers');
+		if (is_array($thankers) && isset($thankers[0]['user_id']))
+		{
+			$thanker_name = $this->user_loader->get_username((int) $thankers[0]['user_id'], 'username');
+		}
+
 		return [
 				'THANKS_SUBG'	=> html_entity_decode($this->language->lang('THANKS_PM_SUBJECT_' . $this->get_data('lang_act')), ENT_COMPAT, 'UTF-8'),
-				'USERNAME'		=> html_entity_decode($this->user->data['username'], ENT_COMPAT, 'UTF-8'),
+				'USERNAME'		=> html_entity_decode($thanker_name, ENT_COMPAT, 'UTF-8'),
 				'POST_SUBJECT'	=> html_entity_decode(censor_text($this->get_data('post_subject')), ENT_COMPAT, 'UTF-8'),
 				'POST_THANKS'	=> html_entity_decode($this->language->lang('THANKS_PM_MES_' . $this->get_data('lang_act')), ENT_COMPAT, 'UTF-8'),
 				'POSTER_NAME'	=> html_entity_decode($username, ENT_COMPAT, 'UTF-8'),
